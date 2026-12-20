@@ -194,7 +194,7 @@ public partial class SettingsView : UserControl
         foreach (var tb in new[]
         {
             SelectedLocationInfoText, LocationTabHintText, PhotoIntervalLabel, FontLabelText,
-            AutostartStatusText, PreventSleepStatusText, BackupStatusText, BackupNoteText,
+            AutostartStatusText, PreventSleepStatusText, BackupStatusText,
             UpdateStatusText, UpdateNoteText,
             LocSelectedInfoText, CustomNameLabel, CustomLatLabel, CustomLonLabel,
             CustomAreaLabel, CustomMunLabel, CustomLocationStatusText, LocationPermissionNoteText,

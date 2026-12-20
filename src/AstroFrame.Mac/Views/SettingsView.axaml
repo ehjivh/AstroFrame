@@ -209,10 +209,6 @@
                                     AutomationProperties.Name="設定と履歴をインポート" />
                         </StackPanel>
                         <SelectableTextBlock x:Name="BackupStatusText" FontSize="12" TextWrapping="Wrap" />
-                        <SelectableTextBlock x:Name="BackupNoteText"
-                                             FontSize="11"
-                                             TextWrapping="Wrap"
-                                             Text="※Windows 版バックアップ形式と互換です。認証情報（SwitchBot トークン／シークレット、Google カレンダー非公開 URL）は含めません。" />
                     </StackPanel>
 
                     <Border x:Name="RuleUpdate" Height="1" />
