@@ -69,25 +69,32 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
-### Mac 版（開発中・フェーズ3）
+### Mac 版（開発中・フェーズ4 配布スクリプト整備済み）
 
-`src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md) を参照）。
-フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）および細部修正（ホーム表示調整、時計クリック切替・秒表示設定、流星群の非表示、設定「地点」タブ新設）は静的検証済み・Mac 実機未検証。
+`src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md)、配布手順は [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照）。
+フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）およびフェーズ4（アイコン原画・`Info.plist` 更新、`.app` / DMG 生成スクリプト、ad-hoc 署名、SHA-256 チェックサム、GitHub Actions ワークフロー案、配布手順書）は静的検証済み・Mac 実機未検証。
 
+- **配布形態**：Apple Silicon（`osx-arm64`）・macOS 13 以降向けの自己完結型 `.app` を入れた DMG（`AstroFrame-<version>-macos-arm64.dmg`）を GitHub Releases で配布する予定。利用者に .NET ランタイムの導入は求めない。
+- **初回起動時の注意（Gatekeeper）**：Apple Developer Program 未加入のため ad-hoc 署名で配布する。初回起動時は警告が表示されるため、一度アプリを開こうとして警告を出した後、**「システム設定」→「プライバシーとセキュリティ」→「このまま開く」** から許可すること（macOS Sequoia 以降は右クリック→「開く」が使えない）。
+- **チェックサム確認**：DMG とあわせて公開される `.sha256` ファイルを同じフォルダに置き、`shasum -a 256 -c AstroFrame-<version>-macos-arm64.dmg.sha256` で `OK` と表示されることを確認する。
 - **認証情報の保存**：SwitchBot のトークン・シークレットおよび Google カレンダーの非公開 iCal URL は macOS キーチェーン（`/usr/bin/security` generic password、サービス名 `com.github.ehjivh.astroframe`）へ保存し、設定 JSON・バックアップ・ログには平文を書かず画面にも再表示しない。
 - **位置情報の扱い**：「地点」タブの「現在地を取得」を押したときだけ CoreLocation から1回取得し、地点候補として入力欄へ提示する（自動上書きはしない）。macOS の位置情報許可が必要であり、許可が得られない場合や `.app` バンドル外からの起動時は案内を表示し手入力へ誘導する。
 
-Mac 環境（.NET SDK）での起動例：
+Mac 環境（.NET 11 SDK）での起動・パッケージ生成例：
 
 ```bash
 dotnet run --project src/AstroFrame.Mac
+chmod +x packaging/macos/*.sh
+./packaging/macos/build-dmg.sh
 ```
 
 ## ドキュメント
 
 - [docs/INSTALL.md](docs/INSTALL.md)：MSIX の導入・削除と証明書の信頼登録
+- [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md)：Mac 版の DMG 生成・配布・Gatekeeper 初回起動手順
 - [docs/PRIVACY.md](docs/PRIVACY.md)：プライバシーポリシー
-- [docs/SPEC-WINDOWS.md](docs/SPEC-WINDOWS.md)：仕様
+- [docs/SPEC-WINDOWS.md](docs/SPEC-WINDOWS.md)：Windows 版仕様
+- [docs/SPEC-MAC.md](docs/SPEC-MAC.md)：Mac 版仕様
 - [docs/STORE-SUBMISSION.md](docs/STORE-SUBMISSION.md)：Microsoft Store 提出チェックリスト
 - [NOTICE.md](NOTICE.md)：同梱データおよび外部 API の出典・ライセンス
 

@@ -1,6 +1,6 @@
 # AstroFrame for Windows プライバシーポリシー
 
-最終更新日：2026年12月20日
+最終更新日：2026年12月21日
 
 AstroFrame for Windows（以下「本アプリ」）は、利用者の個人情報を開発者のサーバーへ送信・収集しない。
 本アプリが扱う情報は、利用者の PC 内に保存されるものと、利用者が有効化した外部サービスとの通信に限られる。
@@ -50,6 +50,18 @@ Windows の位置情報 API（`Windows.Devices.Geolocation`）を使用して現
 本アプリをアンインストールすると、設定とキャッシュは Windows によって削除される。
 資格情報の安全な領域に保存した SwitchBot の認証情報と Google カレンダーの URL は、
 環境により残る場合がある。完全に削除する場合は Windows の「資格情報マネージャー」から削除すること。
+
+## Mac 版（AstroFrame for Mac）における取り扱い
+
+Mac 版でも、開発者のサーバーへ個人情報を送信・収集しない方針および外部通信先は Windows 版と共通である。OS 固有の扱いは次のとおり。
+
+- **端末内に保存される情報**：設定・キャッシュ・履歴・ログは `~/Library/Application Support/AstroFrame/` 配下にのみ保存する。写真フォルダは参照のみでアプリ内へコピーしない。
+- **認証情報の保存**：SwitchBot の API トークン／シークレットと Google カレンダーの非公開 URL は macOS キーチェーン（サービス名 `com.github.ehjivh.astroframe`）に保存し、設定ファイル・バックアップ JSON・ログへ平文で書き出さない。
+- **位置情報**：利用者が設定画面「地点」タブの「現在地を取得」ボタンを押したときだけ、macOS の CoreLocation から現在地の緯度・経度を 1 回取得する。常時取得・バックグラウンド追跡・開発者サーバーへの外部送信は行わない。取得した座標は入力欄へ候補として提示され、利用者が登録した場合のみ端末内に保存する。
+- **データの削除**：アプリ本体（`/Applications/AstroFrame.app`）を削除しても、設定・キーチェーン項目・ログイン時起動設定は残る場合がある。完全に削除する場合は以下も削除すること。
+  - 設定・キャッシュ・履歴・ログ：`~/Library/Application Support/AstroFrame/`
+  - 認証情報：「キーチェーンアクセス」からサービス名 `com.github.ehjivh.astroframe` の項目
+  - ログイン時起動（有効化していた場合）：`~/Library/LaunchAgents/com.github.ehjivh.astroframe.plist`
 
 ## 問い合わせ
 

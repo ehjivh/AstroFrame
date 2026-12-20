@@ -36,7 +36,7 @@ src/
 tests/
   AstroFrame.Core.Tests/  Core 自己テスト（両 OS 共用）
 packaging/
-  mac/                .app 組み立て・DMG 生成スクリプト（新規）
+  macos/              .app 組み立て・アイコン・DMG 生成スクリプト、ワークフロー案、配布手順書（新規）
 docs/
   SPEC-WINDOWS.md     Windows 版仕様
   SPEC-MAC.md         本書
@@ -137,7 +137,7 @@ Windows 版と同等とする。
 ```bash
 dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
 dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 --self-contained
-./packaging/mac/build-dmg.sh
+./packaging/macos/build-dmg.sh
 ```
 
 - GitHub Actions は macOS ランナーで Core 自己テスト、Mac アプリのビルド、DMG 生成、チェックサム算出を行い、artifact として保存する。
@@ -151,7 +151,7 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
 | 1. 骨格 | Avalonia プロジェクト新設、7画面のタブ切替、ホーム・時計・星図の描画、テーマ切替 | Mac 実機で起動し、ホーム・時計・星図が Windows 版と同等の内容で表示される。Core 自己テスト合格 | Mac実機でビルド・起動確認済み（2026-12-21） |
 | 2. 同等化 | 天気・カレンダー・天文・設定（地点、予報区カタログ、写真、フォント、星図表示設定） | 気象庁の実データで天気・警報が表示され、カレンダー詳細と設定変更が保存・再起動後も維持される | Mac実機で起動確認済み（2026-12-21） |
 | 3. 連携・エクスポート | SwitchBot、Google カレンダー、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、バックアップ、現在地取得、ログイン時起動、スリープ抑止、更新確認＋細部修正 | 各連携が設定 ON 時のみ通信し、認証情報がキーチェーンに保存される。Windows 版のバックアップ JSON を読み込める | 実装済み（静的検証のみ・Mac実機未検証、2026-12-21） |
-| 4. 配布 | DMG 生成、ad-hoc 署名、アイコン、README・プライバシーポリシー更新、CI 手動実行、チェックサム公開 | 別アカウント／クリーンな環境で DMG から導入し、Gatekeeper 例外許可の手順どおりに初回起動できる | 未着手 |
+| 4. 配布 | DMG 生成、ad-hoc 署名、アイコン、README・プライバシーポリシー更新、CI 手動実行、チェックサム公開 | 別アカウント／クリーンな環境で DMG から導入し、Gatekeeper 例外許可の手順どおりに初回起動できる | 実装済み（静的検証のみ・Mac実機未検証、2026-12-21） |
 
 ### フェーズ1 実装済み範囲と未検証項目（2026-12-20）
 
@@ -218,6 +218,28 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
   - `MacLocationService` の CoreLocation P/Invoke（arm64 ABI・`objc_allocateClassPair` デリゲートコールバック・TCC 許可ダイアログ・`.app` バンドル実行時動作）。
   - SwitchBot API、Google カレンダー iCal、CelesTrak visual 群、adsb.fi / adsbdb.com、GitHub Releases の実データ取得。
   - PNG / PDF エクスポート結果ファイルの実表示、Windows 版バックアップ JSON の実ファイル相互インポート、全画面の実機表示・レイアウト確認。
+
+### フェーズ4 実装済み範囲と未検証項目（2026-12-21）
+
+- 実装済み（静的検証のみ）:
+  - アプリアイコン原画: `src/AstroFrame.App/Assets/Square150x150Logo.scale-400.png`（600×600 px）を可逆 RGBA 変換して `src/AstroFrame.Mac/Assets/AppIcon.png` へ複製。`docs/store-assets/icon-1024.png`（1024×1024）は実ピクセル確認で前面モチーフが背景同色の暗色になっており不適なため不採用。原画が 1024px 未満のため、`icon_512x512@2x.png`（1024×1024）生成時に約 1.71 倍の拡大となる。
+  - アイコン生成スクリプト: `packaging/macos/build-icon.sh`（macOS 上で `sips` + `iconutil` により 16〜1024px の 10 サイズ iconset から `AppIcon.icns` を生成）。
+  - `src/AstroFrame.Mac/Info.plist`: `CFBundleIconFile`（`AppIcon`）および `NSLocationWhenInUseUsageDescription`（文言は既存 `NSLocationUsageDescription` と同一）を追加。既存 `NSLocationUsageDescription` も互換のため保持。
+  - `src/AstroFrame.Mac/AstroFrame.Mac.csproj`: `<Version>0.1.0</Version>` を追加（`AppSettings.CurrentVersion` および `Info.plist` と整合）。
+  - `.app` バンドル生成スクリプト: `packaging/macos/build-app.sh`（`osx-arm64` 自己完結型 `dotnet publish`、`Contents/MacOS/` 配置、`PkgInfo` 生成、`build-icon.sh` 呼び出し、`Info.plist` 配置・`PlistBuddy` によるバージョン反映・`plutil -lint`、`xattr -cr` でビルド時メタデータ清掃、ad-hoc 署名、`codesign --verify --deep --strict`、実行権限付与）。
+  - DMG 生成スクリプト: `packaging/macos/build-dmg.sh`（既定で `build-app.sh` を呼ぶ一括入口、`AstroFrame.app` + `/Applications` シンボリックリンク、`AstroFrame-<version>-macos-arm64.dmg` 生成、`hdiutil verify`、`.sha256` 出力と自己照合）。
+  - GitHub Actions ワークフロー案: `packaging/macos/macos-build.yml`（`.github/workflows/macos-build.yml` へ手動配置する案。`workflow_dispatch` のみ、`macos-14`、.NET 11 SDK、Core 自己テスト、DMG 生成、artifact アップロード。Releases 自動作成は行わない）。
+  - 配布手順書: `packaging/macos/RELEASE-MAC.md`（ローカル生成、Actions 手動配置・実行、Releases 手動添付、リリースノート記載テンプレート、Gatekeeper 初回起動手順〔警告後に「システム設定 → プライバシーとセキュリティ → このまま開く」、Sequoia 以降は右クリック→「開く」不可、`xattr` 除去は公式手順として不記載〕）。
+  - ドキュメント更新: `README.md`（Mac 版配布・Gatekeeper・チェックサム確認・ビルド手順追記）、`docs/PRIVACY.md`（Mac 版の保存先・キーチェーン・位置情報・削除手順追記）、本書（ディレクトリ名・フェーズ4状態同期）。
+- 仕様書との差分と判断理由:
+  - 第3節・第9節の旧ディレクトリ名 `packaging/mac/` に対し、フェーズ4実装指示書に合わせて `packaging/macos/` を採用し、本書も更新した。
+  - ワークフロー案は GitHub App の `workflows` 権限不足のため `.github/workflows/` へ直接置かず `packaging/macos/macos-build.yml` へ配置し、管理者が手動配置する運用とした。
+- 未検証（この環境に .NET SDK および macOS 実機がないため）:
+  - `build-icon.sh` による実 `.icns` 生成と、1024px 拡大時・小サイズ（16px/32px）でのアイコン視認性確認。
+  - `build-app.sh` による `dotnet publish`（`osx-arm64` 自己完結型）、`Info.plist` バージョン反映、ad-hoc 署名・`codesign --verify` 合格。
+  - `build-dmg.sh` による DMG 生成・`hdiutil verify`・マウント・`/Applications` へのドラッグ導入・SHA-256 照合。
+  - V-M10: 別アカウントまたはクリーン環境での初回起動と Gatekeeper 例外許可手順（システム設定 → プライバシーとセキュリティ → このまま開く）の再現確認、位置情報ダイアログ表示（`NSLocationWhenInUseUsageDescription`）確認。
+  - GitHub Actions（`macos-14` + .NET 11 SDK）での手動配置・実行・artifact 取得。
 
 ## 11. 検証項目
 

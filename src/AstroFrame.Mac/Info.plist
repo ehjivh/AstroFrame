@@ -10,6 +10,8 @@
     <string>AstroFrame</string>
     <key>CFBundleExecutable</key>
     <string>AstroFrame.Mac</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -21,6 +23,8 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSLocationUsageDescription</key>
+    <string>「現在地を取得」ボタンを押したときに1回だけ位置情報を取得し、観測地点の登録に利用します。常時取得や外部への送信は行いません。</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
     <string>「現在地を取得」ボタンを押したときに1回だけ位置情報を取得し、観測地点の登録に利用します。常時取得や外部への送信は行いません。</string>
 </dict>
 </plist>
