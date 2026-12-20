@@ -15,19 +15,29 @@ public sealed class StorageService
     private StorageService()
     {
         string dir;
-        try
+        if (AppRuntimeEnvironment.IsPackaged)
         {
-            dir = ApplicationData.Current.LocalFolder.Path;
+            try
+            {
+                dir = ApplicationData.Current.LocalFolder.Path;
+            }
+            catch
+            {
+                dir = GetFallbackDataDirectory();
+            }
         }
-        catch
+        else
         {
-            dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "AstroFrameWindows");
+            dir = GetFallbackDataDirectory();
         }
         DataDirectory = dir;
         Directory.CreateDirectory(DataDirectory);
     }
+
+    private static string GetFallbackDataDirectory() =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AstroFrameWindows");
 
     public string GetPath(string fileName) => Path.Combine(DataDirectory, fileName);
 

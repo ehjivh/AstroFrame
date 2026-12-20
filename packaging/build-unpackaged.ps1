@@ -1,0 +1,180 @@
+﻿<#
+.SYNOPSIS
+    AstroFrame for Windows を unpackaged（パッケージなし）・自己完結型で publish する。
+.DESCRIPTION
+    AstroFrame.App.csproj の既定値（WindowsPackageType=MSIX）は変更せず、
+    dotnet publish 時のプロパティ上書き（-p:WindowsPackageType=None 等）で出力する。
+#>
+param(
+    [string]$Version = "",
+    [string]$Configuration = "Release",
+    [string]$RuntimeIdentifier = "win-x64",
+    [string]$Platform = "x64",
+    [string]$OutputDir = "",
+    [string]$IconPath = "",
+    [switch]$SkipTests,
+    [switch]$SkipAssets
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$AppProj = Join-Path $RepoRoot "src\AstroFrame.App\AstroFrame.App.csproj"
+$TestProj = Join-Path $RepoRoot "tests\AstroFrame.Core.Tests\AstroFrame.Core.Tests.csproj"
+$AppSettingsCs = Join-Path $RepoRoot "src\AstroFrame.Core\Models\AppSettings.cs"
+
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw "dotnet コマンドが見つかりません。.NET 11 SDK をインストールしてください。"
+}
+
+if (-not (Test-Path -LiteralPath $AppProj -PathType Leaf)) {
+    throw "プロジェクトファイルが見つかりません: $AppProj"
+}
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    $Version = $env:ASTROFRAME_VERSION
+}
+if ([string]::IsNullOrWhiteSpace($Version) -and (Test-Path -LiteralPath $AppSettingsCs -PathType Leaf)) {
+    $settingsText = Get-Content -LiteralPath $AppSettingsCs -Raw -Encoding UTF8
+    if ($settingsText -match 'CurrentVersion\s*=\s*"([^"]+)"') {
+        $Version = $Matches[1]
+    }
+}
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "バージョンを決定できませんでした。-Version または環境変数 ASTROFRAME_VERSION を指定してください。"
+}
+
+$Version = $Version.Trim()
+if ($Version.StartsWith("v")) {
+    $Version = $Version.Substring(1)
+}
+if ($Version -notmatch '^\d+(\.\d+){1,2}(-[0-9A-Za-z.-]+)?$') {
+    throw "バージョン形式が不正です: $Version（例: 0.1.0, 1.0.0-beta.1）"
+}
+
+$baseParts = ($Version -split '-', 2)[0] -split '\.'
+$vMajor = [int]$baseParts[0]
+$vMinor = if ($baseParts.Length -ge 2) { [int]$baseParts[1] } else { 0 }
+$vPatch = if ($baseParts.Length -ge 3) { [int]$baseParts[2] } else { 0 }
+$NumericVersion = "$vMajor.$vMinor.$vPatch.0"
+
+if ([string]::IsNullOrWhiteSpace($OutputDir)) {
+    $OutputDir = Join-Path $RepoRoot "dist\windows-unpackaged"
+}
+elseif (-not [System.IO.Path]::IsPathRooted($OutputDir)) {
+    $OutputDir = Join-Path $RepoRoot $OutputDir
+}
+
+if (-not $SkipAssets) {
+    Write-Host "=== 1. アセット画像の確認・補完 ==="
+    $ensureAssetsScript = Join-Path $PSScriptRoot "ensure-assets.ps1"
+    if ($PSVersionTable.PSEdition -eq "Core") {
+        $winPs = Get-Command powershell.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+        if ($winPs) {
+            & $winPs -NoProfile -ExecutionPolicy Bypass -File $ensureAssetsScript
+            if ($LASTEXITCODE -ne 0) {
+                throw "ensure-assets.ps1 の実行に失敗しました（終了コード: $LASTEXITCODE）"
+            }
+        }
+        else {
+            & $ensureAssetsScript
+        }
+    }
+    else {
+        & $ensureAssetsScript
+    }
+}
+
+if (-not $SkipTests) {
+    Write-Host "=== 2. AstroFrame.Core 自己テスト ==="
+    dotnet run --project $TestProj -c $Configuration
+    if ($LASTEXITCODE -ne 0) {
+        throw "コア自己テストが失敗しました（終了コード: $LASTEXITCODE）"
+    }
+}
+
+Write-Host "=== 3. 出力先の初期化: $OutputDir ==="
+if (Test-Path -LiteralPath $OutputDir) {
+    Remove-Item -LiteralPath $OutputDir -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
+
+Write-Host "=== 4. dotnet publish (unpackaged / $Configuration / $RuntimeIdentifier / v$Version) ==="
+$publishArgs = @(
+    "publish", $AppProj,
+    "-c", $Configuration,
+    "-r", $RuntimeIdentifier,
+    "--self-contained", "true",
+    "-p:Platform=$Platform",
+    "-p:WindowsPackageType=None",
+    "-p:WindowsAppSDKSelfContained=true",
+    "-p:SelfContained=true",
+    "-p:EnableMsixTooling=true",
+    "-p:GenerateAppxPackageOnBuild=false",
+    "-p:AppxPackage=false",
+    "-p:AppxPackageSigningEnabled=false",
+    "-p:PublishSingleFile=false",
+    "-p:Version=$Version",
+    "-p:AssemblyVersion=$NumericVersion",
+    "-p:FileVersion=$NumericVersion",
+    "-p:InformationalVersion=$Version",
+    "-o", $OutputDir
+)
+
+if (-not [string]::IsNullOrWhiteSpace($IconPath) -and (Test-Path -LiteralPath $IconPath -PathType Leaf)) {
+    $resolvedIcon = (Resolve-Path -LiteralPath $IconPath).Path
+    $publishArgs += "-p:ApplicationIcon=$resolvedIcon"
+    Write-Host "[info] ApplicationIcon を適用: $resolvedIcon"
+}
+
+& dotnet @publishArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "unpackaged publish に失敗しました（終了コード: $LASTEXITCODE）"
+}
+
+Write-Host "=== 5. publish 出力の整合性検証 ==="
+$requiredFiles = @(
+    "AstroFrame.App.exe",
+    "AstroFrame.App.dll",
+    "AstroFrame.Core.dll",
+    "Microsoft.Graphics.Canvas.dll",
+    "Microsoft.UI.Xaml.dll",
+    "Microsoft.WindowsAppRuntime.dll",
+    "resources.pri"
+)
+
+foreach ($relPath in $requiredFiles) {
+    $fullPath = Join-Path $OutputDir $relPath
+    if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+        throw "publish 出力に必須ファイルが見つかりません: $relPath ($fullPath)"
+    }
+    if ((Get-Item -LiteralPath $fullPath).Length -le 0) {
+        throw "publish 出力の必須ファイルが空です: $relPath ($fullPath)"
+    }
+}
+
+$dllCount = (Get-ChildItem -LiteralPath $OutputDir -Filter "*.dll" -File -ErrorAction SilentlyContinue | Measure-Object).Count
+if ($dllCount -lt 1) {
+    throw "publish 出力に DLL ファイルが含まれていません: $OutputDir"
+}
+
+$assetsDir = Join-Path $OutputDir "Assets"
+if (-not (Test-Path -LiteralPath $assetsDir -PathType Container)) {
+    throw "publish 出力に Assets ディレクトリが見つかりません: $assetsDir"
+}
+
+$requiredAssets = @(
+    "Assets\StoreLogo.png",
+    "Assets\Square150x150Logo.scale-200.png",
+    "Assets\Square44x44Logo.scale-200.png"
+)
+foreach ($assetRel in $requiredAssets) {
+    $assetFull = Join-Path $OutputDir $assetRel
+    if (-not (Test-Path -LiteralPath $assetFull -PathType Leaf)) {
+        throw "publish 出力に必須アセットが見つかりません: $assetRel ($assetFull)"
+    }
+}
+
+Write-Host "=== 完了 ==="
+Write-Host "バージョン : $Version ($NumericVersion)"
+Write-Host "出力先     : $OutputDir"
+Write-Host "DLL 件数   : $dllCount"

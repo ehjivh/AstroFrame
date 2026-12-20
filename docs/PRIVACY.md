@@ -13,7 +13,8 @@ AstroFrame for Windows（以下「本アプリ」）は、利用者の個人情�
 - 天気・軌道要素・カレンダー等のキャッシュ
 - 気温履歴等の表示用データ
 - SwitchBot の API トークン／シークレットと、Google カレンダーの非公開 URL
-  （Windows の資格情報の安全な領域に保存される）
+  - MSIX 版：Windows の資格情報の安全な領域（`PasswordVault`）に保存される。
+  - インストーラー exe（unpackaged）版：Windows の DPAPI（`ProtectedData`・CurrentUser スコープ）で暗号化したファイル（`%LocalAppData%\AstroFrameWindows\secrets.dpapi`）に保存される。平文では保存しない。
 
 写真フォルダ内の写真は表示のために読み取るだけであり、外部へ送信しない。
 設定画面のエクスポート機能で書き出すバックアップ JSON には、設定と履歴（気温履歴・電池履歴）のみを含め、
@@ -43,13 +44,12 @@ Windows の位置情報 API（`Windows.Devices.Geolocation`）を使用して現
 取得した座標は入力欄へ反映され、利用者が地点名を編集して登録した場合に PC 内にのみ保存される。
 登録した座標は開発者のサーバーへ送信しない。
 なお、天気予報・飛行機レイヤー等の外部サービスとの通信には、設定で選択した地点の座標または予報区コードを使用する。
-位置情報の利用を許可しない場合でも、プリセット選択や手動入力で地点を設定できる。
+位置情報の利用を許可しない場合、または実行環境で位置情報 API を利用できない場合でも、クラッシュせず案内を表示し、プリセット選択や手動入力で地点を設定できる。
 
 ## データの削除
 
-本アプリをアンインストールすると、設定とキャッシュは Windows によって削除される。
-資格情報の安全な領域に保存した SwitchBot の認証情報と Google カレンダーの URL は、
-環境により残る場合がある。完全に削除する場合は Windows の「資格情報マネージャー」から削除すること。
+- **MSIX 版**：本アプリをアンインストールすると、設定とキャッシュは Windows によって削除される。資格情報の安全な領域（`PasswordVault`）に保存した SwitchBot の認証情報と Google カレンダーの URL は、環境により残る場合がある。完全に削除する場合は Windows の「資格情報マネージャー」から削除すること。
+- **インストーラー exe（unpackaged）版**：アンインストールすると、アプリ本体・ショートカット・スタートアップ登録（`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の `AstroFrameWindows`）が削除される。設定・キャッシュ・履歴・ログおよび暗号化済み認証情報ファイル（`secrets.dpapi`）は `%LocalAppData%\AstroFrameWindows\` に残るため、完全に削除する場合は同フォルダを手動で削除すること。
 
 ## Mac 版（AstroFrame for Mac）における取り扱い
 

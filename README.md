@@ -2,7 +2,7 @@
 
 Windows / Mac 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
 写真、時刻、カレンダー、天文情報、天気、星図を1つの画面で切り替えて表示する。
-Windows 版は Windows 10 バージョン 1809 以降（x64）向けに MSIX パッケージとして配布し、
+Windows 版は Windows 10 バージョン 1809 以降（x64）向けにインストーラー exe（GitHub Releases）として配布し、Microsoft Store 向け MSIX パッケージも予定している。
 Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。表示内容・設定項目は両版で同等を目標とし、
 天文計算等の共通処理（`src/AstroFrame.Core/`）を共有する。
 
@@ -53,8 +53,9 @@ ISS の時刻は近似計算のため、数分程度ずれることがある。
 
 ## インストール
 
-Microsoft Store での配布を予定している。
-自己署名 MSIX を使う場合の手順は [docs/INSTALL.md](docs/INSTALL.md) を参照。
+- **Windows 版（インストーラー exe / GitHub Releases）**：GitHub Releases から `AstroFrame-<version>-windows-x64-setup.exe` をダウンロードして実行する（ユーザー単位インストールのため管理者権限不要、.NET ランタイム事前導入不要）。未署名のため初回は SmartScreen 警告で **「詳細情報」→「実行」** を選ぶ。手順・チェックサム確認・削除方法は [docs/INSTALL.md](docs/INSTALL.md) および [packaging/RELEASE-WINDOWS.md](packaging/RELEASE-WINDOWS.md) を参照。
+- **Windows 版（Microsoft Store / MSIX）**：Microsoft Store での配布も予定している。自己署名 MSIX を使う場合の手順は [docs/INSTALL.md](docs/INSTALL.md) を参照。
+- **Mac 版（DMG / GitHub Releases）**：下記の Mac 版節および [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照。
 
 ## 開発
 
@@ -62,13 +63,16 @@ Microsoft Store での配布を予定している。
 - `src/AstroFrame.App/`：WinUI 3 + Win2D のアプリ本体（`net11.0-windows10.0.19041.0`）
 - `tests/AstroFrame.Core.Tests/`：外部 NuGet 非依存の自己テスト
 - `src/AstroFrame.Mac/`：Avalonia 12.2.1 ベースの Mac 版アプリ本体（`net11.0`）
-- `packaging/`：MSIX 生成、Store 提出用パッケージ生成、プレースホルダ画像生成のスクリプト
+- `packaging/`：MSIX 生成、Store 提出用パッケージ生成、unpackaged publish、NSIS インストーラー exe 生成、アイコン生成、Windows / 両 OS 向け CI ワークフロー案、配布手順書
 - `packaging/macos/`：Mac 版のアイコン・`.app`・DMG 生成スクリプト、CI ワークフロー案、配布手順書
 
 Windows 環境（.NET 11 SDK）での実行例：
 
 ```powershell
 dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
+# GitHub Releases 配布用インストーラー exe（NSIS 3 が必要）
+./packaging/build-installer.ps1
+# MSIX（自己署名 / Store 提出用）
 ./packaging/build-msix.ps1 -Configuration Release -Platform x64 -CreateSelfSignedCert
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
@@ -96,7 +100,8 @@ chmod +x packaging/macos/*.sh
 
 ## ドキュメント
 
-- [docs/INSTALL.md](docs/INSTALL.md)：MSIX の導入・削除と証明書の信頼登録
+- [docs/INSTALL.md](docs/INSTALL.md)：インストーラー exe / MSIX の導入・削除と証明書の信頼登録
+- [packaging/RELEASE-WINDOWS.md](packaging/RELEASE-WINDOWS.md)：Windows 版インストーラー exe 生成・配布・SmartScreen 初回手順・Mac 版との同時添付
 - [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md)：Mac 版の DMG 生成・配布・Gatekeeper 初回起動手順
 - [docs/PRIVACY.md](docs/PRIVACY.md)：プライバシーポリシー
 - [docs/SPEC-WINDOWS.md](docs/SPEC-WINDOWS.md)：Windows 版仕様

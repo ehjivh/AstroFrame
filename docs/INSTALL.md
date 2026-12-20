@@ -4,9 +4,42 @@
 
 - Windows 10 バージョン 1809（ビルド 17763）以降
 - x64 環境（arm64 は将来候補）
-- 自己署名証明書を使うため、インストール前に公開鍵証明書（`.cer`）を信頼登録する必要がある
+- GitHub Releases のインストーラー exe 版は自己完結型のため、.NET ランタイムの事前導入や証明書の信頼登録は不要（ただし未署名のため初回のみ SmartScreen 警告が表示される）
+- 自己署名 MSIX 版は、インストール前に公開鍵証明書（`.cer`）を信頼登録する必要がある
 
-## MSIX と証明書の Identity について
+## インストーラー exe 版（GitHub Releases）の導入・削除
+
+### インストール手順
+
+1. GitHub Releases から次の 2 ファイルをダウンロードし、同じフォルダに保存する。
+   - `AstroFrame-<version>-windows-x64-setup.exe`
+   - `AstroFrame-<version>-windows-x64-setup.exe.sha256`
+2. 必要に応じて PowerShell で SHA-256 チェックサムが一致することを確認する。
+
+   ```powershell
+   $f = ".\AstroFrame-<version>-windows-x64-setup.exe"
+   $expected = ((Get-Content "$f.sha256" -Raw).Trim() -split '\s+')[0].ToLowerInvariant()
+   $actual = (Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()
+   if ($actual -eq $expected) { "OK: $actual" } else { "NG: expected=$expected actual=$actual" }
+   ```
+
+3. `AstroFrame-<version>-windows-x64-setup.exe` を実行する。
+   - 本インストーラーは未署名のため、初回実行時に **Windows Defender SmartScreen** の警告（「Windows によって PC が保護されました」）が表示される。
+   - 警告画面の **「詳細情報」** → **「実行」** の順にクリックして続行する。
+4. 日本語ウィザードの案内に従ってインストールする。
+   - 既定のインストール先はユーザー単位（`%LocalAppData%\Programs\AstroFrame`）で、管理者権限は不要である。
+   - スタートメニューにショートカットが作成される。デスクトップのショートカットはインストール時に選択できる。
+5. 更新時は、新しいバージョンのインストーラーをそのまま上書き実行する。旧配布ファイルは整理され、設定・履歴・認証情報・スタートアップ登録は保持される。
+
+### アンインストールとデータの扱い（インストーラー exe 版）
+
+1. Windows の「設定」→「アプリ」→「インストールされているアプリ」（またはコントロールパネルの「プログラムと機能」）から「AstroFrame for Windows」を選び、「アンインストール」を実行する。
+   - アプリ本体・ショートカット・アンインストール情報・スタートアップ登録（`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の `AstroFrameWindows`）が削除される。
+2. 次のデータはアンインストール後も保持されるため、完全に削除したい場合は手動で削除する。
+   - **設定・キャッシュ・履歴・ログ・認証情報**: `%LocalAppData%\AstroFrameWindows\`（暗号化済み認証情報ファイル `secrets.dpapi` を含む）
+   - **写真フォルダ**: ユーザーが指定した外部フォルダ（アプリ側からは削除しない）
+
+## MSIX 版と証明書の Identity について
 
 `src/AstroFrame.App/Package.appxmanifest` の定義は次のとおりである。
 
@@ -48,15 +81,19 @@ Windows 上に .NET 11 SDK が入っている場合、次を実行するとプ�
 - 自己署名証明書で署名された MSIX は、Windows が発行元を自動では信頼しない。信頼登録できるのは内容を確認した自分の端末・身内に限ること。
 - 証明書の信頼登録はセキュリティ上の重要操作であるため、不要になった場合は `certlm.msc`（ローカル コンピューターの証明書）→「信頼されたルート証明機関」から対象証明書を削除すること。
 
-## Microsoft Store 配布との違い（将来候補）
+## 配布形態の違い
 
-| 項目 | 自己署名 MSIX（現在） | Microsoft Store 配布（将来候補） |
-|---|---|---|
-| 証明書の信頼登録 | 初回のみ手動登録が必要 | 不要（Store 側で署名） |
-| 更新方法 | GitHub Releases から手動再導入 | Store 経由の自動更新 |
-| 審査・登録 | 不要 | Partner Center 登録と審査が必要 |
+| 項目 | インストーラー exe（GitHub Releases） | 自己署名 MSIX | Microsoft Store 配布（将来候補） |
+|---|---|---|---|
+| 管理者権限 | 不要（ユーザー単位インストール） | 初回証明書登録に必要 | 不要 |
+| 証明書の信頼登録 | 不要 | 初回のみ手動登録が必要 | 不要（Store 側で署名） |
+| 初回起動時の警告 | SmartScreen（「詳細情報」→「実行」） | 証明書未信頼時は導入不可 | なし |
+| 更新方法 | GitHub Releases から上書き実行 | GitHub Releases から手動再導入 | Store 経由の自動更新 |
+| 認証情報の保存 | DPAPI 暗号化ファイル（`secrets.dpapi`） | PasswordVault | PasswordVault |
+| スタートアップ起動 | `HKCU\...\Run` レジストリ | StartupTask | StartupTask |
+| 審査・登録 | 不要 | 不要 | Partner Center 登録と審査が必要 |
 
-## アンインストールと設定データの扱い
+## アンインストールと設定データの扱い（MSIX 版）
 
 1. Windows の「設定」→「アプリ」→「インストールされているアプリ」から「AstroFrame for Windows」を選び、「アンインストール」を実行する。
 2. **設定・キャッシュ・履歴データの扱い**:
