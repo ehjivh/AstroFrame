@@ -89,6 +89,16 @@ public partial class MainWindow : Window
 
         viewSub.Add(new NativeMenuItemSeparator());
 
+        var exportPngItem = new NativeMenuItem("現在の画面を PNG で保存…");
+        exportPngItem.Click += (_, _) => _ = ExportCurrentScreenAsync("png");
+        viewSub.Add(exportPngItem);
+
+        var exportPdfItem = new NativeMenuItem("現在の画面を PDF で保存…");
+        exportPdfItem.Click += (_, _) => _ = ExportCurrentScreenAsync("pdf");
+        viewSub.Add(exportPdfItem);
+
+        viewSub.Add(new NativeMenuItemSeparator());
+
         var fullScreenViewItem = new NativeMenuItem("フルスクリーン切替")
         {
             Gesture = new KeyGesture(Key.F, KeyModifiers.Meta | KeyModifiers.Control),
@@ -203,7 +213,7 @@ public partial class MainWindow : Window
                     {
                         new TextBlock
                         {
-                            Text = $"AstroFrame for Mac（v{AppSettings.CurrentVersion} フェーズ2）",
+                            Text = $"AstroFrame for Mac（v{AppSettings.CurrentVersion} フェーズ3）",
                             FontSize = 18,
                             FontWeight = FontWeight.Bold,
                             Foreground = fgBrush,
@@ -218,7 +228,8 @@ public partial class MainWindow : Window
                             Text =
                                 "横置きフォトフレーム兼天文・天気ダッシュボード（Avalonia）。\n\n" +
                                 $"• 天気・警報・予報区: {JmaAreaCatalog.SourceName}（{JmaAreaCatalog.SourceLicense}）\n" +
-                                "• ISS 軌道要素: CelesTrak（近似計算のため数分ずれる場合があります）\n" +
+                                "• ISS・人工衛星軌道要素: CelesTrak（近似計算のため数分ずれる場合があります）\n" +
+                                "• 飛行機（ON 時のみ）: adsb.fi / adsbdb.com\n" +
                                 "• 流星群: 国立天文台 ／ IMO\n" +
                                 "• 星座線等: Astro Commons",
                         },
@@ -369,11 +380,29 @@ public partial class MainWindow : Window
         RootGrid.RenderTransform = new TranslateTransform(_state.ShiftOffsetX, _state.ShiftOffsetY);
 
         var bgBrush = new SolidColorBrush(palette.Background);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var fgBrush = new SolidColorBrush(palette.Foreground);
         var lineBrush = new SolidColorBrush(palette.Line);
         Background = bgBrush;
         RootGrid.Background = bgBrush;
         NavBar.Background = bgBrush;
         NavBar.BorderBrush = lineBrush;
+
+        bool showBanner = _state.HasUpdateAvailable && !_state.UpdateBannerDismissed;
+        UpdateBanner.IsVisible = showBanner;
+        if (showBanner)
+        {
+            UpdateBanner.Background = new SolidColorBrush(palette.StaleBg);
+            UpdateBanner.BorderBrush = lineBrush;
+            UpdateBannerText.Foreground = new SolidColorBrush(palette.StaleFg);
+            UpdateBannerText.Text = $"新しいバージョン {_state.LatestReleaseTag ?? string.Empty} が公開されています（現在 v{AppSettings.CurrentVersion}）。自動更新は行いません。";
+            foreach (var btn in new[] { UpdateBannerOpenBtn, UpdateBannerDismissBtn })
+            {
+                btn.Foreground = fgBrush;
+                btn.Background = surfaceBrush;
+                btn.BorderBrush = lineBrush;
+            }
+        }
 
         HighlightNavButton(_state.CurrentScreen);
     }
@@ -401,6 +430,46 @@ public partial class MainWindow : Window
         string tip = isFullScreen ? "全画面を解除" : "全画面";
         ToolTip.SetTip(FullScreenBtn, tip);
         AutomationProperties.SetName(FullScreenBtn, tip);
+    }
+
+    private async void OnUpdateBannerOpenClick(object? sender, RoutedEventArgs e)
+    {
+        string target = !string.IsNullOrWhiteSpace(_state.LatestReleaseUrl)
+            ? _state.LatestReleaseUrl
+            : $"https://github.com/{AppSettings.GitHubRepo}/releases";
+        if (Uri.TryCreate(target, UriKind.Absolute, out var uri))
+        {
+            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+            if (launcher is not null)
+            {
+                await launcher.LaunchUriAsync(uri);
+            }
+        }
+    }
+
+    private void OnUpdateBannerDismissClick(object? sender, RoutedEventArgs e)
+    {
+        _state.DismissUpdateBanner();
+    }
+
+    private async Task ExportCurrentScreenAsync(string format)
+    {
+        Control target = _state.CurrentScreen switch
+        {
+            "home" => HomeScreen,
+            "calendar" => CalendarScreen,
+            "clock" => ClockScreen,
+            "astro" => AstroScreen,
+            "weather" => WeatherScreen,
+            "starchart" => StarChartScreen,
+            "settings" => SettingsScreen,
+            _ => ContentHost,
+        };
+        await MacExportService.ExportVisualAsync(
+            target,
+            _state.GetPalette(),
+            format,
+            $"astroframe_{_state.CurrentScreen}_{DateTimeOffset.Now:yyyyMMdd_HHmm}");
     }
 
     private void OnNavClick(object? sender, RoutedEventArgs e)

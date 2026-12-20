@@ -37,13 +37,16 @@ public sealed class MacWindowPlacement
 
 /// <summary>
 /// Mac 版設定ファイルのルート構造（settings-mac.json）。
-/// AppSettings を内包しつつウィンドウ配置・macOS フォント名を保持する。
+/// AppSettings を内包しつつウィンドウ配置・macOS フォント名・Mac 固有設定を保持する。
 /// </summary>
 public sealed class MacSettingsDocument
 {
     public AppSettings Settings { get; set; } = new();
     public MacWindowPlacement Window { get; set; } = new();
     public string? MacFontFamily { get; set; } = MacFontCatalog.DefaultFontKey;
+    public bool ClockShowSeconds { get; set; } = true;
+    public bool PreventSleep { get; set; }
+    public bool CheckUpdatesOnStartup { get; set; }
 }
 
 /// <summary>
@@ -112,6 +115,23 @@ public sealed class MacSettingsStore
         }
     }
 
+    public bool DeleteFile(string fileName)
+    {
+        try
+        {
+            string path = GetPath(fileName);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public void AppendLog(string message)
     {
         try
@@ -130,6 +150,7 @@ public sealed class MacSettingsStore
     public MacSettingsDocument Load()
     {
         var fallback = new MacSettingsDocument();
+        fallback.Settings.CalendarRefreshIntervalMinutes = 60;
         fallback.Settings.Normalize();
         fallback.Window.Normalize();
         fallback.MacFontFamily = MacFontCatalog.NormalizeFontKey(fallback.MacFontFamily);

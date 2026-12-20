@@ -3,15 +3,29 @@
              xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
              x:Class="AstroFrame.Mac.Views.WeatherView">
     <ScrollViewer Padding="36,18,36,12" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12">
+        <StackPanel x:Name="WeatherExportContent" Spacing="12">
             <!-- ヘッダー（中央見出し＋2px 罫線） -->
             <StackPanel Spacing="10">
-                <SelectableTextBlock x:Name="HeaderText"
-                                     FontSize="28"
-                                     FontWeight="Bold"
-                                     HorizontalAlignment="Center"
-                                     TextAlignment="Center"
-                                     TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <SelectableTextBlock x:Name="HeaderText"
+                                         Grid.Column="0"
+                                         FontSize="28"
+                                         FontWeight="Bold"
+                                         HorizontalAlignment="Center"
+                                         VerticalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                    <Button x:Name="WeatherExportBtn"
+                            Grid.Column="1"
+                            Content="エクスポート"
+                            CornerRadius="4"
+                            BorderThickness="1"
+                            Padding="10,5"
+                            VerticalAlignment="Center"
+                            Click="OnExportClick"
+                            ToolTip.Tip="天気画面を PNG または PDF で保存"
+                            AutomationProperties.Name="天気画面をエクスポート" />
+                </Grid>
                 <Border x:Name="HeaderDividerRule" Height="2" />
             </StackPanel>
 
@@ -29,6 +43,13 @@
                                      TextAlignment="Center"
                                      HorizontalAlignment="Center" />
             </Border>
+
+            <!-- SwitchBot 全台表示 -->
+            <SelectableTextBlock x:Name="SwitchBotAllText"
+                                 FontSize="15"
+                                 FontWeight="SemiBold"
+                                 TextWrapping="Wrap"
+                                 IsVisible="False" />
 
             <!-- 1行目: 今日 ＋ 今日の時系列 -->
             <Grid x:Name="TodayRowGrid" ColumnDefinitions="*,*" ColumnSpacing="24" Margin="0,2,0,0">

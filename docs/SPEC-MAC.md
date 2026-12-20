@@ -149,8 +149,8 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
 | フェーズ | 内容 | 合格ライン | 状態 |
 |---|---|---|---|
 | 1. 骨格 | Avalonia プロジェクト新設、7画面のタブ切替、ホーム・時計・星図の描画、テーマ切替 | Mac 実機で起動し、ホーム・時計・星図が Windows 版と同等の内容で表示される。Core 自己テスト合格 | Mac実機でビルド・起動確認済み（2026-12-21） |
-| 2. 同等化 | 天気・カレンダー・天文・設定（地点、予報区カタログ、写真、フォント、星図表示設定） | 気象庁の実データで天気・警報が表示され、カレンダー詳細と設定変更が保存・再起動後も維持される | 実装済み（静的検証のみ・Mac実機未検証、2026-12-21） |
-| 3. 連携・エクスポート | SwitchBot、Google カレンダー、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、バックアップ、現在地取得、ログイン時起動、スリープ抑止 | 各連携が設定 ON 時のみ通信し、認証情報がキーチェーンに保存される。Windows 版のバックアップ JSON を読み込める | 未着手 |
+| 2. 同等化 | 天気・カレンダー・天文・設定（地点、予報区カタログ、写真、フォント、星図表示設定） | 気象庁の実データで天気・警報が表示され、カレンダー詳細と設定変更が保存・再起動後も維持される | Mac実機で起動確認済み（2026-12-21） |
+| 3. 連携・エクスポート | SwitchBot、Google カレンダー、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、バックアップ、現在地取得、ログイン時起動、スリープ抑止、更新確認＋細部修正 | 各連携が設定 ON 時のみ通信し、認証情報がキーチェーンに保存される。Windows 版のバックアップ JSON を読み込める | 実装済み（静的検証のみ・Mac実機未検証、2026-12-21） |
 | 4. 配布 | DMG 生成、ad-hoc 署名、アイコン、README・プライバシーポリシー更新、CI 手動実行、チェックサム公開 | 別アカウント／クリーンな環境で DMG から導入し、Gatekeeper 例外許可の手順どおりに初回起動できる | 未着手 |
 
 ### フェーズ1 実装済み範囲と未検証項目（2026-12-20）
@@ -185,6 +185,39 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
 - 未検証（この環境に .NET SDK および macOS 実機がないため）:
   - `dotnet restore` / `dotnet build`（Avalonia 12.2.1 およびコンパイル済みバインディングでのコンパイル成功）。
   - macOS 実機での気象庁・CelesTrak 実データ取得、天気・警報表示、新規警報割り込み、写真スライドショー表示とフォルダ選択ダイアログ、日本語フォント反映、カレンダー日別詳細、天文2ページ目、黄道図・太陽系描画、`NativeMenu` 動作、設定の再起動後維持。
+- 検証済み（Mac 実機、2026-12-21）:
+  - Mac 実機でフェーズ2の無事起動を確認済み（細部指摘4件をフェーズ3で反映）。
+
+### フェーズ3＋細部修正 実装済み範囲と未検証項目（2026-12-21）
+
+- 細部修正（2026-12-21 利用者指摘）:
+  - ホーム: 日付横の場所名を削除し日付のみ表示（`DateLocationText`）。月の表示順を「月齢 ○○　月相名」へ変更。天気の「今日:」接頭辞を削除。輝面比の行を削除し余白を詰めた。
+  - 時計: 「アナログ時計へ切替／デジタル時計へ切替」ボタンを削除し画面クリックのみで切替。秒表示 ON/OFF 設定（`settings-mac.json` の `clockShowSeconds`、既定 `true`）を追加し、デジタル時計の秒とアナログ時計の秒針の両方へ反映。
+  - 天文情報: 出現期間中の流星群がない日は見出し・罫線ごと非表示にし余白を詰めた。
+  - 設定再編: 5タブ構成（基本設定／地点／表示・連携／気温履歴／ヘルプ）へ再編し、カスタム地点の追加・編集・削除・座標入力・現在地取得・142予報区検索選択・警報対象市区町村・気温対象地点を新設の「地点」タブへ集約。基本設定タブの地点欄は選択のみとし、既存の保存済み設定互換を維持。
+- フェーズ3 実装済み（静的検証のみ）:
+  - SwitchBot 連携（`MacKeychainService` / `MacNetworkDataService` / `TemperatureHistoryChartControl`）: 設定 ON 時のみ通信。トークン・シークレットは macOS キーチェーン（`/usr/bin/security` generic password、サービス名 `com.github.ehjivh.astroframe`）へ保存し、設定 JSON・バックアップ・ログへ平文を出さず入力欄へ再表示しない。保存・削除・存在確認 UI、デバイス自動取得＋選択反映、ホーム1台表示（値のみ）、天気画面全台表示、直近7日間気温履歴グラフ（枠線・塗りなし）を実装。
+  - Google カレンダー連携: 設定 ON 時のみ取得（新規既定 60分、既存設定の保存値は維持）。非公開 iCal URL／公開カレンダー ID をキーチェーンへ保存し、複数登録・削除・カレンダー月表示の予定日ドット・日別詳細の予定統合（繰り返し予定設定連動）・非公開 URL をログへ出さない保護を実装。
+  - 人工衛星・飛行機レイヤー（`StarChartControl` / `StarChartView`）: 今の空に人工衛星（CelesTrak visual 群、既定 ON）と飛行機（adsb.fi、既定 OFF、半径50NM・仰角15°以上・最大5機、adsbdb.com 補完）を追加。飛行機は進行方向回転シルエット＋2段ラベル（機体名／IATA 経路、白／背景色縁取り・`StarLabelPlacer` 衝突回避）。フェーズ2で非表示だった飛行機・SwitchBot・Google カレンダーの取得頻度 UI を復帰し、星図表示12項目の「フェーズ3」注記を撤去。
+  - エクスポート（`MacExportService`）: Avalonia `RenderTargetBitmap` と `Core.Export.MinimalPdfWriter`（`WriteableBitmap.Decode` + `ILockedFramebuffer` で BGRA8 変換、`unsafe` 不使用）により PNG / PDF 保存を実装。天文（1・2ページ目）・カレンダー（月表示・日別詳細＝観望計画）・天気・星図の各エクスポートボタン、および「表示」メニューからの PNG / PDF 保存に対応。
+  - バックアップ: Windows 版互換 JSON（`AppDataBackup`）による設定・履歴（気温・電池）のエクスポート／インポートを実装。認証情報は含めず、インポート時に形式検証・確認ダイアログ・書き込み失敗時ロールバックを行い、Mac 固有設定（ウィンドウ配置・フォント・実際の LaunchAgent 状態）とキーチェーンは保持。
+  - 現在地取得（`MacLocationService`）: Objective-C ランタイム P/Invoke（`libobjc.A.dylib` + `CoreLocation.framework`、`objc_msgSend` 戻り値型別宣言）で `CLLocationManager` から1回だけ取得し、地点候補として入力欄へ提示（自動上書きなし、偽座標非生成）。許可拒否・サービス無効・タイムアウト・非 `.app` バンドル実行時の案内を表示し手入力へ誘導。
+  - ログイン時起動（`MacAutostartService`）: LaunchAgent（`~/Library/LaunchAgents/com.github.ehjivh.astroframe.plist`）の作成／削除で切替。実行パスは `Environment.ProcessPath` を使用し、`dotnet` ホスト経由時はエントリ `.dll` を引数に付与。
+  - スリープ抑止（`MacPowerService`）: `/usr/bin/caffeinate -d -i -w <pid>` のプロセス管理で ON/OFF（アプリ終了・異常終了時に解除）。端末情報に `/usr/bin/pmset -g batt` による電源状態（電池残量・給電状態）を表示。
+  - アップデート確認: GitHub Releases API から最新版（`html_url` 優先）を確認。手動ボタン＋設定 ON 時の起動時1回確認（上部通知バー表示・自動更新なし）。
+- 仕様書（第5・6節）との差分と判断理由:
+  - キーチェーンは第6節の SecItem ネイティブ相互運用案に対し、実装指示書および静的検証環境での安全性・確実性を優先し `/usr/bin/security` generic password 経由（`UseShellExecute = false` + `ArgumentList`、シェル非経由）とした。
+  - ログイン時起動は第5節の `SMAppService` 案に対し、実装指示書に従い LaunchAgent plist（`~/Library/LaunchAgents/`）方式とした。`.app` バンドル・`dotnet run` の両方で構成可能で、Apple Developer Program 未加入環境でも動作する。
+  - スリープ抑止は `/usr/bin/caffeinate -d -i -w <pid>` 方式を採用した（アプリ終了時の自動解除を OS 側で保証するため）。
+  - Mac 固有の追加設定（`clockShowSeconds` / `preventSleep` / `checkUpdatesOnStartup`）は `Core.AppSettings` を変更しない方針のため `settings-mac.json` の `MacSettingsDocument` へ格納した（バックアップ JSON の互換性にも影響しない）。
+- 未検証（この環境に .NET SDK および macOS 実機がないため）:
+  - `dotnet build`（Avalonia 12.2.1 コンパイル、`RenderTargetBitmap` / `WriteableBitmap.Decode` / `StorageProvider.SaveFilePickerAsync` / `Launcher.LaunchUriAsync` / `TextBox.PasswordChar`）。
+  - macOS 実機での `/usr/bin/security` キーチェーン保存・取得・存在確認・削除（`errSecNotFound` 44 等）。
+  - LaunchAgent plist の登録・解除および次回ログイン時の起動。
+  - `caffeinate` によるスリープ抑止・解除および `pmset -g batt` 表示。
+  - `MacLocationService` の CoreLocation P/Invoke（arm64 ABI・`objc_allocateClassPair` デリゲートコールバック・TCC 許可ダイアログ・`.app` バンドル実行時動作）。
+  - SwitchBot API、Google カレンダー iCal、CelesTrak visual 群、adsb.fi / adsbdb.com、GitHub Releases の実データ取得。
+  - PNG / PDF エクスポート結果ファイルの実表示、Windows 版バックアップ JSON の実ファイル相互インポート、全画面の実機表示・レイアウト確認。
 
 ## 11. 検証項目
 

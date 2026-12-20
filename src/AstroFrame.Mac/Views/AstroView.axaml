@@ -6,7 +6,7 @@
     <Grid>
         <!-- 1ページ目: 今日の天文情報 -->
         <Grid x:Name="Page1Panel" RowDefinitions="Auto,Auto,*" IsVisible="True">
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,0,0,10">
                 <SelectableTextBlock x:Name="HeaderText"
                                      Grid.Column="0"
                                      FontSize="26"
@@ -14,8 +14,18 @@
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      TextAlignment="Center" />
-                <Button x:Name="ToCheatSheetBtn"
+                <Button x:Name="Page1ExportBtn"
                         Grid.Column="1"
+                        Content="エクスポート"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="10,5"
+                        VerticalAlignment="Center"
+                        Click="OnPage1ExportClick"
+                        ToolTip.Tip="天文情報を PNG または PDF で保存"
+                        AutomationProperties.Name="天文情報をエクスポート" />
+                <Button x:Name="ToCheatSheetBtn"
+                        Grid.Column="2"
                         Content="天体情報 ›"
                         FontSize="15"
                         FontWeight="Bold"
@@ -72,8 +82,8 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 下部: 主な流星群 -->
-                    <StackPanel Spacing="10">
+                    <!-- 下部: 主な流星群（出現期間中の流星群がない日は非表示） -->
+                    <StackPanel x:Name="MeteorSectionPanel" Spacing="10">
                         <Border x:Name="MeteorDividerRule" Height="2" />
                         <TextBlock x:Name="MeteorHeaderText" Text="主な流星群" FontSize="20" FontWeight="Bold" />
                         <Grid x:Name="MeteorGrid" ColumnSpacing="28" RowSpacing="6" />
@@ -110,6 +120,15 @@
                             ToolTip.Tip="秋の観望天体" AutomationProperties.Name="秋の観望天体" />
                     <Button x:Name="SeasonWinterBtn" Content="冬" Background="Transparent" BorderThickness="0" Click="OnSeasonClick" Tag="winter"
                             ToolTip.Tip="冬の観望天体" AutomationProperties.Name="冬の観望天体" />
+                    <Button x:Name="Page2ExportBtn"
+                            Content="エクスポート"
+                            CornerRadius="4"
+                            BorderThickness="1"
+                            Padding="10,5"
+                            Margin="8,0,0,0"
+                            Click="OnPage2ExportClick"
+                            ToolTip.Tip="チートシートを PNG または PDF で保存"
+                            AutomationProperties.Name="チートシートをエクスポート" />
                 </StackPanel>
             </Grid>
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using AstroFrame.Core.Aircraft;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Models;
 using AstroFrame.Mac.Theme;
@@ -28,6 +29,10 @@ public sealed class StarChartControl : Control
     private ThemePalette _palette = ThemePalette.Dark;
     private FontFamily _fontFamily = ThemePalette.DefaultFontFamily;
     private IssPass? _issPass;
+    private IReadOnlyList<SatelliteEntry> _satelliteEntries = Array.Empty<SatelliteEntry>();
+    private IReadOnlyList<AircraftInfo> _aircraftList = Array.Empty<AircraftInfo>();
+    private DateTimeOffset? _aircraftFetchedAt;
+    private bool _aircraftStale;
     private bool _compact;
 
     public void Update(
@@ -37,7 +42,7 @@ public sealed class StarChartControl : Control
         ThemePalette palette,
         bool compact = false)
     {
-        Update(StarChartMode.CurrentSky, profile, timestamp, options, palette, null, null, compact);
+        Update(StarChartMode.CurrentSky, profile, timestamp, options, palette, null, null, null, null, null, false, compact);
     }
 
     public void Update(
@@ -48,6 +53,10 @@ public sealed class StarChartControl : Control
         ThemePalette palette,
         FontFamily? fontFamily = null,
         IssPass? issPass = null,
+        IReadOnlyList<SatelliteEntry>? satelliteEntries = null,
+        IReadOnlyList<AircraftInfo>? aircraftList = null,
+        DateTimeOffset? aircraftFetchedAt = null,
+        bool aircraftStale = false,
         bool compact = false)
     {
         _mode = mode;
@@ -57,6 +66,10 @@ public sealed class StarChartControl : Control
         _palette = palette;
         _fontFamily = fontFamily ?? ThemePalette.DefaultFontFamily;
         _issPass = issPass;
+        _satelliteEntries = satelliteEntries ?? Array.Empty<SatelliteEntry>();
+        _aircraftList = aircraftList ?? Array.Empty<AircraftInfo>();
+        _aircraftFetchedAt = aircraftFetchedAt;
+        _aircraftStale = aircraftStale;
         _compact = compact;
         InvalidateVisual();
     }
@@ -334,6 +347,95 @@ public sealed class StarChartControl : Control
                     context.DrawText(ft, new Point(rect.X, rect.Y));
                     occupiedLabels.Add(rect);
                 }
+            }
+        }
+
+        // 人工衛星レイヤー（既定 ON、太陽高度 -6°未満、仰角 10°以上、ISS 除外）
+        if (_options.ShowSatellites && _satelliteEntries.Count > 0)
+        {
+            var satBrush = new SolidColorBrush(_palette.SatelliteColor);
+            var satPen = new Pen(satBrush, 1.6);
+            var visibleSats = TlePropagator.GetVisibleSatellites(
+                _satelliteEntries, _timestamp.ToUnixTimeSeconds(), _profile.Latitude, _profile.Longitude);
+            foreach (var sat in visibleSats)
+            {
+                var (sx, sy) = StarCatalog.ProjectAltAz(sat.AltitudeDeg, sat.AzimuthDeg, cx, cy, radius);
+                const double d = 6.5;
+                context.DrawLine(satPen, new Point(sx, sy - d), new Point(sx + d, sy));
+                context.DrawLine(satPen, new Point(sx + d, sy), new Point(sx, sy + d));
+                context.DrawLine(satPen, new Point(sx, sy + d), new Point(sx - d, sy));
+                context.DrawLine(satPen, new Point(sx - d, sy), new Point(sx, sy - d));
+                context.DrawEllipse(satBrush, null, new Point(sx, sy), 1.5, 1.5);
+                if (_options.ShowSatelliteNames)
+                {
+                    var ft = MakeText(sat.Name, labelTypeface, labelSize, satBrush);
+                    var rect = StarLabelPlacer.PlaceNearPoint(
+                        (float)sx, (float)sy, (float)ft.Width, (float)ft.Height, (float)(d + 5.0), occupiedLabels, chartBounds, padding: 2f);
+                    context.DrawText(ft, new Point(rect.X, rect.Y));
+                    occupiedLabels.Add(rect);
+                }
+            }
+        }
+
+        // 飛行機レイヤー（既定 OFF、2段ラベル・白縁取り・衝突回避付き）
+        if (_options.ShowAircraft)
+        {
+            var acBrush = new SolidColorBrush(_palette.AircraftColor);
+            var outlineColor = GetLabelOutlineColor(_palette);
+            var routeSize = _compact ? 10.5 : 12.0;
+
+            var projectedAircraft = new List<(AircraftInfo Info, double X, double Y)>(_aircraftList.Count);
+            foreach (var ac in _aircraftList)
+            {
+                var (ax, ay) = StarCatalog.ProjectAltAz(ac.ElevationDeg, ac.AzimuthDeg, cx, cy, radius);
+                projectedAircraft.Add((ac, ax, ay));
+                occupiedLabels.Add(new LabelRect((float)(ax - 11.0), (float)(ay - 11.0), 22f, 22f));
+            }
+
+            foreach (var (ac, x, y) in projectedAircraft)
+            {
+                DrawAircraftIcon(context, x, y, ac.TrackDeg ?? ac.AzimuthDeg, acBrush);
+            }
+
+            if (_options.ShowAircraftNames)
+            {
+                const double lineGap = 1.5;
+                foreach (var (ac, x, y) in projectedAircraft)
+                {
+                    var (primary, route) = AircraftFilter.FormatLabelLines(ac);
+                    var primaryFt = MakeText(primary, boldTypeface, boldSize, acBrush);
+                    var primaryOutlineFt = MakeText(primary, boldTypeface, boldSize, new SolidColorBrush(outlineColor));
+
+                    if (route is not null)
+                    {
+                        var routeFt = MakeText(route, boldTypeface, routeSize, acBrush);
+                        var routeOutlineFt = MakeText(route, boldTypeface, routeSize, new SolidColorBrush(outlineColor));
+
+                        double totalW = Math.Max(primaryFt.Width, routeFt.Width);
+                        double totalH = primaryFt.Height + lineGap + routeFt.Height;
+                        var placed = StarLabelPlacer.PlaceNearPoint(
+                            (float)x, (float)y, (float)totalW, (float)totalH, 13f, occupiedLabels, chartBounds, padding: 3f);
+                        occupiedLabels.Add(placed);
+
+                        DrawOutlinedText(context, primaryFt, primaryOutlineFt, placed.X, placed.Y);
+                        DrawOutlinedText(context, routeFt, routeOutlineFt, placed.X, placed.Y + primaryFt.Height + lineGap);
+                    }
+                    else
+                    {
+                        var placed = StarLabelPlacer.PlaceNearPoint(
+                            (float)x, (float)y, (float)primaryFt.Width, (float)primaryFt.Height, 13f, occupiedLabels, chartBounds, padding: 3f);
+                        occupiedLabels.Add(placed);
+
+                        DrawOutlinedText(context, primaryFt, primaryOutlineFt, placed.X, placed.Y);
+                    }
+                }
+            }
+
+            if (_aircraftFetchedAt.HasValue)
+            {
+                string staleText = _aircraftStale ? " 前回値" : string.Empty;
+                var acFt = MakeText($"AC {_aircraftFetchedAt.Value:HH:mm}{staleText}", labelTypeface, labelSize, subBrush);
+                context.DrawText(acFt, new Point(Math.Max(6.0, cx - radius), Math.Min(height - acFt.Height - 4.0, cy + radius + 8.0)));
             }
         }
     }
@@ -625,6 +727,74 @@ public sealed class StarChartControl : Control
             var noteFt = MakeText("軌道半径は √a 比例", labelTypeface, 13.0, faintBrush);
             context.DrawText(noteFt, new Point(infoX, listY + 12.0));
         }
+    }
+
+    private static void DrawAircraftIcon(DrawingContext context, double x, double y, double trackDeg, IBrush brush)
+    {
+        // 天球投影（北上・東左）に合わせて進行方向へ回転させる
+        double trk = trackDeg * Math.PI / 180.0;
+        double vx = -Math.Sin(trk);
+        double vy = -Math.Cos(trk);
+        double px = -vy;
+        double py = vx;
+
+        Point Pt(double forward, double side) => new(x + vx * forward + px * side, y + vy * forward + py * side);
+
+        var geometry = new StreamGeometry();
+        using (var gc = geometry.Open())
+        {
+            gc.BeginFigure(Pt(11.0, 0.0), isFilled: true);    // 機首先端
+            gc.LineTo(Pt(8.0, 1.5));                            // 機首右肩
+            gc.LineTo(Pt(2.8, 1.7));                            // 主翼付け根（前・右）
+            gc.LineTo(Pt(-2.2, 10.5));                          // 右主翼先端（前縁）
+            gc.LineTo(Pt(-4.2, 10.2));                          // 右主翼先端（後縁）
+            gc.LineTo(Pt(-1.4, 1.6));                           // 主翼付け根（後・右）
+            gc.LineTo(Pt(-6.5, 1.1));                           // 水平尾翼付け根（前・右）
+            gc.LineTo(Pt(-9.0, 4.4));                           // 右水平尾翼先端（前縁）
+            gc.LineTo(Pt(-10.2, 4.0));                          // 右水平尾翼先端（後縁）
+            gc.LineTo(Pt(-8.6, 0.8));                           // 水平尾翼付け根（後・右）
+            gc.LineTo(Pt(-10.4, 0.0));                          // 尾端
+            gc.LineTo(Pt(-8.6, -0.8));                          // 水平尾翼付け根（後・左）
+            gc.LineTo(Pt(-10.2, -4.0));                         // 左水平尾翼先端（後縁）
+            gc.LineTo(Pt(-9.0, -4.4));                          // 左水平尾翼先端（前縁）
+            gc.LineTo(Pt(-6.5, -1.1));                          // 水平尾翼付け根（前・左）
+            gc.LineTo(Pt(-1.4, -1.6));                          // 主翼付け根（後・左）
+            gc.LineTo(Pt(-4.2, -10.2));                         // 左主翼先端（後縁）
+            gc.LineTo(Pt(-2.2, -10.5));                         // 左主翼先端（前縁）
+            gc.LineTo(Pt(2.8, -1.7));                           // 主翼付け根（前・左）
+            gc.LineTo(Pt(8.0, -1.5));                           // 機首左肩
+            gc.EndFigure(isClosed: true);
+        }
+
+        context.DrawGeometry(brush, null, geometry);
+    }
+
+    private static Color GetLabelOutlineColor(ThemePalette palette)
+    {
+        if (!palette.IsRedMode && palette.Background.R > 128)
+        {
+            return Color.FromArgb(245, 255, 255, 255);
+        }
+        return Color.FromArgb(245, palette.Background.R, palette.Background.G, palette.Background.B);
+    }
+
+    private static void DrawOutlinedText(
+        DrawingContext context,
+        FormattedText fillText,
+        FormattedText outlineText,
+        double x,
+        double y,
+        double r = 1.6)
+    {
+        context.DrawText(outlineText, new Point(x - r, y));
+        context.DrawText(outlineText, new Point(x + r, y));
+        context.DrawText(outlineText, new Point(x, y - r));
+        context.DrawText(outlineText, new Point(x, y + r));
+        context.DrawText(outlineText, new Point(x - r, y - r));
+        context.DrawText(outlineText, new Point(x + r, y - r));
+        context.DrawText(outlineText, new Point(x - r, y + r));
+        context.DrawText(outlineText, new Point(x + r, y + r));
+        context.DrawText(fillText, new Point(x, y));
     }
 
     private static FormattedText MakeText(string text, Typeface typeface, double size, IBrush brush) =>

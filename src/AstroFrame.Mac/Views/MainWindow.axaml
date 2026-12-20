@@ -7,9 +7,44 @@
         Height="800"
         MinWidth="900"
         MinHeight="600">
-    <Grid x:Name="RootGrid" RowDefinitions="*,Auto" Background="#0D1117">
+    <Grid x:Name="RootGrid" RowDefinitions="Auto,*,Auto" Background="#0D1117">
+        <!-- アップデート通知バー（新版検出時のみ表示） -->
+        <Border x:Name="UpdateBanner"
+                Grid.Row="0"
+                BorderThickness="0,0,0,1"
+                Padding="16,8"
+                IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <SelectableTextBlock x:Name="UpdateBannerText"
+                                     Grid.Column="0"
+                                     FontSize="13"
+                                     VerticalAlignment="Center"
+                                     TextWrapping="Wrap" />
+                <Button x:Name="UpdateBannerOpenBtn"
+                        Grid.Column="1"
+                        Content="リリースページを開く"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="10,4"
+                        FontSize="12"
+                        Click="OnUpdateBannerOpenClick"
+                        ToolTip.Tip="GitHub Releases ページを開く"
+                        AutomationProperties.Name="リリースページを開く" />
+                <Button x:Name="UpdateBannerDismissBtn"
+                        Grid.Column="2"
+                        Content="閉じる"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="10,4"
+                        FontSize="12"
+                        Click="OnUpdateBannerDismissClick"
+                        ToolTip.Tip="この通知を閉じる"
+                        AutomationProperties.Name="アップデート通知を閉じる" />
+            </Grid>
+        </Border>
+
         <!-- 画面コンテンツ領域 -->
-        <Grid x:Name="ContentHost" Grid.Row="0">
+        <Grid x:Name="ContentHost" Grid.Row="1">
             <views:HomeView x:Name="HomeScreen" IsVisible="True" />
             <views:CalendarView x:Name="CalendarScreen" IsVisible="False" />
             <views:ClockView x:Name="ClockScreen" IsVisible="False" />
@@ -21,7 +56,7 @@
 
         <!-- 下部ナビゲーション帯（選択中タブは上線＋太字、番号なし） -->
         <Border x:Name="NavBar"
-                Grid.Row="1"
+                Grid.Row="2"
                 BorderThickness="0,1,0,0"
                 Background="#0D1117"
                 Padding="12,0,12,8">

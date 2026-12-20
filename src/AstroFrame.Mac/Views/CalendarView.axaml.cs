@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AstroFrame.Core.Astronomy;
+using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Logic;
 using AstroFrame.Core.Weather;
 using AstroFrame.Mac.Services;
@@ -76,7 +77,7 @@ public partial class CalendarView : UserControl
         DetailMoonIllumText.Foreground = subBrush;
         DetailEventsRule.Background = lineBrush;
         DetailEventsHeader.Foreground = subBrush;
-        DetailEventsNoteText.Foreground = faintBrush;
+        DetailEventsText.Foreground = fgBrush;
         DetailBestHeader.Foreground = subBrush;
         DetailBestTimeText.Foreground = fgBrush;
         DetailBestReasonText.Foreground = subBrush;
@@ -86,6 +87,16 @@ public partial class CalendarView : UserControl
         DetailWeatherRule.Background = lineBrush;
         DetailWeatherText.Foreground = fgBrush;
         DetailFooterNoteText.Foreground = faintBrush;
+
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        bool showExport = _state.Settings.ShowExportButtons;
+        foreach (var btn in new[] { MonthExportBtn, DetailExportBtn })
+        {
+            btn.IsVisible = showExport;
+            btn.Foreground = fgBrush;
+            btn.Background = surfaceBrush;
+            btn.BorderBrush = lineBrush;
+        }
     }
 
     private void BuildMonthGrid(ThemePalette palette)
@@ -118,6 +129,9 @@ public partial class CalendarView : UserControl
 
         var holidays = ScheduleLogic.GetJapaneseHolidaysInMonth(_year, _month);
         var today = DateOnly.FromDateTime(DateTimeOffset.Now.DateTime);
+        var eventDays = (_state.Settings.GoogleCalendarEnabled && _state.Settings.GoogleCalendarDots)
+            ? IcalParser.GetDaysWithEvents(_state.CalendarEvents, _year, _month, _state.Settings.GoogleCalendarRecurring)
+            : new HashSet<DateOnly>();
         var majorPhases = ComputeMajorPhasesInMonth(_year, _month);
 
         for (int day = 1; day <= daysInMonth; day++)
@@ -197,6 +211,19 @@ public partial class CalendarView : UserControl
                 });
             }
 
+            if (eventDays.Contains(date))
+            {
+                cellPanel.Children.Add(new Border
+                {
+                    Width = 6,
+                    Height = 6,
+                    CornerRadius = new CornerRadius(3),
+                    Background = fgBrush,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 1, 0, 0),
+                });
+            }
+
             var btn = new Button
             {
                 Content = cellPanel,
@@ -258,6 +285,32 @@ public partial class CalendarView : UserControl
         if (!string.IsNullOrEmpty(exactSolarTerm))
         {
             DetailLeftRows.Children.Add(CreateKeyValueRow("二十四節気", exactSolarTerm, subBrush, fgBrush));
+        }
+
+        // 予定（Google カレンダー有効時）
+        if (_state.Settings.GoogleCalendarEnabled)
+        {
+            DetailEventsSection.IsVisible = true;
+            var occ = IcalParser.GetEventsOnDay(_state.CalendarEvents, _selectedDate, _state.Settings.GoogleCalendarRecurring);
+            if (occ.Count == 0)
+            {
+                DetailEventsText.Text = _state.CalendarError ?? "予定なし";
+            }
+            else
+            {
+                bool showCalLabel = _state.Settings.GoogleCalendars.Count > 1;
+                DetailEventsText.Text = string.Join("\n", occ.Take(12).Select(o =>
+                {
+                    string prefix = showCalLabel && !string.IsNullOrWhiteSpace(o.CalendarLabel)
+                        ? $"[{o.CalendarLabel}] "
+                        : string.Empty;
+                    return o.AllDay ? $"{prefix}終日 {o.Title}" : $"{prefix}{o.StartTime:HH:mm} {o.Title}";
+                }));
+            }
+        }
+        else
+        {
+            DetailEventsSection.IsVisible = false;
         }
 
         // おすすめ観望時間（天気は考慮しない）
@@ -447,6 +500,26 @@ public partial class CalendarView : UserControl
         double prev = CyclicDist(age - 1.0, target);
         double next = CyclicDist(age + 1.0, target);
         return d < 0.75 && d <= prev && d < next;
+    }
+
+    private async void OnMonthExportClick(object? sender, RoutedEventArgs e)
+    {
+        await MacExportService.ExportVisualAsync(
+            MonthPanel,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_calendar_{_year:D4}{_month:D2}",
+            new Control[] { MonthExportBtn });
+    }
+
+    private async void OnDetailExportClick(object? sender, RoutedEventArgs e)
+    {
+        await MacExportService.ExportVisualAsync(
+            DayDetailPanel,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_calendar_detail_{_selectedDate:yyyyMMdd}",
+            new Control[] { DetailExportBtn });
     }
 
     private void OnDayClick(object? sender, RoutedEventArgs e)

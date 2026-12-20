@@ -62,6 +62,16 @@ public partial class AstroView : UserControl
         Page1Panel.IsVisible = _page == 1;
         Page2Panel.IsVisible = _page == 2;
 
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        bool showExport = _state.Settings.ShowExportButtons;
+        foreach (var btn in new[] { Page1ExportBtn, Page2ExportBtn })
+        {
+            btn.IsVisible = showExport;
+            btn.Foreground = fgBrush;
+            btn.Background = surfaceBrush;
+            btn.BorderBrush = lineBrush;
+        }
+
         double jdNow = AstronomyCalculator.JdFromDateTimeOffset(now);
         double midnightJd = AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day);
 
@@ -149,7 +159,7 @@ public partial class AstroView : UserControl
             : string.Empty;
         IssNoteText.Text = $"時刻は数分程度ずれることがあります。{tleSuffix}";
 
-        // 流星群
+        // 流星群（出現期間中のものがない日は見出しごと非表示にして余白を詰める）
         MeteorGrid.Children.Clear();
         MeteorGrid.RowDefinitions.Clear();
         MeteorGrid.ColumnDefinitions.Clear();
@@ -159,18 +169,11 @@ public partial class AstroView : UserControl
         var activeShowers = MeteorShowers.GetActiveShowers(now.Month, now.Day);
         if (activeShowers.Count == 0)
         {
-            MeteorGrid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Auto));
-            var none = new SelectableTextBlock
-            {
-                Text = "本日、出現期間中の主な流星群はありません。",
-                FontSize = 15,
-                Foreground = subBrush,
-            };
-            Grid.SetColumnSpan(none, 2);
-            MeteorGrid.Children.Add(none);
+            MeteorSectionPanel.IsVisible = false;
         }
         else
         {
+            MeteorSectionPanel.IsVisible = true;
             int rows = (activeShowers.Count + 1) / 2;
             for (int r = 0; r < rows; r++)
             {
@@ -257,6 +260,26 @@ public partial class AstroView : UserControl
         grid.Children.Add(l);
         grid.Children.Add(v);
         return grid;
+    }
+
+    private async void OnPage1ExportClick(object? sender, RoutedEventArgs e)
+    {
+        await MacExportService.ExportVisualAsync(
+            Page1Panel,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_astro_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+            new Control[] { Page1ExportBtn });
+    }
+
+    private async void OnPage2ExportClick(object? sender, RoutedEventArgs e)
+    {
+        await MacExportService.ExportVisualAsync(
+            Page2Panel,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_cheatsheet_{_seasonKey}_{DateTimeOffset.Now:yyyyMMdd}",
+            new Control[] { Page2ExportBtn });
     }
 
     private void OnPage1Click(object? sender, RoutedEventArgs e)

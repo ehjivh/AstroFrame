@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AstroFrame.Core.Logic;
@@ -41,11 +42,17 @@ public partial class WeatherView : UserControl
         TodayTimelineHeaderText.Foreground = subBrush;
         TomorrowTitleText.Foreground = fgBrush;
         TomorrowDetailText.Foreground = subBrush;
+        SwitchBotAllText.Foreground = fgBrush;
         SourceText.Foreground = subBrush;
         StaleBanner.Background = new SolidColorBrush(palette.StaleBg);
         StaleText.Foreground = new SolidColorBrush(palette.StaleFg);
         WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
         WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
+
+        WeatherExportBtn.IsVisible = _state.Settings.ShowExportButtons;
+        WeatherExportBtn.Foreground = fgBrush;
+        WeatherExportBtn.Background = new SolidColorBrush(palette.Surface);
+        WeatherExportBtn.BorderBrush = lineBrush;
 
         var weather = _state.Weather;
         if (weather is null)
@@ -59,6 +66,7 @@ public partial class WeatherView : UserControl
             UpdateWeekly(null, fgBrush, subBrush, palette);
             StaleBanner.IsVisible = false;
             WarningBanner.IsVisible = false;
+            SwitchBotAllText.IsVisible = false;
             return;
         }
 
@@ -93,6 +101,22 @@ public partial class WeatherView : UserControl
         else
         {
             WarningBanner.IsVisible = false;
+        }
+
+        // SwitchBot 全台
+        if (_state.Settings.SwitchBotEnabled && _state.SwitchBotReadings.Count > 0)
+        {
+            SwitchBotAllText.IsVisible = true;
+            SwitchBotAllText.Text = "現在の気温（実測）　" + string.Join("　", _state.SwitchBotReadings.Select(r =>
+            {
+                if (!r.TemperatureC.HasValue) return $"{r.Label}: 取得不可";
+                string hum = r.HumidityPercent.HasValue ? $" 湿度{r.HumidityPercent.Value:F0}%" : string.Empty;
+                return $"{r.Label} {r.TemperatureC.Value:F1}℃{hum}";
+            }));
+        }
+        else
+        {
+            SwitchBotAllText.IsVisible = false;
         }
 
         var days = weather.Forecast?.Days;
@@ -268,6 +292,16 @@ public partial class WeatherView : UserControl
             temps[i].Foreground = subBrush;
             icons[i].Update(w.WeatherCode, palette);
         }
+    }
+
+    private async void OnExportClick(object? sender, RoutedEventArgs e)
+    {
+        await MacExportService.ExportVisualAsync(
+            WeatherExportContent,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_weather_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+            new Control[] { WeatherExportBtn });
     }
 
     private static string FormatDay(DayForecast d, bool includePopsLine)

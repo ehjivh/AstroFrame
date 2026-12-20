@@ -39,17 +39,18 @@ public partial class HomeView : UserControl
         MoonDivider.Background = lineBrush;
         SunDivider.Background = lineBrush;
         WeatherDivider.Background = lineBrush;
+        SwitchBotBox.BorderBrush = lineBrush;
         StatusNoteBox.BorderBrush = lineBrush;
 
         ClockText.Foreground = fgBrush;
         DateLocationText.Foreground = subBrush;
         MoonPhaseText.Foreground = fgBrush;
-        MoonIllumText.Foreground = subBrush;
         MoonTimesText.Foreground = subBrush;
         SunTimesText.Foreground = fgBrush;
         TwilightText.Foreground = subBrush;
         WeatherSummaryText.Foreground = fgBrush;
         WeatherDetailText.Foreground = subBrush;
+        SwitchBotText.Foreground = fgBrush;
         WeatherOldNoteText.Foreground = staleFgBrush;
         StatusNoteText.Foreground = staleFgBrush;
         LeftNoteText.Foreground = subBrush;
@@ -62,7 +63,7 @@ public partial class HomeView : UserControl
         PausePhotoBtn.BorderBrush = lineBrush;
 
         ClockText.Text = ScheduleLogic.FormatTime(now);
-        DateLocationText.Text = $"{ScheduleLogic.FormatDateJa(now)}　{profile.Label}";
+        DateLocationText.Text = ScheduleLogic.FormatDateJa(now);
 
         double jdNow = AstronomyCalculator.JdFromDateTimeOffset(now);
         double midnightJd = AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day);
@@ -71,8 +72,7 @@ public partial class HomeView : UserControl
         var sunEv = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, midnightJd);
 
         MoonCanvas.Update(phase.Illumination, phase.IsWaxing, palette);
-        MoonPhaseText.Text = $"{phase.PhaseNameJa}　月齢 {phase.AgeDays:F1}";
-        MoonIllumText.Text = $"輝面比 {phase.Illumination * 100.0:F0}%";
+        MoonPhaseText.Text = $"月齢 {phase.AgeDays:F1}　{phase.PhaseNameJa}";
         MoonTimesText.Text = $"月の出 {FmtJd(moonEv.MoonriseJd, now.Offset)} ／ 月の入 {FmtJd(moonEv.MoonsetJd, now.Offset)}";
 
         SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)} ／ 日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
@@ -99,7 +99,7 @@ public partial class HomeView : UserControl
             string pop = today.Pops.Count > 0
                 ? $"降水確率 {string.Join(" / ", today.Pops.Select(p => $"{p.Hour}時:{p.Probability}%"))}"
                 : "降水確率 —";
-            WeatherSummaryText.Text = $"今日: {summary}";
+            WeatherSummaryText.Text = summary;
             WeatherDetailText.Text = $"{temps}\n{pop}";
 
             var oldThreshold = _state.WeatherOldDataThreshold;
@@ -126,6 +126,18 @@ public partial class HomeView : UserControl
             WeatherSummaryText.Text = "天気データ未取得";
             WeatherDetailText.Text = "気象庁から取得中、または未取得です。";
             WeatherOldNoteText.IsVisible = false;
+        }
+
+        // SwitchBot（選択1台・値のみ）
+        string sb = _state.GetHomeSwitchBotSummary();
+        if (!string.IsNullOrEmpty(sb))
+        {
+            SwitchBotBox.IsVisible = true;
+            SwitchBotText.Text = sb;
+        }
+        else
+        {
+            SwitchBotBox.IsVisible = false;
         }
 
         if (!string.IsNullOrEmpty(_state.StatusMessage))
@@ -177,6 +189,10 @@ public partial class HomeView : UserControl
                 palette,
                 _state.CurrentFontFamily,
                 _state.NextIssPass,
+                _state.SatelliteEntries,
+                _state.AircraftList,
+                _state.AircraftFetchedAt,
+                _state.AircraftIsStale,
                 compact: true);
         }
     }

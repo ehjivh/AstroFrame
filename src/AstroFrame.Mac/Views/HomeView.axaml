@@ -82,11 +82,6 @@
                                          HorizontalAlignment="Center"
                                          TextAlignment="Center"
                                          TextWrapping="Wrap" />
-                    <SelectableTextBlock x:Name="MoonIllumText"
-                                         FontSize="14"
-                                         HorizontalAlignment="Center"
-                                         TextAlignment="Center"
-                                         TextWrapping="Wrap" />
                     <SelectableTextBlock x:Name="MoonTimesText"
                                          FontSize="14"
                                          HorizontalAlignment="Center"
@@ -130,6 +125,19 @@
                                          HorizontalAlignment="Center"
                                          IsVisible="False" />
                 </StackPanel>
+
+                <Border x:Name="SwitchBotBox"
+                        BorderThickness="0,1,0,0"
+                        Margin="20,4,20,0"
+                        Padding="0,10,0,0"
+                        IsVisible="False">
+                    <SelectableTextBlock x:Name="SwitchBotText"
+                                         FontSize="15"
+                                         FontWeight="SemiBold"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                </Border>
 
                 <Border x:Name="StatusNoteBox"
                         BorderThickness="0,1,0,0"

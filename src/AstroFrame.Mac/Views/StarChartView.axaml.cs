@@ -10,7 +10,7 @@ namespace AstroFrame.Mac.Views;
 public partial class StarChartView : UserControl
 {
     private readonly AppStateController _state = AppStateController.Instance;
-    private int _page = 1; // 1=今の空, 2=黄道図, 3=太陽系, 4=レイヤー案内
+    private int _page = 1; // 1=今の空, 2=黄道図, 3=太陽系
     private bool _isUpdatingUi;
 
     public StarChartView()
@@ -30,23 +30,20 @@ public partial class StarChartView : UserControl
         ChartBorder.Background = bgBrush;
         ChartBorder.BorderBrush = lineBrush;
         DaytimeNoteText.Foreground = new SolidColorBrush(palette.StaleFg);
-        PlaceholderTitleText.Foreground = fgBrush;
-        PlaceholderBodyText.Foreground = subBrush;
 
         SetPageButtonStyle(SkyPageBtn, _page == 1, fgBrush, subBrush);
         SetPageButtonStyle(EclipticPageBtn, _page == 2, fgBrush, subBrush);
         SetPageButtonStyle(SolarPageBtn, _page == 3, fgBrush, subBrush);
 
-        foreach (var btn in new[] { SatLayerBtn, AircraftLayerBtn })
+        StarExportBtn.IsVisible = _state.Settings.ShowExportButtons;
+        foreach (var btn in new[] { RedrawBtn, StarExportBtn })
         {
-            btn.Foreground = subBrush;
+            btn.Foreground = fgBrush;
+            btn.Background = surfaceBrush;
             btn.BorderBrush = lineBrush;
         }
-        RedrawBtn.Foreground = fgBrush;
-        RedrawBtn.Background = surfaceBrush;
-        RedrawBtn.BorderBrush = lineBrush;
 
-        foreach (var cb in new[] { LabelsCheck, LinesCheck, PlanetsCheck })
+        foreach (var cb in new[] { LabelsCheck, LinesCheck, SatellitesCheck, AircraftCheck })
         {
             cb.Foreground = fgBrush;
         }
@@ -55,9 +52,12 @@ public partial class StarChartView : UserControl
         try
         {
             var s = _state.Settings;
-            LabelsCheck.IsChecked = s.StarConstellationNames && s.StarNames && s.StarPlanetNames;
+            bool allLabelsOn = s.StarConstellationNames && s.StarNames && s.StarPlanetNames && s.StarSatelliteNames && s.StarAircraftNames;
+            bool allLabelsOff = !s.StarConstellationNames && !s.StarNames && !s.StarPlanetNames && !s.StarSatelliteNames && !s.StarAircraftNames;
+            LabelsCheck.IsChecked = allLabelsOn ? true : allLabelsOff ? false : null;
             LinesCheck.IsChecked = s.StarLines;
-            PlanetsCheck.IsChecked = s.StarShowPlanets;
+            SatellitesCheck.IsChecked = s.StarSatellites;
+            AircraftCheck.IsChecked = s.StarAircraft;
         }
         finally
         {
@@ -70,37 +70,28 @@ public partial class StarChartView : UserControl
         var sun = AstronomyCalculator.GetSunPosition(jd);
         var sunH = AstronomyCalculator.EquatorialToHorizontal(sun.RaDeg, sun.DecDeg, jd, profile.Latitude, profile.Longitude);
 
-        if (_page is 1 or 2 or 3)
-        {
-            SkyChart.IsVisible = true;
-            PlaceholderPanel.IsVisible = false;
-            DaytimeNoteText.IsVisible = _page == 1 && sunH.AltitudeDeg > 0;
-            DaytimeNoteText.Text = "昼間のため星は見えません";
+        DaytimeNoteText.IsVisible = _page == 1 && sunH.AltitudeDeg > 0;
+        DaytimeNoteText.Text = "昼間のため星は見えません";
 
-            var mode = _page switch
-            {
-                2 => StarChartMode.Ecliptic,
-                3 => StarChartMode.SolarSystem,
-                _ => StarChartMode.CurrentSky,
-            };
-            SkyChart.Update(
-                mode,
-                profile,
-                now,
-                _state.Settings.GetStarChartOptions(),
-                palette,
-                _state.CurrentFontFamily,
-                _state.NextIssPass,
-                compact: false);
-        }
-        else
+        var mode = _page switch
         {
-            SkyChart.IsVisible = false;
-            PlaceholderPanel.IsVisible = true;
-            DaytimeNoteText.IsVisible = false;
-            PlaceholderTitleText.Text = "人工衛星・飛行機レイヤー";
-            PlaceholderBodyText.Text = "フェーズ3で実装予定です（フェーズ2では ISS 軌道要素のみ取得します）。";
-        }
+            2 => StarChartMode.Ecliptic,
+            3 => StarChartMode.SolarSystem,
+            _ => StarChartMode.CurrentSky,
+        };
+        SkyChart.Update(
+            mode,
+            profile,
+            now,
+            _state.Settings.GetStarChartOptions(),
+            palette,
+            _state.CurrentFontFamily,
+            _state.NextIssPass,
+            _state.SatelliteEntries,
+            _state.AircraftList,
+            _state.AircraftFetchedAt,
+            _state.AircraftIsStale,
+            compact: false);
     }
 
     private static void SetPageButtonStyle(Button btn, bool active, IBrush fgBrush, IBrush subBrush)
@@ -127,12 +118,6 @@ public partial class StarChartView : UserControl
         Refresh();
     }
 
-    private void OnPhase3LayerClick(object? sender, RoutedEventArgs e)
-    {
-        _page = 4;
-        Refresh();
-    }
-
     private void OnLabelsToggle(object? sender, RoutedEventArgs e)
     {
         if (_isUpdatingUi) return;
@@ -141,6 +126,8 @@ public partial class StarChartView : UserControl
         s.StarConstellationNames = enable;
         s.StarNames = enable;
         s.StarPlanetNames = enable;
+        s.StarSatelliteNames = enable;
+        s.StarAircraftNames = enable;
         _state.SaveSettings();
         Refresh();
     }
@@ -153,16 +140,51 @@ public partial class StarChartView : UserControl
         Refresh();
     }
 
-    private void OnPlanetsToggle(object? sender, RoutedEventArgs e)
+    private async void OnSatellitesToggle(object? sender, RoutedEventArgs e)
     {
         if (_isUpdatingUi) return;
-        _state.Settings.StarShowPlanets = PlanetsCheck.IsChecked ?? true;
+        _state.Settings.StarSatellites = SatellitesCheck.IsChecked ?? true;
         _state.SaveSettings();
+        if (_state.Settings.StarSatellites && _state.SatelliteEntries.Count == 0)
+        {
+            await _state.RefreshAllAsync(force: false);
+        }
         Refresh();
     }
 
-    private void OnRedrawClick(object? sender, RoutedEventArgs e)
+    private async void OnAircraftToggle(object? sender, RoutedEventArgs e)
     {
+        if (_isUpdatingUi) return;
+        _state.Settings.StarAircraft = AircraftCheck.IsChecked ?? false;
+        _state.SaveSettings();
+        if (_state.Settings.StarAircraft)
+        {
+            await _state.RefreshAircraftAsync(fromEntry: true);
+        }
         Refresh();
+    }
+
+    private async void OnRedrawClick(object? sender, RoutedEventArgs e)
+    {
+        if (_state.Settings.StarAircraft)
+        {
+            await _state.RefreshAircraftAsync(fromEntry: true);
+        }
+        Refresh();
+    }
+
+    private async void OnExportClick(object? sender, RoutedEventArgs e)
+    {
+        string suffix = _page switch
+        {
+            2 => "ecliptic",
+            3 => "solar",
+            _ => "sky",
+        };
+        await MacExportService.ExportVisualAsync(
+            SkyChart,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_starchart_{suffix}_{DateTimeOffset.Now:yyyyMMdd_HHmm}");
     }
 }

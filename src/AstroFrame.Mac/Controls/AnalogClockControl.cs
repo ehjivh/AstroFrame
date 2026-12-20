@@ -14,12 +14,14 @@ public sealed class AnalogClockControl : Control
     private DateTimeOffset _now = DateTimeOffset.Now;
     private ThemePalette _palette = ThemePalette.Dark;
     private FontFamily _fontFamily = ThemePalette.DefaultFontFamily;
+    private bool _showSeconds = true;
 
-    public void Update(DateTimeOffset now, ThemePalette palette, FontFamily? fontFamily = null)
+    public void Update(DateTimeOffset now, ThemePalette palette, FontFamily? fontFamily = null, bool showSeconds = true)
     {
         _now = now;
         _palette = palette;
         _fontFamily = fontFamily ?? ThemePalette.DefaultFontFamily;
+        _showSeconds = showSeconds;
         InvalidateVisual();
     }
 
@@ -99,11 +101,14 @@ public sealed class AnalogClockControl : Control
                 new Point(cx + radius * 0.72 * Math.Cos(minAngle), cy + radius * 0.72 * Math.Sin(minAngle)));
 
             // 秒針
-            double secAngle = (_now.Second * 6.0 - 90.0) * Math.PI / 180.0;
-            var secPen = new Pen(accentBrush, 1.8, lineCap: PenLineCap.Round);
-            var secTail = new Point(cx - radius * 0.14 * Math.Cos(secAngle), cy - radius * 0.14 * Math.Sin(secAngle));
-            var secTip = new Point(cx + radius * 0.80 * Math.Cos(secAngle), cy + radius * 0.80 * Math.Sin(secAngle));
-            context.DrawLine(secPen, secTail, secTip);
+            if (_showSeconds)
+            {
+                double secAngle = (_now.Second * 6.0 - 90.0) * Math.PI / 180.0;
+                var secPen = new Pen(accentBrush, 1.8, lineCap: PenLineCap.Round);
+                var secTail = new Point(cx - radius * 0.14 * Math.Cos(secAngle), cy - radius * 0.14 * Math.Sin(secAngle));
+                var secTip = new Point(cx + radius * 0.80 * Math.Cos(secAngle), cy + radius * 0.80 * Math.Sin(secAngle));
+                context.DrawLine(secPen, secTail, secTip);
+            }
 
             context.DrawEllipse(accentBrush, null, center, 7.0, 7.0);
         }

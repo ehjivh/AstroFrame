@@ -1,10 +1,16 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using AstroFrame.Core.Calendar;
+using AstroFrame.Core.Export;
 using AstroFrame.Core.Models;
+using AstroFrame.Core.SwitchBot;
 using AstroFrame.Core.Weather;
 using AstroFrame.Mac.Services;
 using AstroFrame.Mac.Theme;
@@ -17,13 +23,14 @@ public partial class SettingsView : UserControl
     private const string Class10TagPrefix = "c10:";
 
     private readonly AppStateController _state = AppStateController.Instance;
-    private int _tab = 1;
+    private int _tab = 1; // 1=基本設定, 2=地点, 3=表示・連携, 4=気温履歴, 5=ヘルプ
     private bool _isUpdatingUi;
     private string? _lastProfileListSignature;
     private string? _lastWeatherAreaQuery;
     private string? _lastMunicipalitySignature;
     private string? _lastTempAreaSignature;
     private string? _editingCustomLocationId;
+    private IReadOnlyList<SwitchBotDiscoveredDevice> _discoveredSwitchBotDevices = Array.Empty<SwitchBotDiscoveredDevice>();
 
     public SettingsView()
     {
@@ -36,7 +43,7 @@ public partial class SettingsView : UserControl
 
     public void OpenHelpTab()
     {
-        _tab = 3;
+        _tab = 5;
         UpdateTabVisibility();
         ApplyPalette();
     }
@@ -63,6 +70,7 @@ public partial class SettingsView : UserControl
             PopulateProfilesIfChanged(force: false);
             var s = _state.Settings;
             SelectComboByTag(ProfileCombo, s.ProfileId);
+            SelectComboByTag(LocProfileCombo, s.ProfileId);
             PopulateWeatherAreaListIfChanged(force: false);
             PopulateMunicipalitiesIfChanged(force: false);
             PopulateTempAreasIfChanged(force: false);
@@ -77,8 +85,16 @@ public partial class SettingsView : UserControl
             SelectComboByTag(FontCombo, _state.CurrentFontFamilyName);
             RedModeCheck.IsChecked = s.RedMode;
             ClockAnalogCheck.IsChecked = s.ClockAnalog;
+            ClockShowSecondsCheck.IsChecked = _state.ClockShowSeconds;
             StartFullScreenCheck.IsChecked = s.StartFullScreen;
             AutoSwitchCheck.IsChecked = s.AutoSwitch;
+
+            AutostartCheck.IsChecked = _state.Autostart.IsEnabled();
+            PreventSleepCheck.IsChecked = _state.PreventSleep;
+            CheckUpdatesOnStartupCheck.IsChecked = _state.CheckUpdatesOnStartup;
+
+            ShowExportButtonsCheck.IsChecked = s.ShowExportButtons;
+            SelectComboByTag(ExportFormatCombo, s.ExportFormat);
 
             StarLinesCheck.IsChecked = s.StarLines;
             StarConstellationNamesCheck.IsChecked = s.StarConstellationNames;
@@ -93,8 +109,26 @@ public partial class SettingsView : UserControl
             StarShowEclipticCheck.IsChecked = s.StarShowEcliptic;
             StarShowGridCheck.IsChecked = s.StarShowGrid;
 
+            GcalCheck.IsChecked = s.GoogleCalendarEnabled;
+            GcalRecurringCheck.IsChecked = s.GoogleCalendarRecurring;
+            GcalDotsCheck.IsChecked = s.GoogleCalendarDots;
+
+            SwitchBotCheck.IsChecked = s.SwitchBotEnabled;
+            SbDevicesBox.Text = string.Join("\n", s.SwitchBotDevices.Select(d => $"{d.Id},{d.Label}"));
+            SbHomeDeviceBox.Text = s.SwitchBotHomeDeviceId ?? string.Empty;
+
             SelectOrAddIntervalOption(WeatherIntervalCombo, s.WeatherRefreshIntervalMinutes);
             SelectOrAddIntervalOption(SatelliteIntervalCombo, s.SatelliteRefreshIntervalMinutes);
+            SelectOrAddIntervalOption(AircraftIntervalCombo, s.AircraftRefreshIntervalMinutes);
+            SelectOrAddIntervalOption(SwitchBotIntervalCombo, s.SwitchBotRefreshIntervalMinutes);
+            SelectOrAddIntervalOption(CalendarIntervalCombo, s.CalendarRefreshIntervalMinutes);
+
+            TempHistoryTitleText.Text = $"SwitchBot 気温履歴（直近7日間・{s.SwitchBotRefreshIntervalMinutes}分ごとに記録）";
+            if (!string.IsNullOrEmpty(_state.UpdateStatusMessage))
+            {
+                UpdateStatusText.Text = _state.UpdateStatusMessage;
+                OpenReleaseBtn.IsVisible = _state.HasUpdateAvailable || !string.IsNullOrWhiteSpace(_state.LatestReleaseUrl);
+            }
         }
         finally
         {
@@ -103,7 +137,12 @@ public partial class SettingsView : UserControl
 
         UpdateTabVisibility();
         ApplyPalette();
+        RebuildCalendarList();
+        UpdateSwitchBotCredentialStatus();
         UpdatePhotoStatus();
+        UpdateAutostartStatus();
+        UpdatePreventSleepStatus();
+        UpdateTempChart();
         UpdateDeviceInfo();
     }
 
@@ -120,12 +159,17 @@ public partial class SettingsView : UserControl
         DividerRule.Background = lineBrush;
         DeviceRule.Background = lineBrush;
 
-        foreach (var rule in new[] { RuleLoc1, RuleLoc2, RulePhoto, RuleTheme, RuleFreq, RulePhase3, HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5 })
+        foreach (var rule in new[]
+        {
+            RulePhoto, RuleTheme, RuleMacBehavior, RuleBackup, RuleUpdate,
+            RuleLoc1, RuleLoc2, RuleStar, RuleGcal, RuleSb, RuleFreq,
+            HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5,
+        })
         {
             rule.Background = lineBrush;
         }
 
-        foreach (var (btn, idx) in new[] { (Tab1Btn, 1), (Tab2Btn, 2), (Tab3Btn, 3) })
+        foreach (var (btn, idx) in new[] { (Tab1Btn, 1), (Tab2Btn, 2), (Tab3Btn, 3), (Tab4Btn, 4), (Tab5Btn, 5) })
         {
             bool active = idx == _tab;
             btn.Foreground = active ? fgBrush : subBrush;
@@ -134,9 +178,13 @@ public partial class SettingsView : UserControl
 
         foreach (var tb in new[]
         {
-            LocationSectionText, AreaCatalogSectionText, CustomLocationFormTitle,
-            PhotoSectionText, ThemeSectionText, StarSectionText, FreqSectionText,
-            Phase3SectionText, HelpH1, HelpH2, HelpH3, HelpH4, HelpH5,
+            LocationSectionText, PhotoSectionText, ThemeSectionText, MacBehaviorSectionText,
+            BackupSectionText, UpdateSectionText,
+            LocTabLocationHeader, CustomLocationFormTitle, AreaCatalogSectionText,
+            ExportSectionText, StarSectionText, GcalSectionText, GcalListHeaderText, GcalAddHeaderText,
+            SbSectionText, SbDiscoveredHeaderText, FreqSectionText,
+            TempHistoryTitleText,
+            HelpH1, HelpH2, HelpH3, HelpH4, HelpH5,
             DeviceHeaderText, DeviceInfoText,
         })
         {
@@ -145,11 +193,17 @@ public partial class SettingsView : UserControl
 
         foreach (var tb in new[]
         {
-            SelectedLocationInfoText, WeatherAreaMatchCountText, MunicipalityLabelText,
-            TempAreaLabelText, TempAreaNoteText, CustomNameLabel, CustomLatLabel,
-            CustomLonLabel, CustomAreaLabel, CustomMunLabel, CustomLocationStatusText,
-            PhotoIntervalLabel, FontLabelText, FreqNoteText, WeatherIntervalLabel,
-            SatelliteIntervalLabel, Phase3ListText, HelpB1, HelpB2, HelpB3, HelpB4, HelpB5,
+            SelectedLocationInfoText, LocationTabHintText, PhotoIntervalLabel, FontLabelText,
+            AutostartStatusText, PreventSleepStatusText, BackupStatusText, BackupNoteText,
+            UpdateStatusText, UpdateNoteText,
+            LocSelectedInfoText, CustomNameLabel, CustomLatLabel, CustomLonLabel,
+            CustomAreaLabel, CustomMunLabel, CustomLocationStatusText, LocationPermissionNoteText,
+            WeatherAreaMatchCountText, MunicipalityLabelText, TempAreaLabelText, TempAreaNoteText,
+            ExportFormatLabel, GcalStatusText, SbCredentialStateText, SbDevicesLabel,
+            SbHomeDeviceLabel, SbStatusText, FreqNoteText,
+            WeatherIntervalLabel, SatelliteIntervalLabel, AircraftIntervalLabel,
+            SwitchBotIntervalLabel, CalendarIntervalLabel,
+            HelpB1, HelpB2, HelpB3, HelpB4, HelpB5,
         })
         {
             tb.Foreground = subBrush;
@@ -159,10 +213,13 @@ public partial class SettingsView : UserControl
 
         foreach (var cb in new[]
         {
-            PhotoPausedCheck, RedModeCheck, ClockAnalogCheck, StartFullScreenCheck, AutoSwitchCheck,
+            PhotoPausedCheck, RedModeCheck, ClockAnalogCheck, ClockShowSecondsCheck,
+            StartFullScreenCheck, AutoSwitchCheck, AutostartCheck, PreventSleepCheck,
+            CheckUpdatesOnStartupCheck, ShowExportButtonsCheck,
             StarLinesCheck, StarConstellationNamesCheck, StarNamesCheck, StarShowPlanetsCheck,
             StarPlanetNamesCheck, StarSatellitesCheck, StarSatelliteNamesCheck, StarAircraftCheck,
             StarAircraftNamesCheck, StarShowIssCheck, StarShowEclipticCheck, StarShowGridCheck,
+            GcalCheck, GcalRecurringCheck, GcalDotsCheck, SwitchBotCheck,
         })
         {
             cb.Foreground = fgBrush;
@@ -170,9 +227,12 @@ public partial class SettingsView : UserControl
 
         foreach (var btn in new[]
         {
-            EditCustomLocationBtn, DeleteCustomLocationBtn, ResetWeatherAreaBtn,
-            AddCustomLocationBtn, CancelEditCustomLocationBtn,
-            PickPhotoDirBtn, SavePhotoDirBtn, ClearPhotoDirBtn, RefreshAllBtn,
+            PickPhotoDirBtn, SavePhotoDirBtn, ClearPhotoDirBtn,
+            ExportBackupBtn, ImportBackupBtn, CheckUpdateBtn, OpenReleaseBtn,
+            EditCustomLocationBtn, DeleteCustomLocationBtn, GetCurrentLocationBtn,
+            AddCustomLocationBtn, CancelEditCustomLocationBtn, ResetWeatherAreaBtn,
+            AddGcalBtn, SaveSbCredsBtn, DeleteSbCredsBtn, FetchSbDevicesBtn,
+            ApplySbDevicesBtn, SaveSbBtn, OpenTempHistoryBtn, RefreshAllBtn,
         })
         {
             btn.Foreground = fgBrush;
@@ -188,6 +248,46 @@ public partial class SettingsView : UserControl
         Page1Panel.IsVisible = _tab == 1;
         Page2Panel.IsVisible = _tab == 2;
         Page3Panel.IsVisible = _tab == 3;
+        Page4Panel.IsVisible = _tab == 4;
+        Page5Panel.IsVisible = _tab == 5;
+        if (_tab == 4)
+        {
+            UpdateTempChart();
+        }
+    }
+
+    private void UpdateTempChart()
+    {
+        TempHistoryChart.Update(
+            _state.LoadTemperatureHistory(),
+            _state.Settings.SwitchBotDevices,
+            _state.GetPalette(),
+            _state.CurrentFontFamily);
+    }
+
+    private void UpdateAutostartStatus()
+    {
+        bool enabled = _state.Autostart.IsEnabled();
+        AutostartStatusText.Text = enabled
+            ? $"有効（{_state.Autostart.PlistPath}）"
+            : "無効（~/Library/LaunchAgents/ に plist なし）";
+    }
+
+    private void UpdatePreventSleepStatus()
+    {
+        PreventSleepStatusText.Text = _state.Power.IsPreventingSleep
+            ? "有効（caffeinate 実行中・アプリ終了時に自動解除）"
+            : _state.PreventSleep
+                ? "ON（macOS 以外または caffeinate 起動不可）"
+                : "無効";
+    }
+
+    private void UpdateSwitchBotCredentialStatus()
+    {
+        var (hasToken, hasSecret) = _state.Keychain.HasSwitchBotCredentials();
+        string tokenState = hasToken ? "登録済み" : "未登録";
+        string secretState = hasSecret ? "登録済み" : "未登録";
+        SbCredentialStateText.Text = $"キーチェーン状態: API トークン [{tokenState}] ／ API シークレット [{secretState}]（サービス名: {MacKeychainService.ServiceName}）";
     }
 
     private void UpdatePhotoStatus()
@@ -206,7 +306,7 @@ public partial class SettingsView : UserControl
         }
         else if (_state.Photos.PhotoCount == 0)
         {
-            PhotoStatusText.Text = $"対応画像（jpg / jpeg / png / bmp / webp）が見つかりません（星図へフォールバック中）。";
+            PhotoStatusText.Text = "対応画像（jpg / jpeg / png / bmp / webp）が見つかりません（星図へフォールバック中）。";
             PhotoStatusText.Foreground = new SolidColorBrush(palette.StaleFg);
         }
         else
@@ -234,15 +334,23 @@ public partial class SettingsView : UserControl
             weatherState = "未取得";
         }
 
+        string powerSummary = MacPowerService.GetPowerStatusSummary();
+        string sleepState = _state.Power.IsPreventingSleep ? "抑止中（caffeinate）" : "通常";
+        string autostartState = _state.Autostart.IsEnabled() ? "有効（LaunchAgent）" : "無効";
+
         DeviceInfoText.Text =
-            $"アプリバージョン: {AppSettings.CurrentVersion}（Mac フェーズ2）\n" +
+            $"アプリバージョン: {AppSettings.CurrentVersion}（Mac フェーズ3）\n" +
             $"OS: {RuntimeInformation.OSDescription}\n" +
             $"アーキテクチャ: {RuntimeInformation.OSArchitecture}\n" +
             $".NET ランタイム: {RuntimeInformation.FrameworkDescription}\n" +
+            $"電源状態: {powerSummary}\n" +
+            $"スリープ抑止: {sleepState}\n" +
+            $"ログイン時起動: {autostartState}\n" +
             $"選択中の地点: {currentProfile.Label}\n" +
             $"適用テーマ: {appliedTheme}\n" +
             $"適用フォント: {_state.CurrentFontFamilyName}\n" +
             $"天気データ: {weatherState}\n" +
+            $"キーチェーン: {(_state.Keychain.IsSupported ? "利用可能" : "非対応環境")}\n" +
             $"データ・設定保存先:\n{_state.DataDirectoryPath}";
     }
 
@@ -257,25 +365,19 @@ public partial class SettingsView : UserControl
     private void PopulateProfilesIfChanged(bool force)
     {
         string sig = BuildProfileListSignature();
-        if (!force && sig == _lastProfileListSignature && ProfileCombo.Items.Count > 0)
+        if (!force && sig == _lastProfileListSignature && ProfileCombo.Items.Count > 0 && LocProfileCombo.Items.Count > 0)
         {
             return;
         }
         _lastProfileListSignature = sig;
 
-        ProfileCombo.IsDropDownOpen = false;
-        ProfileCombo.SelectedIndex = -1;
-        ProfileCombo.Items.Clear();
+        var entries = new List<(string Content, string Tag)>();
         foreach (var p in LocationProfile.Defaults)
         {
             var resolvedPreset = _state.Settings.WeatherAreaOverrides.TryGetValue(p.Id, out var ov) && ov is not null
                 ? LocationProfile.ApplyWeatherArea(p, ov.JmaClass10Code, ov.MunicipalityCode, ov.JmaTempArea)
                 : p;
-            ProfileCombo.Items.Add(new ComboBoxItem
-            {
-                Content = $"{resolvedPreset.Label}（{resolvedPreset.AreaLabel}）",
-                Tag = resolvedPreset.Id,
-            });
+            entries.Add(($"{resolvedPreset.Label}（{resolvedPreset.AreaLabel}）", resolvedPreset.Id));
         }
         foreach (var custom in _state.Settings.CustomLocations)
         {
@@ -285,11 +387,18 @@ public partial class SettingsView : UserControl
                 : string.IsNullOrWhiteSpace(custom.WeatherPresetId)
                     ? $"最寄り:{resolved.AreaLabel}"
                     : resolved.AreaLabel;
-            ProfileCombo.Items.Add(new ComboBoxItem
+            entries.Add(($"{resolved.Label}（{areaSource}）", resolved.Id));
+        }
+
+        foreach (var combo in new[] { ProfileCombo, LocProfileCombo })
+        {
+            combo.IsDropDownOpen = false;
+            combo.SelectedIndex = -1;
+            combo.Items.Clear();
+            foreach (var (content, tag) in entries)
             {
-                Content = $"{resolved.Label}（{areaSource}）",
-                Tag = resolved.Id,
-            });
+                combo.Items.Add(new ComboBoxItem { Content = content, Tag = tag });
+            }
         }
     }
 
@@ -536,8 +645,9 @@ public partial class SettingsView : UserControl
         ResetWeatherAreaBtn.IsVisible = _state.HasCurrentWeatherAreaOverride();
         string kind = isCustom ? "カスタム地点" : "既定プリセット";
         string tempLabel = string.IsNullOrWhiteSpace(p.JmaTempArea) ? "代表地点（自動）" : p.JmaTempArea;
-        SelectedLocationInfoText.Text =
-            $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}（週間: {p.WeeklyLabel}）　警報: {p.Municipality}　気温: {tempLabel}　[{kind}]";
+        string summary = $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}（週間: {p.WeeklyLabel}）　警報: {p.Municipality}　気温: {tempLabel}　[{kind}]";
+        SelectedLocationInfoText.Text = summary;
+        LocSelectedInfoText.Text = summary;
     }
 
     private void SyncLocationWeatherUiAfterChange()
@@ -547,6 +657,7 @@ public partial class SettingsView : UserControl
         {
             PopulateProfilesIfChanged(force: true);
             SelectComboByTag(ProfileCombo, _state.Settings.ProfileId);
+            SelectComboByTag(LocProfileCombo, _state.Settings.ProfileId);
             PopulateWeatherAreaListIfChanged(force: false);
             PopulateMunicipalitiesIfChanged(force: true);
             PopulateTempAreasIfChanged(force: true);
@@ -572,7 +683,8 @@ public partial class SettingsView : UserControl
     private void OnProfileChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isUpdatingUi) return;
-        string? id = GetSelectedTag(ProfileCombo);
+        if (sender is not ComboBox combo) return;
+        string? id = GetSelectedTag(combo);
         if (string.IsNullOrEmpty(id)) return;
         if (string.Equals(id, _state.Settings.ProfileId, StringComparison.OrdinalIgnoreCase)) return;
 
@@ -756,6 +868,40 @@ public partial class SettingsView : UserControl
         finally
         {
             _isUpdatingUi = false;
+        }
+    }
+
+    private async void OnGetCurrentLocationClick(object? sender, RoutedEventArgs e)
+    {
+        GetCurrentLocationBtn.IsEnabled = false;
+        CustomLocationStatusText.Text = "現在地を取得中…（macOS の位置情報許可ダイアログが表示された場合は許可してください）";
+        try
+        {
+            var result = await MacLocationService.GetCurrentLocationAsync();
+            if (!result.Success)
+            {
+                CustomLocationStatusText.Text = result.ErrorMessage ?? "現在地の取得に失敗しました。緯度・経度を手入力してください。";
+                return;
+            }
+
+            // 自動上書きはせず、地点候補として入力欄へ提示する
+            CustomLatBox.Text = result.Latitude.ToString("F4", CultureInfo.InvariantCulture);
+            CustomLonBox.Text = result.Longitude.ToString("F4", CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(CustomNameBox.Text))
+            {
+                CustomNameBox.Text = "現在地";
+            }
+
+            var nearest = LocationProfile.FindNearestPreset(result.Latitude, result.Longitude);
+            string accuracyNote = result.AccuracyMeters.HasValue
+                ? $" / 誤差目安 約{result.AccuracyMeters.Value:F0}m"
+                : string.Empty;
+            CustomLocationStatusText.Text =
+                $"現在地候補を取得しました（北緯 {result.Latitude:F4}° / 東経 {result.Longitude:F4}°{accuracyNote}、最寄り予報区: {nearest.AreaLabel}）。自動で登録・上書きはされていません。必要に応じて名称・予報区を編集し、「{AddCustomLocationBtn.Content}」を押してください。";
+        }
+        finally
+        {
+            GetCurrentLocationBtn.IsEnabled = true;
         }
     }
 
@@ -964,8 +1110,10 @@ public partial class SettingsView : UserControl
         s.Theme = GetSelectedTag(ThemeCombo) ?? "auto";
         s.RedMode = RedModeCheck.IsChecked ?? false;
         s.ClockAnalog = ClockAnalogCheck.IsChecked ?? false;
+        _state.ClockShowSeconds = ClockShowSecondsCheck.IsChecked ?? true;
         s.StartFullScreen = StartFullScreenCheck.IsChecked ?? false;
         s.AutoSwitch = AutoSwitchCheck.IsChecked ?? false;
+        _state.CheckUpdatesOnStartup = CheckUpdatesOnStartupCheck.IsChecked ?? false;
         _state.SaveSettings();
     }
 
@@ -977,6 +1125,317 @@ public partial class SettingsView : UserControl
         {
             _state.SetFontFamily(fontKey);
         }
+    }
+
+    private void OnAutostartClick(object? sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingUi) return;
+        bool want = AutostartCheck.IsChecked ?? false;
+        var (_, isEnabled, msg) = _state.Autostart.SetEnabled(want);
+        _isUpdatingUi = true;
+        try
+        {
+            AutostartCheck.IsChecked = isEnabled;
+        }
+        finally
+        {
+            _isUpdatingUi = false;
+        }
+        AutostartStatusText.Text = msg;
+        _state.Settings.Autostart = isEnabled;
+        _state.SaveSettings();
+        UpdateDeviceInfo();
+    }
+
+    private void OnPreventSleepClick(object? sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingUi) return;
+        bool want = PreventSleepCheck.IsChecked ?? false;
+        _state.PreventSleep = want;
+        string? err = _state.ApplyPreventSleepPolicy();
+        _state.SaveSettings();
+        UpdatePreventSleepStatus();
+        if (!string.IsNullOrEmpty(err))
+        {
+            PreventSleepStatusText.Text = err;
+        }
+        UpdateDeviceInfo();
+    }
+
+    private async void OnExportBackupClick(object? sender, RoutedEventArgs e)
+    {
+        ExportBackupBtn.IsEnabled = false;
+        try
+        {
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel?.StorageProvider is null || !topLevel.StorageProvider.CanSave)
+            {
+                BackupStatusText.Text = "この環境では保存ダイアログを利用できません。";
+                return;
+            }
+
+            string json = AppDataBackup.Serialize(
+                _state.Settings,
+                _state.ReadTemperatureHistoryCsv(),
+                _state.ReadBatteryHistoryCsv());
+
+            var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "設定・履歴バックアップを保存",
+                SuggestedFileName = $"astroframe_backup_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+                DefaultExtension = "json",
+                ShowOverwritePrompt = true,
+                FileTypeChoices = new[]
+                {
+                    new FilePickerFileType("JSON ファイル")
+                    {
+                        Patterns = new[] { "*.json" },
+                        MimeTypes = new[] { "application/json" },
+                        AppleUniformTypeIdentifiers = new[] { "public.json" },
+                    },
+                },
+            });
+            if (file is null)
+            {
+                BackupStatusText.Text = "エクスポートをキャンセルしました。";
+                return;
+            }
+
+            await using var stream = await file.OpenWriteAsync();
+            await using var writer = new StreamWriter(stream);
+            await writer.WriteAsync(json);
+            await writer.FlushAsync();
+
+            BackupStatusText.Text = $"設定と履歴を「{file.Name}」へエクスポートしました（認証情報は含まれていません）。";
+        }
+        catch (Exception ex)
+        {
+            BackupStatusText.Text = $"エクスポートに失敗しました: {ex.Message}";
+        }
+        finally
+        {
+            ExportBackupBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnImportBackupClick(object? sender, RoutedEventArgs e)
+    {
+        ImportBackupBtn.IsEnabled = false;
+        try
+        {
+            var topLevel = TopLevel.GetTopLevel(this);
+            if (topLevel?.StorageProvider is null || !topLevel.StorageProvider.CanOpen)
+            {
+                BackupStatusText.Text = "この環境ではファイル選択ダイアログを利用できません。";
+                return;
+            }
+
+            var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "設定・履歴バックアップを選択",
+                AllowMultiple = false,
+                FileTypeFilter = new[]
+                {
+                    new FilePickerFileType("JSON ファイル")
+                    {
+                        Patterns = new[] { "*.json" },
+                        MimeTypes = new[] { "application/json" },
+                        AppleUniformTypeIdentifiers = new[] { "public.json" },
+                    },
+                },
+            });
+            if (files.Count == 0)
+            {
+                BackupStatusText.Text = "インポートをキャンセルしました。";
+                return;
+            }
+
+            var file = files[0];
+            string json;
+            await using (var stream = await file.OpenReadAsync())
+            using (var reader = new StreamReader(stream))
+            {
+                json = await reader.ReadToEndAsync();
+            }
+
+            if (!AppDataBackup.TryDeserialize(json, out var backup, out string? error) || backup is null)
+            {
+                BackupStatusText.Text = $"インポートできませんでした（既存データは保持）: {error ?? "形式が不正です。"}";
+                return;
+            }
+
+            string exportedLabel = backup.ExportedAtUtc.HasValue
+                ? backup.ExportedAtUtc.Value.ToLocalTime().ToString("yyyy/MM/dd HH:mm")
+                : "不明";
+            string msg =
+                $"「{file.Name}」から設定と履歴を復元しますか？\n\n" +
+                $"• 出力日時: {exportedLabel}\n" +
+                $"• 気温履歴: {backup.TemperatureSampleCount} 件\n" +
+                $"• 電池履歴: {backup.BatterySampleCount} 件\n\n" +
+                "※現在の設定と履歴は上書きされます。\n" +
+                "※キーチェーンの認証情報（SwitchBot・Google カレンダー URL）は変更されません。";
+
+            bool confirmed = await ShowConfirmDialogAsync("バックアップの復元確認", msg, "復元する");
+            if (!confirmed)
+            {
+                BackupStatusText.Text = "インポートをキャンセルしました。";
+                return;
+            }
+
+            var (success, importError) = _state.ImportBackup(backup);
+            if (!success)
+            {
+                BackupStatusText.Text = importError ?? "インポートに失敗しました。既存データは変更されていません。";
+                return;
+            }
+
+            _lastProfileListSignature = null;
+            Refresh();
+            BackupStatusText.Text =
+                $"「{file.Name}」から設定と履歴を復元しました（気温履歴 {backup.TemperatureSampleCount}件／電池履歴 {backup.BatterySampleCount}件）。※認証情報・非公開 URL はバックアップ対象外です。";
+        }
+        catch (Exception ex)
+        {
+            BackupStatusText.Text = $"インポートに失敗しました（既存データは保持）: {ex.Message}";
+        }
+        finally
+        {
+            ImportBackupBtn.IsEnabled = true;
+        }
+    }
+
+    private async Task<bool> ShowConfirmDialogAsync(string title, string message, string okLabel)
+    {
+        var owner = TopLevel.GetTopLevel(this) as Window;
+        if (owner is null)
+        {
+            return false;
+        }
+
+        var palette = _state.GetPalette();
+        var bgBrush = new SolidColorBrush(palette.Background);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 440,
+            Height = 250,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Background = bgBrush,
+            FontFamily = _state.CurrentFontFamily,
+            RequestedThemeVariant = (_state.IsDarkTheme || _state.IsRedMode) ? ThemeVariant.Dark : ThemeVariant.Light,
+        };
+
+        var cancelBtn = new Button
+        {
+            Content = "キャンセル",
+            MinWidth = 96,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Foreground = fgBrush,
+            Background = surfaceBrush,
+            BorderBrush = lineBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 6),
+        };
+        cancelBtn.Click += (_, _) => dialog.Close(false);
+
+        var okBtn = new Button
+        {
+            Content = okLabel,
+            MinWidth = 96,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            Foreground = bgBrush,
+            Background = fgBrush,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(12, 6),
+        };
+        okBtn.Click += (_, _) => dialog.Close(true);
+
+        dialog.Content = new Border
+        {
+            Padding = new Thickness(20),
+            Child = new Grid
+            {
+                RowDefinitions = new RowDefinitions("*,Auto"),
+                RowSpacing = 12,
+                Children =
+                {
+                    new SelectableTextBlock
+                    {
+                        Text = message,
+                        FontSize = 13,
+                        Foreground = fgBrush,
+                        TextWrapping = TextWrapping.Wrap,
+                        LineHeight = 20,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                    new StackPanel
+                    {
+                        [Grid.RowProperty] = 1,
+                        Orientation = Orientation.Horizontal,
+                        HorizontalAlignment = HorizontalAlignment.Right,
+                        Spacing = 10,
+                        Children = { cancelBtn, okBtn },
+                    },
+                },
+            },
+        };
+
+        return await dialog.ShowDialog<bool>(owner);
+    }
+
+    private async void OnCheckUpdateClick(object? sender, RoutedEventArgs e)
+    {
+        CheckUpdateBtn.IsEnabled = false;
+        UpdateStatusText.Text = "確認中…";
+        try
+        {
+            var (hasUpdate, release, msg) = await _state.CheckForUpdateAsync(isStartup: false);
+            UpdateStatusText.Text = msg;
+            OpenReleaseBtn.IsVisible = hasUpdate || release is not null;
+        }
+        finally
+        {
+            CheckUpdateBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnOpenReleaseClick(object? sender, RoutedEventArgs e)
+    {
+        string target = !string.IsNullOrWhiteSpace(_state.LatestReleaseUrl)
+            ? _state.LatestReleaseUrl
+            : $"https://github.com/{AppSettings.GitHubRepo}/releases";
+        if (Uri.TryCreate(target, UriKind.Absolute, out var uri))
+        {
+            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+            if (launcher is not null)
+            {
+                await launcher.LaunchUriAsync(uri);
+            }
+        }
+    }
+
+    private void OnPage3SettingChanged(object? sender, RoutedEventArgs e) => SavePage3Settings();
+
+    private void OnExportFormatChanged(object? sender, SelectionChangedEventArgs e) => SavePage3Settings();
+
+    private void SavePage3Settings()
+    {
+        if (_isUpdatingUi) return;
+        var s = _state.Settings;
+        s.ShowExportButtons = ShowExportButtonsCheck.IsChecked ?? true;
+        s.ExportFormat = GetSelectedTag(ExportFormatCombo) ?? "png";
+        s.GoogleCalendarEnabled = GcalCheck.IsChecked ?? false;
+        s.GoogleCalendarRecurring = GcalRecurringCheck.IsChecked ?? true;
+        s.GoogleCalendarDots = GcalDotsCheck.IsChecked ?? true;
+        s.SwitchBotEnabled = SwitchBotCheck.IsChecked ?? false;
+        _state.SaveSettings();
     }
 
     private void OnStarSettingChanged(object? sender, RoutedEventArgs e)
@@ -998,6 +1457,296 @@ public partial class SettingsView : UserControl
         _state.SaveSettings();
     }
 
+    private void RebuildCalendarList()
+    {
+        GcalListPanel.Children.Clear();
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        if (_state.Settings.GoogleCalendars.Count == 0)
+        {
+            GcalListPanel.Children.Add(new SelectableTextBlock
+            {
+                Text = "登録されているカレンダーはありません。",
+                FontSize = 12,
+                Foreground = subBrush,
+            });
+            return;
+        }
+
+        foreach (var entry in _state.Settings.GoogleCalendars)
+        {
+            bool hasUrl = _state.Keychain.HasCalendarUrl(entry.Key);
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+            row.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Auto));
+
+            var label = new SelectableTextBlock
+            {
+                Text = $"{entry.Label}（キーチェーン: {(hasUrl ? "登録済み" : "未登録")}）",
+                FontSize = 13,
+                Foreground = fgBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var delBtn = new Button
+            {
+                Content = "削除",
+                CornerRadius = new CornerRadius(4),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 4),
+                Foreground = fgBrush,
+                Background = surfaceBrush,
+                BorderBrush = lineBrush,
+                Tag = entry.Key,
+            };
+            delBtn.Click += OnDeleteCalendarClick;
+
+            Grid.SetColumn(label, 0);
+            Grid.SetColumn(delBtn, 1);
+            row.Children.Add(label);
+            row.Children.Add(delBtn);
+            GcalListPanel.Children.Add(row);
+        }
+    }
+
+    private void OnAddCalendarClick(object? sender, RoutedEventArgs e)
+    {
+        string label = string.IsNullOrWhiteSpace(GcalLabelBox.Text) ? "カレンダー" : GcalLabelBox.Text.Trim();
+        string rawSource = (GcalUrlBox.Text ?? string.Empty).Trim();
+        string? normalizedUrl = IcalParser.NormalizeCalendarSourceToUrl(rawSource);
+        if (string.IsNullOrEmpty(normalizedUrl))
+        {
+            GcalStatusText.Text = "有効な iCal URL（https://...）または公開カレンダー ID（例: xxx@group.calendar.google.com）を入力してください。";
+            return;
+        }
+
+        string key = $"cal_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        int seq = 1;
+        while (_state.Settings.GoogleCalendars.Any(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase)))
+        {
+            seq++;
+            key = $"cal_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}_{seq}";
+        }
+
+        bool saved = _state.Keychain.SaveCalendarUrl(key, normalizedUrl);
+        if (!saved)
+        {
+            GcalStatusText.Text = "macOS キーチェーンへの URL 保存に失敗しました。";
+            return;
+        }
+
+        _state.Settings.GoogleCalendars.Add(new CalendarEntry { Key = key, Label = label });
+        GcalLabelBox.Text = string.Empty;
+        GcalUrlBox.Text = string.Empty;
+        _state.SaveSettings();
+        RebuildCalendarList();
+        GcalStatusText.Text = $"「{label}」を追加しました（URL はキーチェーンへ保存済み）。";
+
+        if (_state.Settings.GoogleCalendarEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
+    }
+
+    private void OnDeleteCalendarClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string key) return;
+        var target = _state.Settings.GoogleCalendars.FirstOrDefault(c =>
+            string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (target is null) return;
+
+        _state.Settings.GoogleCalendars.Remove(target);
+        _state.Keychain.DeleteCalendarUrl(target.Key);
+        string safeKey = IcalParser.SanitizeCacheKey(target.Key);
+        _state.DeleteCacheFile($"gcal_{safeKey}.ics");
+        _state.DeleteCacheFile($"gcal_{safeKey}.time");
+
+        _state.SaveSettings();
+        RebuildCalendarList();
+        GcalStatusText.Text = $"「{target.Label}」を削除しました（キーチェーン・キャッシュも削除）。";
+
+        if (_state.Settings.GoogleCalendarEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
+    }
+
+    private void OnSaveSwitchBotCredentialsClick(object? sender, RoutedEventArgs e)
+    {
+        string token = (SbTokenBox.Text ?? string.Empty).Trim();
+        string secret = (SbSecretBox.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(token) && string.IsNullOrEmpty(secret))
+        {
+            SbStatusText.Text = "保存する API トークンまたはシークレットを入力してください。";
+            return;
+        }
+
+        bool saved = _state.Keychain.SaveSwitchBotCredentials(
+            string.IsNullOrEmpty(token) ? null : token,
+            string.IsNullOrEmpty(secret) ? null : secret);
+        SbTokenBox.Text = string.Empty;
+        SbSecretBox.Text = string.Empty;
+        UpdateSwitchBotCredentialStatus();
+        SbStatusText.Text = saved
+            ? "SwitchBot 認証情報を macOS キーチェーンへ保存しました（入力値は画面へ再表示しません）。"
+            : "macOS キーチェーンへの保存に失敗しました。";
+    }
+
+    private void OnDeleteSwitchBotCredentialsClick(object? sender, RoutedEventArgs e)
+    {
+        bool deleted = _state.Keychain.DeleteSwitchBotCredentials();
+        SbTokenBox.Text = string.Empty;
+        SbSecretBox.Text = string.Empty;
+        UpdateSwitchBotCredentialStatus();
+        SbStatusText.Text = deleted
+            ? "キーチェーンから SwitchBot 認証情報を削除しました。"
+            : "キーチェーンからの削除に失敗しました。";
+    }
+
+    private async void OnFetchSwitchBotDevicesClick(object? sender, RoutedEventArgs e)
+    {
+        var (savedToken, savedSecret) = _state.Keychain.GetSwitchBotCredentials();
+        string inputToken = (SbTokenBox.Text ?? string.Empty).Trim();
+        string inputSecret = (SbSecretBox.Text ?? string.Empty).Trim();
+        string token = !string.IsNullOrEmpty(inputToken) ? inputToken : (savedToken ?? string.Empty);
+        string secret = !string.IsNullOrEmpty(inputSecret) ? inputSecret : (savedSecret ?? string.Empty);
+
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(secret))
+        {
+            SbStatusText.Text = "トークンとシークレットをキーチェーンへ登録または入力してから取得してください。";
+            return;
+        }
+
+        FetchSbDevicesBtn.IsEnabled = false;
+        SbStatusText.Text = "デバイス一覧を取得中…";
+        try
+        {
+            var (devices, error) = await _state.FetchSwitchBotDevicesAsync(token, secret);
+            if (error is not null)
+            {
+                SbStatusText.Text = $"デバイス一覧の取得に失敗しました: {error}";
+                return;
+            }
+            if (devices.Count == 0)
+            {
+                _discoveredSwitchBotDevices = Array.Empty<SwitchBotDiscoveredDevice>();
+                SbDiscoveredListPanel.Children.Clear();
+                SbDiscoveredPanel.IsVisible = false;
+                SbStatusText.Text = "デバイスが見つかりませんでした。";
+                return;
+            }
+
+            _discoveredSwitchBotDevices = devices;
+            RebuildDiscoveredSwitchBotList();
+            SbDiscoveredPanel.IsVisible = true;
+            int tempCount = devices.Count(d => d.IsTemperatureCapable);
+            SbStatusText.Text = $"{devices.Count} 件のデバイスを取得しました（うち温湿度候補 {tempCount} 件）。反映するデバイスを選択してください。";
+        }
+        finally
+        {
+            FetchSbDevicesBtn.IsEnabled = true;
+        }
+    }
+
+    private void RebuildDiscoveredSwitchBotList()
+    {
+        SbDiscoveredListPanel.Children.Clear();
+        if (_discoveredSwitchBotDevices.Count == 0) return;
+
+        var existingIds = _state.Settings.SwitchBotDevices
+            .Select(d => d.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fgBrush = new SolidColorBrush(_state.GetPalette().Foreground);
+
+        foreach (var dev in _discoveredSwitchBotDevices)
+        {
+            string kindNote = dev.IsTemperatureCapable ? $"{dev.DeviceType}・温湿度候補" : dev.DeviceType;
+            SbDiscoveredListPanel.Children.Add(new CheckBox
+            {
+                Content = $"{dev.DeviceName}（{kindNote} / {dev.DeviceId}）",
+                Tag = dev,
+                Foreground = fgBrush,
+                IsChecked = existingIds.Contains(dev.DeviceId) || (existingIds.Count == 0 && dev.IsTemperatureCapable),
+            });
+        }
+    }
+
+    private void OnApplySwitchBotDevicesClick(object? sender, RoutedEventArgs e)
+    {
+        var selected = new List<SwitchBotDeviceEntry>();
+        foreach (var child in SbDiscoveredListPanel.Children)
+        {
+            if (child is CheckBox cb && cb.IsChecked == true && cb.Tag is SwitchBotDiscoveredDevice dev)
+            {
+                selected.Add(new SwitchBotDeviceEntry { Id = dev.DeviceId, Label = dev.DeviceName });
+            }
+        }
+
+        if (selected.Count == 0)
+        {
+            SbStatusText.Text = "反映するデバイスを1台以上選択してください。";
+            return;
+        }
+
+        string token = (SbTokenBox.Text ?? string.Empty).Trim();
+        string secret = (SbSecretBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(token) || !string.IsNullOrEmpty(secret))
+        {
+            _state.Keychain.SaveSwitchBotCredentials(
+                string.IsNullOrEmpty(token) ? null : token,
+                string.IsNullOrEmpty(secret) ? null : secret);
+            SbTokenBox.Text = string.Empty;
+            SbSecretBox.Text = string.Empty;
+            UpdateSwitchBotCredentialStatus();
+        }
+
+        SbDevicesBox.Text = string.Join("\n", selected.Select(d => $"{d.Id},{d.Label}"));
+        _state.Settings.SwitchBotDevices = selected;
+        string homeId = (SbHomeDeviceBox.Text ?? string.Empty).Trim();
+        _state.Settings.SwitchBotHomeDeviceId = string.IsNullOrEmpty(homeId) ? null : homeId;
+        _state.SaveSettings();
+        SbStatusText.Text = $"選択した {selected.Count} 台を設定へ反映しました。";
+
+        if (_state.Settings.SwitchBotEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
+    }
+
+    private void OnSaveSwitchBotClick(object? sender, RoutedEventArgs e)
+    {
+        string token = (SbTokenBox.Text ?? string.Empty).Trim();
+        string secret = (SbSecretBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(token) || !string.IsNullOrEmpty(secret))
+        {
+            _state.Keychain.SaveSwitchBotCredentials(
+                string.IsNullOrEmpty(token) ? null : token,
+                string.IsNullOrEmpty(secret) ? null : secret);
+            SbTokenBox.Text = string.Empty;
+            SbSecretBox.Text = string.Empty;
+            UpdateSwitchBotCredentialStatus();
+        }
+
+        var devices = new List<SwitchBotDeviceEntry>();
+        foreach (var line in (SbDevicesBox.Text ?? string.Empty).Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split(',', 2);
+            string id = parts[0].Trim();
+            if (string.IsNullOrEmpty(id)) continue;
+            string label = parts.Length > 1 && !string.IsNullOrWhiteSpace(parts[1]) ? parts[1].Trim() : "気温";
+            devices.Add(new SwitchBotDeviceEntry { Id = id, Label = label });
+        }
+        _state.Settings.SwitchBotDevices = devices;
+        string homeId = (SbHomeDeviceBox.Text ?? string.Empty).Trim();
+        _state.Settings.SwitchBotHomeDeviceId = string.IsNullOrEmpty(homeId) ? null : homeId;
+        _state.SaveSettings();
+        SbStatusText.Text = "SwitchBot 設定を保存しました（認証情報は macOS キーチェーンへ保存）。";
+    }
+
     private void OnRefreshIntervalChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_isUpdatingUi) return;
@@ -1010,7 +1759,20 @@ public partial class SettingsView : UserControl
         {
             s.SatelliteRefreshIntervalMinutes = satMin;
         }
+        if (int.TryParse(GetSelectedTag(AircraftIntervalCombo), out int acMin))
+        {
+            s.AircraftRefreshIntervalMinutes = acMin;
+        }
+        if (int.TryParse(GetSelectedTag(SwitchBotIntervalCombo), out int sbMin))
+        {
+            s.SwitchBotRefreshIntervalMinutes = sbMin;
+        }
+        if (int.TryParse(GetSelectedTag(CalendarIntervalCombo), out int calMin))
+        {
+            s.CalendarRefreshIntervalMinutes = calMin;
+        }
         _state.SaveSettings();
+        TempHistoryTitleText.Text = $"SwitchBot 気温履歴（直近7日間・{s.SwitchBotRefreshIntervalMinutes}分ごとに記録）";
     }
 
     private void OnRefreshAllClick(object? sender, RoutedEventArgs e)

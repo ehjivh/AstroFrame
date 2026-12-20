@@ -38,29 +38,10 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <CheckBox x:Name="LabelsCheck" Content="文字" Click="OnLabelsToggle" />
+                <CheckBox x:Name="LabelsCheck" Content="文字" IsThreeState="True" Click="OnLabelsToggle" />
                 <CheckBox x:Name="LinesCheck" Content="星座線" Click="OnLinesToggle" />
-                <CheckBox x:Name="PlanetsCheck" Content="惑星" Click="OnPlanetsToggle" />
-                <Button x:Name="SatLayerBtn"
-                        Content="人工衛星（フェーズ3）"
-                        Background="Transparent"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="8,4"
-                        FontSize="12"
-                        Click="OnPhase3LayerClick"
-                        ToolTip.Tip="人工衛星レイヤー（フェーズ3で実装予定）"
-                        AutomationProperties.Name="人工衛星レイヤー案内" />
-                <Button x:Name="AircraftLayerBtn"
-                        Content="飛行機（フェーズ3）"
-                        Background="Transparent"
-                        BorderThickness="1"
-                        CornerRadius="4"
-                        Padding="8,4"
-                        FontSize="12"
-                        Click="OnPhase3LayerClick"
-                        ToolTip.Tip="飛行機レイヤー（フェーズ3で実装予定）"
-                        AutomationProperties.Name="飛行機レイヤー案内" />
+                <CheckBox x:Name="SatellitesCheck" Content="人工衛星" Click="OnSatellitesToggle" />
+                <CheckBox x:Name="AircraftCheck" Content="飛行機" Click="OnAircraftToggle" />
                 <Button x:Name="RedrawBtn"
                         Content="再描画"
                         BorderThickness="1"
@@ -69,6 +50,14 @@
                         Click="OnRedrawClick"
                         ToolTip.Tip="星図を再描画"
                         AutomationProperties.Name="星図を再描画" />
+                <Button x:Name="StarExportBtn"
+                        Content="エクスポート"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,4"
+                        Click="OnExportClick"
+                        ToolTip.Tip="星図を PNG または PDF で保存"
+                        AutomationProperties.Name="星図をエクスポート" />
             </StackPanel>
         </Grid>
 
@@ -77,24 +66,7 @@
                 CornerRadius="6"
                 BorderThickness="1"
                 Padding="4">
-            <Grid>
-                <controls:StarChartControl x:Name="SkyChart" IsVisible="True" />
-                <StackPanel x:Name="PlaceholderPanel"
-                            IsVisible="False"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Spacing="8">
-                    <SelectableTextBlock x:Name="PlaceholderTitleText"
-                                         FontSize="22"
-                                         FontWeight="Bold"
-                                         HorizontalAlignment="Center" />
-                    <SelectableTextBlock x:Name="PlaceholderBodyText"
-                                         FontSize="15"
-                                         HorizontalAlignment="Center"
-                                         TextAlignment="Center"
-                                         TextWrapping="Wrap" />
-                </StackPanel>
-            </Grid>
+            <controls:StarChartControl x:Name="SkyChart" IsVisible="True" />
         </Border>
     </Grid>
 </UserControl>

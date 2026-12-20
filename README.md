@@ -69,10 +69,14 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
-### Mac 版（開発中・フェーズ2）
+### Mac 版（開発中・フェーズ3）
 
 `src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md) を参照）。
-フェーズ1は Mac 実機でビルド・起動確認済み、フェーズ2（天気・警報・カレンダー日別詳細・天文ISS／流星群／チートシート・黄道図／太陽系・カスタム地点／予報区カタログ／写真／フォント／星図12項目・メニューバー）は静的検証済み・Mac 実機未検証。
+フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）および細部修正（ホーム表示調整、時計クリック切替・秒表示設定、流星群の非表示、設定「地点」タブ新設）は静的検証済み・Mac 実機未検証。
+
+- **認証情報の保存**：SwitchBot のトークン・シークレットおよび Google カレンダーの非公開 iCal URL は macOS キーチェーン（`/usr/bin/security` generic password、サービス名 `com.github.ehjivh.astroframe`）へ保存し、設定 JSON・バックアップ・ログには平文を書かず画面にも再表示しない。
+- **位置情報の扱い**：「地点」タブの「現在地を取得」を押したときだけ CoreLocation から1回取得し、地点候補として入力欄へ提示する（自動上書きはしない）。macOS の位置情報許可が必要であり、許可が得られない場合や `.app` バンドル外からの起動時は案内を表示し手入力へ誘導する。
+
 Mac 環境（.NET SDK）での起動例：
 
 ```bash
