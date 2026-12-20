@@ -62,6 +62,14 @@ public sealed class AppSettings
     public const string GitHubRepo = "ehjivh/Windows-Kindle-Astroframe";
     public const string DefaultFontFamily = "Yu Gothic UI";
 
+    public const int DefaultRefreshIntervalMinutes = 15;
+    public const int MaxRefreshIntervalMinutes = 1440;
+    public const int MinWeatherRefreshIntervalMinutes = 5;
+    public const int MinSatelliteRefreshIntervalMinutes = 15;
+    public const int MinAircraftRefreshIntervalMinutes = 2;
+    public const int MinSwitchBotRefreshIntervalMinutes = 5;
+    public const int MinCalendarRefreshIntervalMinutes = 5;
+
     public static IReadOnlyList<(string Key, string Label)> SupportedFonts { get; } = new[]
     {
         ("Yu Gothic UI", "游ゴシック UI（標準）"),
@@ -145,6 +153,18 @@ public sealed class AppSettings
     public bool GoogleCalendarRecurring { get; set; } = true;
     public bool GoogleCalendarDots { get; set; } = true;
     public List<CalendarEntry> GoogleCalendars { get; set; } = new();
+
+    public int WeatherRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+    public int SatelliteRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+    public int AircraftRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+    public int SwitchBotRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+    public int CalendarRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+
+    public static int NormalizeRefreshInterval(int value, int minMinutes)
+    {
+        if (value <= 0) return DefaultRefreshIntervalMinutes;
+        return Math.Clamp(value, minMinutes, MaxRefreshIntervalMinutes);
+    }
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -345,5 +365,11 @@ public sealed class AppSettings
             cleanedCals.Add(new CalendarEntry { Key = key, Label = label });
         }
         GoogleCalendars = cleanedCals;
+
+        WeatherRefreshIntervalMinutes = NormalizeRefreshInterval(WeatherRefreshIntervalMinutes, MinWeatherRefreshIntervalMinutes);
+        SatelliteRefreshIntervalMinutes = NormalizeRefreshInterval(SatelliteRefreshIntervalMinutes, MinSatelliteRefreshIntervalMinutes);
+        AircraftRefreshIntervalMinutes = NormalizeRefreshInterval(AircraftRefreshIntervalMinutes, MinAircraftRefreshIntervalMinutes);
+        SwitchBotRefreshIntervalMinutes = NormalizeRefreshInterval(SwitchBotRefreshIntervalMinutes, MinSwitchBotRefreshIntervalMinutes);
+        CalendarRefreshIntervalMinutes = NormalizeRefreshInterval(CalendarRefreshIntervalMinutes, MinCalendarRefreshIntervalMinutes);
     }
 }

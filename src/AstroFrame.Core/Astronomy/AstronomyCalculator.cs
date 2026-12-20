@@ -509,6 +509,23 @@ public static class AstronomyCalculator
             SolarLongitudeCrossing(nextTarget, jd));
     }
 
+    /// <summary>
+    /// 指定された JST の日付が二十四節気の当日である場合のみ、その節気名を返す。当日でなければ null。
+    /// </summary>
+    public static string? GetSolarTermOnDate(int year, int month, int day)
+    {
+        double jdStart = JstMidnightJd(year, month, day);
+        double jdEnd = jdStart + 1.0;
+        double lonStart = GetSunPosition(jdStart).EclipticLonDeg;
+        double lonEnd = GetSunPosition(jdEnd).EclipticLonDeg;
+
+        int idx = ((int)Math.Floor(lonEnd / 15.0) % 24 + 24) % 24;
+        double target = idx * 15.0;
+        double dStart = Norm180(lonStart - target);
+        double dEnd = Norm180(lonEnd - target);
+        return dStart <= 0.0 && dEnd > 0.0 ? SolarTerms[idx] : null;
+    }
+
     private static double? NewMoonNear(double jd)
     {
         static double Elong(double j) =>

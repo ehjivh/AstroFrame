@@ -45,6 +45,13 @@ public static class ScheduleLogic
     public static string FormatDateJa(DateOnly d) =>
         $"{d.Year}年{d.Month}月{d.Day}日（{WeekdaysJa[(int)d.DayOfWeek]}）";
 
+    /// <summary>
+    /// 時計画面の 2 段表示用テキスト（1段目: 日付と（曜日）、2段目: 地点と月齢）を返す。
+    /// </summary>
+    public static (string DateLine, string DetailLine) FormatClockFooter(
+        DateTimeOffset dt, string locationLabel, double moonAgeDays, string phaseNameJa) =>
+        (FormatDateJa(dt), $"{locationLabel}　月齢 {moonAgeDays:F1}（{phaseNameJa}）");
+
     public static double SecondsToNextMinute(DateTimeOffset dt)
     {
         double s = dt.Second + dt.Millisecond / 1000.0;

@@ -25,7 +25,11 @@ public sealed class NetworkDataService
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"AstroFrameWindows/{AppSettings.CurrentVersion}");
     }
 
-    public async Task<WeatherSnapshot> LoadWeatherAsync(LocationProfile profile, bool force, bool allowFetch)
+    public async Task<WeatherSnapshot> LoadWeatherAsync(
+        LocationProfile profile,
+        bool force,
+        bool allowFetch,
+        int intervalMinutes = AppSettings.DefaultRefreshIntervalMinutes)
     {
         if (string.IsNullOrWhiteSpace(profile.JmaOffice))
         {
@@ -39,13 +43,14 @@ public sealed class NetworkDataService
             string forecastTimeFile = $"weather_forecast_{profile.JmaOffice}.time";
             string warningTimeFile = $"weather_warning_{profile.JmaOffice}.time";
 
+            int intervalSeconds = AppSettings.NormalizeRefreshInterval(intervalMinutes, AppSettings.MinWeatherRefreshIntervalMinutes) * 60;
             var now = DateTimeOffset.UtcNow;
             bool stale = false;
             string? error = null;
 
             string? forecastJson = _storage.ReadText(forecastFile);
             DateTimeOffset? forecastAt = ReadEpoch(forecastTimeFile);
-            if (allowFetch && (force || forecastJson is null || !forecastAt.HasValue || (now - forecastAt.Value).TotalSeconds >= JmaWeatherParser.ForecastIntervalSeconds))
+            if (allowFetch && (force || forecastJson is null || !forecastAt.HasValue || (now - forecastAt.Value).TotalSeconds >= intervalSeconds))
             {
                 var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetForecastUrl(profile.JmaOffice));
                 if (body is not null)
@@ -64,7 +69,7 @@ public sealed class NetworkDataService
 
             string? warningJson = _storage.ReadText(warningFile);
             DateTimeOffset? warningAt = ReadEpoch(warningTimeFile);
-            if (allowFetch && (force || warningJson is null || !warningAt.HasValue || (now - warningAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds))
+            if (allowFetch && (force || warningJson is null || !warningAt.HasValue || (now - warningAt.Value).TotalSeconds >= intervalSeconds))
             {
                 var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetWarningUrl(profile.JmaOffice));
                 if (body is not null)
@@ -92,15 +97,19 @@ public sealed class NetworkDataService
         }
     }
 
-    public async Task<TleElements?> LoadIssTleAsync(bool allowFetch)
+    public async Task<TleElements?> LoadIssTleAsync(
+        bool allowFetch,
+        int intervalMinutes = AppSettings.DefaultRefreshIntervalMinutes,
+        bool force = false)
     {
         const string file = "iss.tle";
         const string timeFile = "iss.time";
+        int intervalSeconds = AppSettings.NormalizeRefreshInterval(intervalMinutes, AppSettings.MinSatelliteRefreshIntervalMinutes) * 60;
         var now = DateTimeOffset.UtcNow;
         string? body = _storage.ReadText(file);
         DateTimeOffset? fetchedAt = ReadEpoch(timeFile);
 
-        if (allowFetch && (body is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= TlePropagator.CacheIntervalSeconds))
+        if (allowFetch && (force || body is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= intervalSeconds))
         {
             var (fresh, _) = await TryGetStringAsync(TlePropagator.IssTleUrl);
             if (fresh is not null && TlePropagator.ParseTle(fresh) is not null)
@@ -113,15 +122,19 @@ public sealed class NetworkDataService
         return TlePropagator.ParseTle(body);
     }
 
-    public async Task<IReadOnlyList<SatelliteEntry>> LoadSatellitesAsync(bool allowFetch)
+    public async Task<IReadOnlyList<SatelliteEntry>> LoadSatellitesAsync(
+        bool allowFetch,
+        int intervalMinutes = AppSettings.DefaultRefreshIntervalMinutes,
+        bool force = false)
     {
         const string file = "satellites_visual.tle";
         const string timeFile = "satellites_visual.time";
+        int intervalSeconds = AppSettings.NormalizeRefreshInterval(intervalMinutes, AppSettings.MinSatelliteRefreshIntervalMinutes) * 60;
         var now = DateTimeOffset.UtcNow;
         string? body = _storage.ReadText(file);
         DateTimeOffset? fetchedAt = ReadEpoch(timeFile);
 
-        if (allowFetch && (body is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= TlePropagator.CacheIntervalSeconds))
+        if (allowFetch && (force || body is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= intervalSeconds))
         {
             var (fresh, _) = await TryGetStringAsync(TlePropagator.VisualSatellitesTleUrl);
             if (fresh is not null && TlePropagator.ParseGroup(fresh).Count > 0)
@@ -199,6 +212,7 @@ public sealed class NetworkDataService
             return (Array.Empty<IcalEvent>(), null, null);
         }
 
+        int intervalSeconds = AppSettings.NormalizeRefreshInterval(settings.CalendarRefreshIntervalMinutes, AppSettings.MinCalendarRefreshIntervalMinutes) * 60;
         var now = DateTimeOffset.UtcNow;
         var allEvents = new List<IcalEvent>();
         DateTimeOffset? lastFetched = null;
@@ -213,7 +227,7 @@ public sealed class NetworkDataService
             string? ics = _storage.ReadText(cacheFile);
             DateTimeOffset? fetchedAt = ReadEpoch(timeFile);
 
-            bool shouldFetch = allowFetch && (force || ics is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= IcalParser.FetchIntervalSeconds);
+            bool shouldFetch = allowFetch && (force || ics is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= intervalSeconds);
             if (shouldFetch)
             {
                 string? rawUrl = SecretVaultService.Instance.GetCalendarUrl(entry.Key);
@@ -319,6 +333,47 @@ public sealed class NetworkDataService
 
         _storage.WriteText("temperature_history.csv", SwitchBotSigner.FormatHistoryCsv(samples, nowUnix));
         return readings;
+    }
+
+    public async Task<(IReadOnlyList<SwitchBotDiscoveredDevice> Devices, string? Error)> FetchSwitchBotDevicesAsync(string token, string secret)
+    {
+        if (string.IsNullOrWhiteSpace(token) || string.IsNullOrWhiteSpace(secret))
+        {
+            return (Array.Empty<SwitchBotDiscoveredDevice>(), "トークンまたはシークレットが未入力です");
+        }
+        try
+        {
+            string t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString();
+            string nonce = Guid.NewGuid().ToString("N");
+            string sign = SwitchBotSigner.ComputeSignature(token, secret, t, nonce);
+
+            using var req = new HttpRequestMessage(HttpMethod.Get, SwitchBotSigner.DevicesUrl);
+            req.Headers.TryAddWithoutValidation("Authorization", token);
+            req.Headers.TryAddWithoutValidation("sign", sign);
+            req.Headers.TryAddWithoutValidation("nonce", nonce);
+            req.Headers.TryAddWithoutValidation("t", t);
+
+            using var resp = await _http.SendAsync(req);
+            if (!resp.IsSuccessStatusCode)
+            {
+                int status = (int)resp.StatusCode;
+                string err = status switch
+                {
+                    401 => "認証エラー（トークンまたはシークレットを確認してください）",
+                    429 => "API 利用回数制限に達しました（HTTP 429）",
+                    _ => $"HTTP {status}",
+                };
+                return (Array.Empty<SwitchBotDiscoveredDevice>(), err);
+            }
+
+            string body = await resp.Content.ReadAsStringAsync();
+            return SwitchBotSigner.ParseDevicesResponse(body);
+        }
+        catch (Exception ex)
+        {
+            _storage.AppendLog($"[SwitchBotデバイス一覧取得エラー] {ex.Message}");
+            return (Array.Empty<SwitchBotDiscoveredDevice>(), "通信に失敗しました（ネットワークまたはタイムアウト）");
+        }
     }
 
     public async Task<(bool HasUpdate, ReleaseInfo? Release, string Message)> CheckForUpdateAsync()

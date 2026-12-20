@@ -110,6 +110,13 @@ RunTest("天文計算: 惑星7天体・二十四節気・旧暦", () =>
     AssertEqual(term.NextName, "冬至", "2026-12-16の次の節気");
     Assert(term.NextJd.HasValue, "次の節気日時が算出されること");
 
+    AssertEqual(AstronomyCalculator.GetSolarTermOnDate(2026, 12, 22), "冬至", "2026-12-22は冬至当日");
+    AssertEqual(AstronomyCalculator.GetSolarTermOnDate(2026, 6, 21), "夏至", "2026-06-21は夏至当日");
+    AssertEqual(AstronomyCalculator.GetSolarTermOnDate(2026, 3, 20), "春分", "2026-03-20は春分当日");
+    Assert(AstronomyCalculator.GetSolarTermOnDate(2026, 12, 16) is null, "2026-12-16は節気当日でない");
+    Assert(AstronomyCalculator.GetSolarTermOnDate(2026, 12, 21) is null, "2026-12-21は節気当日でない");
+    Assert(AstronomyCalculator.GetSolarTermOnDate(2026, 12, 23) is null, "2026-12-23は節気当日でない");
+
     var kyureki = AstronomyCalculator.GetLunisolarDate(jd);
     Assert(kyureki is not null && kyureki.Month is >= 1 and <= 12 && kyureki.Day is >= 1 and <= 30, "旧暦が妥当な範囲であること");
 });
@@ -190,6 +197,11 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
     AssertEqual(defaults.StarShowIss, true, "既定ISS表示ON");
     AssertEqual(defaults.StarShowGrid, true, "既定グリッドON");
     AssertEqual(defaults.StarShowEcliptic, true, "既定黄道線ON");
+    AssertEqual(defaults.WeatherRefreshIntervalMinutes, 15, "既定天気取得頻度15分");
+    AssertEqual(defaults.SatelliteRefreshIntervalMinutes, 15, "既定人工衛星取得頻度15分");
+    AssertEqual(defaults.AircraftRefreshIntervalMinutes, 15, "既定飛行機取得頻度15分");
+    AssertEqual(defaults.SwitchBotRefreshIntervalMinutes, 15, "既定SwitchBot取得頻度15分");
+    AssertEqual(defaults.CalendarRefreshIntervalMinutes, 15, "既定Googleカレンダー取得頻度15分");
 
     foreach (var t in new[] { "dark", "light", "auto", "system" })
     {
@@ -282,6 +294,37 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
     AssertEqual(roundTripped.StarShowGrid, false, "JSON往復 グリッド非表示");
     AssertEqual(roundTripped.StarShowEcliptic, false, "JSON往復 黄道線非表示");
     AssertEqual(roundTripped.GoogleCalendars.Count, 2, "JSON往復 カレンダー複数件・重複除去");
+
+    // 取得頻度の下限・0/負値・上限・JSON往復・旧 settings.json 移行
+    var intervalSettings = new AppSettings
+    {
+        WeatherRefreshIntervalMinutes = 1,
+        SatelliteRefreshIntervalMinutes = 5,
+        AircraftRefreshIntervalMinutes = 1,
+        SwitchBotRefreshIntervalMinutes = 0,
+        CalendarRefreshIntervalMinutes = 2000,
+    };
+    intervalSettings.Normalize();
+    AssertEqual(intervalSettings.WeatherRefreshIntervalMinutes, AppSettings.MinWeatherRefreshIntervalMinutes, "天気下限クランプ");
+    AssertEqual(intervalSettings.SatelliteRefreshIntervalMinutes, AppSettings.MinSatelliteRefreshIntervalMinutes, "人工衛星下限クランプ");
+    AssertEqual(intervalSettings.AircraftRefreshIntervalMinutes, AppSettings.MinAircraftRefreshIntervalMinutes, "飛行機下限クランプ");
+    AssertEqual(intervalSettings.SwitchBotRefreshIntervalMinutes, AppSettings.DefaultRefreshIntervalMinutes, "0値は既定15分へ");
+    AssertEqual(intervalSettings.CalendarRefreshIntervalMinutes, AppSettings.MaxRefreshIntervalMinutes, "上限クランプ");
+
+    var customIntervals = new AppSettings
+    {
+        WeatherRefreshIntervalMinutes = 30,
+        SatelliteRefreshIntervalMinutes = 180,
+        AircraftRefreshIntervalMinutes = 5,
+        SwitchBotRefreshIntervalMinutes = 10,
+        CalendarRefreshIntervalMinutes = 60,
+    };
+    var rtIntervals = AppSettings.FromJson(customIntervals.ToJson());
+    AssertEqual(rtIntervals.WeatherRefreshIntervalMinutes, 30, "JSON往復 天気取得頻度");
+    AssertEqual(rtIntervals.SatelliteRefreshIntervalMinutes, 180, "JSON往復 人工衛星取得頻度");
+    AssertEqual(rtIntervals.AircraftRefreshIntervalMinutes, 5, "JSON往復 飛行機取得頻度");
+    AssertEqual(rtIntervals.SwitchBotRefreshIntervalMinutes, 10, "JSON往復 SwitchBot取得頻度");
+    AssertEqual(rtIntervals.CalendarRefreshIntervalMinutes, 60, "JSON往復 カレンダー取得頻度");
 });
 
 RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行される", () =>
@@ -329,6 +372,11 @@ RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行さ
     AssertEqual(migratedWork.RedMode, false, "未指定赤色表示モードはOFF");
     AssertEqual(migratedWork.AutoSwitch, false, "未指定自動切替は既定OFF");
     AssertEqual(migratedWork.StarNames, true, "未指定の恒星名は既定ON");
+    AssertEqual(migratedWork.WeatherRefreshIntervalMinutes, 15, "旧設定移行 天気取得頻度15分");
+    AssertEqual(migratedWork.SatelliteRefreshIntervalMinutes, 15, "旧設定移行 人工衛星取得頻度15分");
+    AssertEqual(migratedWork.AircraftRefreshIntervalMinutes, 15, "旧設定移行 飛行機取得頻度15分");
+    AssertEqual(migratedWork.SwitchBotRefreshIntervalMinutes, 15, "旧設定移行 SwitchBot取得頻度15分");
+    AssertEqual(migratedWork.CalendarRefreshIntervalMinutes, 15, "旧設定移行 カレンダー取得頻度15分");
 });
 
 RunTest("地点切替回帰: 全プリセット・カスタム地点・天気未取得・予報区差分", () =>
@@ -399,6 +447,11 @@ RunTest("自動切替境界と新規警報検出", () =>
 
     Assert(ScheduleLogic.HasNewWarning(new[] { "14" }, new[] { "14", "03" }), "新規警報検出");
     Assert(!ScheduleLogic.HasNewWarning(new[] { "14" }, new[] { "14" }), "既知警報のみは新規でない");
+
+    var clockDt = new DateTimeOffset(2026, 12, 20, 21, 5, 0, TimeSpan.FromHours(9));
+    var (dateLine, detailLine) = ScheduleLogic.FormatClockFooter(clockDt, "和歌山県", 10.5, "上弦過ぎの月");
+    AssertEqual(dateLine, "2026年12月20日（日）", "時計フッター1段目（日付と曜日）");
+    AssertEqual(detailLine, "和歌山県　月齢 10.5（上弦過ぎの月）", "時計フッター2段目（地点と月齢）");
 });
 
 RunTest("日本の祝日: 振替休日・国民の休日", () =>
@@ -680,12 +733,43 @@ RunTest("航空機フィルタ: 地上機除外・仰角フィルタ・キャッ
 
     var cache = new Dictionary<string, AircraftCacheEntry>();
     string key = AircraftFilter.BuildCacheKey(acs[0])!;
-    AircraftFilter.StoreCache(cache, key, new AircraftMeta("B738", "RJTT", "RJBB"), "ok", 1000);
+    AircraftFilter.StoreCache(cache, key, new AircraftMeta("B738", "RJTT", "RJBB", null, "KIX"), "ok", 1000);
     var roundTrip = AircraftFilter.ParseCache(AircraftFilter.SerializeCache(cache));
     var (metaFresh, refreshFresh) = AircraftFilter.LookupCache(roundTrip, key, 1000 + 60);
-    Assert(metaFresh is not null && !refreshFresh && metaFresh.Origin == "RJTT", "キャッシュ有効");
+    Assert(metaFresh is not null && !refreshFresh && metaFresh.Origin == "RJTT" && metaFresh.DestinationIata == "KIX", "キャッシュ有効（IATA含む）");
     var (metaRouteOld, refreshRouteOld) = AircraftFilter.LookupCache(roundTrip, key, 1000 + AircraftFilter.RouteTtlSeconds + 1);
-    Assert(metaRouteOld is not null && metaRouteOld.TypeCode == "B738" && metaRouteOld.Origin is null && refreshRouteOld, "路線のみ期限切れ");
+    Assert(metaRouteOld is not null && metaRouteOld.TypeCode == "B738" && metaRouteOld.Origin is null && metaRouteOld.DestinationIata is null && refreshRouteOld, "路線のみ期限切れ");
+
+    // 旧 6 列 TSV 行の後方互換読み込み
+    var legacyCache = AircraftFilter.ParseCache("84ab12|JAL100\t1000\tok\tB738\tRJTT\tRJBB\n");
+    var (legacyMeta, legacyRefresh) = AircraftFilter.LookupCache(legacyCache, "84ab12|JAL100", 1060);
+    Assert(legacyMeta is not null && !legacyRefresh && legacyMeta.Origin == "RJTT" && legacyMeta.DestinationIata is null, "旧6列TSV互換");
+
+    // adsbdb 行先 IATA 抽出と表示ラベル / フォールバック
+    var parsedMeta = AircraftFilter.ParseAdsbdbResponse("""
+        {
+          "response": {
+            "aircraft": { "icao_type": "B738", "registration": "JA301J" },
+            "flightroute": {
+              "origin": { "icao_code": "RJTT", "iata_code": "HND" },
+              "destination": { "icao_code": "RJBB", "iata_code": "kix" }
+            }
+          }
+        }
+        """);
+    Assert(parsedMeta is not null && parsedMeta.DestinationIata == "KIX", "destination.iata_code大文字抽出");
+
+    var acWithIata = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = parsedMeta };
+    AssertEqual(AircraftFilter.FormatLabel(acWithIata), "JAL100 →KIX", "便名＋行先IATA表示");
+
+    var acFallbackRoute = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", "RJTT", "RJBB") };
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackRoute), "B738 RJTT→RJBB", "IATA欠損時は従来ルート表示へフォールバック");
+
+    var acFallbackType = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", null, null) };
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackType), "JAL100 B738", "IATA・ルート欠損時は機種表示");
+
+    var acFallbackCallsign = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100" };
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackCallsign), "JAL100", "メタ欠損時は便名のみ");
 });
 
 // 11. SwitchBot 署名・電池履歴
@@ -695,6 +779,42 @@ RunTest("SwitchBot署名と応答解釈", () =>
     Assert(sig.Length > 20, "HMAC-SHA256 Base64署名生成");
     var (t, h, err) = SwitchBotSigner.ParseStatusResponse("""{ "body": { "temperature": 18.4, "humidity": 52 } }""");
     Assert(err is null && t == 18.4 && h == 52, "温湿度応答解釈");
+
+    var (devs, devErr) = SwitchBotSigner.ParseDevicesResponse("""
+        {
+          "statusCode": 100,
+          "body": {
+            "deviceList": [
+              { "deviceId": "BOT1", "deviceName": "照明ボット", "deviceType": "Bot" },
+              { "deviceId": "MTR1", "deviceName": "リビング温湿度計", "deviceType": "MeterPlus" },
+              { "deviceId": "HUB2", "deviceName": "寝室ハブ", "deviceType": "Hub 2" }
+            ]
+          }
+        }
+        """);
+    Assert(devErr is null && devs.Count == 3, "デバイス一覧パース件数");
+    Assert(devs[0].IsTemperatureCapable && devs[1].IsTemperatureCapable && !devs[2].IsTemperatureCapable, "温湿度候補が先頭");
+    AssertEqual(devs[2].DeviceId, "BOT1", "非温湿度デバイスは後ろ");
+
+    var (_, apiErr) = SwitchBotSigner.ParseDevicesResponse("""{ "statusCode": 190, "message": "wrong token" }""");
+    Assert(apiErr is not null && apiErr.Contains("190"), "statusCode!=100でエラー返却");
+    var (_, emptyErr) = SwitchBotSigner.ParseDevicesResponse("");
+    Assert(emptyErr is not null, "空応答でエラー返却");
+    var (_, badJsonErr) = SwitchBotSigner.ParseDevicesResponse("{broken");
+    Assert(badJsonErr is not null, "不正JSONでエラー返却");
+
+    AssertEqual(
+        SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, 48, DateTimeOffset.Now)),
+        "22.5℃ / 48%",
+        "ホーム表示は接頭辞なしで温湿度のみ");
+    AssertEqual(
+        SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, null, DateTimeOffset.Now)),
+        "22.5℃",
+        "湿度欠損時は温度のみ");
+    AssertEqual(
+        SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", null, null, null, "err")),
+        "取得不可",
+        "取得失敗時は取得不可");
 });
 
 RunTest("電池履歴: 放電速度と7日保持", () =>

@@ -146,20 +146,6 @@
                         <CheckBox x:Name="StarShowGridCheck" Grid.Row="5" Grid.Column="1" Content="グリッド（高度円・方位線）" Click="OnPage2SettingChanged" />
                     </Grid>
 
-                    <TextBlock Text="SwitchBot 温湿度計" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <CheckBox x:Name="SwitchBotCheck" Content="SwitchBot 連携を有効にする" Click="OnPage2SettingChanged" />
-                    <StackPanel Margin="24,0,0,0" Spacing="6">
-                        <PasswordBox x:Name="SbTokenBox" Header="API トークン（このPCに保存）" />
-                        <PasswordBox x:Name="SbSecretBox" Header="API シークレット（このPCに保存）" />
-                        <TextBox x:Name="SbDevicesBox" Header="デバイス一覧（1行1台: デバイスID,表示名）" AcceptsReturn="True" Height="72" PlaceholderText="例: C1234567890A,リビング" />
-                        <TextBox x:Name="SbHomeDeviceBox" Header="ホームに表示するデバイスID（空欄で先頭）" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="SaveSbBtn" Content="SwitchBot 設定を保存" Click="OnSaveSwitchBotClick" />
-                            <Button x:Name="OpenTempHistoryBtn" Content="気温履歴グラフを開く ›" Click="OnTabClick" Tag="3" />
-                        </StackPanel>
-                        <TextBlock x:Name="SbStatusText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                    </StackPanel>
-
                     <TextBlock Text="Google カレンダー（複数登録対応）" FontWeight="SemiBold" Margin="0,8,0,0" />
                     <CheckBox x:Name="GcalCheck" Content="Google カレンダー連携を有効にする" Click="OnPage2SettingChanged" />
                     <StackPanel Margin="24,0,0,0" Spacing="6">
@@ -177,6 +163,88 @@
                         </StackPanel>
                         <TextBlock x:Name="GcalStatusText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </StackPanel>
+
+                    <TextBlock Text="SwitchBot 温湿度計" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <CheckBox x:Name="SwitchBotCheck" Content="SwitchBot 連携を有効にする" Click="OnPage2SettingChanged" />
+                    <StackPanel Margin="24,0,0,0" Spacing="6">
+                        <PasswordBox x:Name="SbTokenBox" Header="API トークン（このPCに保存）" />
+                        <PasswordBox x:Name="SbSecretBox" Header="API シークレット（このPCに保存）" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="FetchSbDevicesBtn" Content="デバイス一覧を自動取得" Click="OnFetchSwitchBotDevicesClick" />
+                        </StackPanel>
+                        <StackPanel x:Name="SbDiscoveredPanel" Spacing="6" Visibility="Collapsed">
+                            <TextBlock Text="取得したデバイス（チェックして設定へ反映）" FontSize="13" FontWeight="SemiBold" />
+                            <StackPanel x:Name="SbDiscoveredListPanel" Spacing="4" />
+                            <Button x:Name="ApplySbDevicesBtn" Content="選択したデバイスを設定へ反映" Click="OnApplySwitchBotDevicesClick" />
+                        </StackPanel>
+                        <TextBox x:Name="SbDevicesBox" Header="デバイス一覧（1行1台: デバイスID,表示名）" AcceptsReturn="True" Height="72" PlaceholderText="例: C1234567890A,リビング" />
+                        <TextBox x:Name="SbHomeDeviceBox" Header="ホームに表示するデバイスID（空欄で先頭）" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="SaveSbBtn" Content="SwitchBot 設定を保存" Click="OnSaveSwitchBotClick" />
+                            <Button x:Name="OpenTempHistoryBtn" Content="気温履歴グラフを開く ›" Click="OnTabClick" Tag="3" />
+                        </StackPanel>
+                        <TextBlock x:Name="SbStatusText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+
+                    <TextBlock Text="外部データの取得頻度（既定 15分）" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <TextBlock Text="※外部 API への負荷を防ぐため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 15分）。"
+                               FontSize="12" Opacity="0.78" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <Grid ColumnSpacing="16" RowSpacing="8" Margin="0,2,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <ComboBox x:Name="WeatherIntervalCombo" Grid.Row="0" Grid.Column="0" Header="天気・警報" HorizontalAlignment="Stretch" SelectionChanged="OnRefreshIntervalChanged">
+                            <ComboBoxItem Content="5分" Tag="5" />
+                            <ComboBoxItem Content="10分" Tag="10" />
+                            <ComboBoxItem Content="15分（標準）" Tag="15" />
+                            <ComboBoxItem Content="30分" Tag="30" />
+                            <ComboBoxItem Content="60分" Tag="60" />
+                            <ComboBoxItem Content="120分" Tag="120" />
+                            <ComboBoxItem Content="180分" Tag="180" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="SatelliteIntervalCombo" Grid.Row="0" Grid.Column="1" Header="人工衛星（TLE）" HorizontalAlignment="Stretch" SelectionChanged="OnRefreshIntervalChanged">
+                            <ComboBoxItem Content="15分（標準）" Tag="15" />
+                            <ComboBoxItem Content="30分" Tag="30" />
+                            <ComboBoxItem Content="60分" Tag="60" />
+                            <ComboBoxItem Content="180分" Tag="180" />
+                            <ComboBoxItem Content="360分" Tag="360" />
+                            <ComboBoxItem Content="720分（12時間）" Tag="720" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="AircraftIntervalCombo" Grid.Row="1" Grid.Column="0" Header="飛行機" HorizontalAlignment="Stretch" SelectionChanged="OnRefreshIntervalChanged">
+                            <ComboBoxItem Content="2分" Tag="2" />
+                            <ComboBoxItem Content="5分" Tag="5" />
+                            <ComboBoxItem Content="10分" Tag="10" />
+                            <ComboBoxItem Content="15分（標準）" Tag="15" />
+                            <ComboBoxItem Content="30分" Tag="30" />
+                            <ComboBoxItem Content="60分" Tag="60" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="SwitchBotIntervalCombo" Grid.Row="1" Grid.Column="1" Header="SwitchBot" HorizontalAlignment="Stretch" SelectionChanged="OnRefreshIntervalChanged">
+                            <ComboBoxItem Content="5分" Tag="5" />
+                            <ComboBoxItem Content="10分" Tag="10" />
+                            <ComboBoxItem Content="15分（標準）" Tag="15" />
+                            <ComboBoxItem Content="30分" Tag="30" />
+                            <ComboBoxItem Content="60分" Tag="60" />
+                        </ComboBox>
+
+                        <ComboBox x:Name="CalendarIntervalCombo" Grid.Row="2" Grid.Column="0" Header="Google カレンダー" HorizontalAlignment="Stretch" SelectionChanged="OnRefreshIntervalChanged">
+                            <ComboBoxItem Content="5分" Tag="5" />
+                            <ComboBoxItem Content="10分" Tag="10" />
+                            <ComboBoxItem Content="15分（標準）" Tag="15" />
+                            <ComboBoxItem Content="30分" Tag="30" />
+                            <ComboBoxItem Content="60分" Tag="60" />
+                            <ComboBoxItem Content="120分" Tag="120" />
+                        </ComboBox>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
 
@@ -186,7 +254,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="SwitchBot 気温履歴（直近7日間・15分ごとに記録）" Grid.Row="0" FontSize="15"
+                <TextBlock x:Name="TempHistoryTitleText" Text="SwitchBot 気温履歴（直近7日間・15分ごとに記録）" Grid.Row="0" FontSize="15"
                            Margin="0,0,0,8" IsTextSelectionEnabled="True" />
                 <Border x:Name="TempChartBorder" Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="8">
                     <canvas:CanvasControl x:Name="TempHistoryCanvas" Draw="OnTempChartDraw" />
@@ -204,27 +272,32 @@
                     <TextBlock Text="2. 画面ごとの使い方" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule2" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• ホーム: 左に写真（クリックで次へ・一時停止可）・星図・太陽系のいずれか、右に時刻・月・太陽・今日の天気・警報・SwitchBot（選択1台）を中央揃えで表示します。&#x0a;• カレンダー: 月表示の日をクリックすると詳細が開き、月の図・おすすめ観望時間・太陽/薄明・惑星・流星群・予定・該当日の天気を確認できます。&#x0a;• 時計: 画面クリックでデジタル／アナログを切り替えます。&#x0a;• 天文: 1ページ目は月・太陽・惑星・ISS・流星群、2ページ目は季節別観望天体チートシートです。&#x0a;• 天気: 「今日＋時系列」「明日」「週間予報」の順に表示します。時系列が取得できる場合は今日の横に降水確率・気温を表示します。&#x0a;• 星図: 「今の空」「黄道図」「太陽系」を切替可能。上部チェックで素早く表示を切り替えられます。" />
+                        Text="• ホーム: 左に写真（クリックで次へ・一時停止可）・星図・太陽系のいずれか、右に時刻・日付・月（月齢・月相・出入り）・日の出入りと天文薄明・今日の天気・警報・SwitchBot 温度・湿度（選択1台）を中央揃えで表示します。&#x0a;• カレンダー: 月表示の日をクリックすると詳細が開き、月の図・おすすめ観望時間・太陽/薄明・惑星・流星群・予定・該当日の天気を確認できます。二十四節気は節気当日の場合のみ表示します。&#x0a;• 時計: 画面クリックでデジタル／アナログ（1〜12の数字付き）を切り替えます。日付と（曜日）・地点と月齢を2段で表示します。&#x0a;• 天文: 1ページ目は月・太陽・惑星・ISS・流星群、2ページ目は季節別観望天体チートシートです。&#x0a;• 天気: 「今日＋時系列」「明日」「週間予報」の順に表示します。時系列が取得できる場合は今日の横に降水確率・気温を表示します。&#x0a;• 星図: 「今の空」「黄道図」「太陽系」を切替可能。飛行機は進行方向を向いた飛行機アイコンで、行先 IATA コードが取得できた場合は便名とあわせて表示します（未取得時は従来表示）。" />
 
-                    <TextBlock Text="3. 主な設定項目" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="3. おすすめ観望時間の算出根拠" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule3" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• 地点: 既定9プリセットから選ぶか、名称・緯度・経度でカスタム地点を追加できます。天気予報区は指定または最寄りプリセットを自動流用します。&#x0a;• フォント: Windows の日本語フォント等を選択でき、アプリ全体および星図・グラフへ即時反映されます。&#x0a;• テーマ／赤色表示モード: ダーク・ライト・自動（日の出／日没）・デバイスに合わせる（既定は自動）。赤色表示モードは暗順応向けです。&#x0a;• 時間帯自動切替（既定 OFF）: ON にすると朝6〜9時＝天気、9〜17時＝ホーム、17時〜天文薄明終了＝ホーム、夜＝星図、23〜6時＝時計へ切り替わります（手動操作後30分保持）。&#x0a;• 星図の表示設定: 星座線・星座名・恒星名・惑星・惑星名・人工衛星・人工衛星名・飛行機・飛行機名・ISS・黄道線・グリッドを個別に ON/OFF でき、星図画面とホーム星図の両方へ反映されます。&#x0a;• エクスポート: ボタンの表示／非表示と出力形式（PNG／PDF）を設定できます。" />
+                        Text="• 対象時間帯: 当日 17:00〜翌 08:00（JST）を 10 分刻み（91 点）で採点します。&#x0a;• 計算式: スコア = 暗さスコア（太陽高度） - 月明かり減点&#x0a;• 暗さスコア（薄明）: 太陽高度が -18°未満は 3.0、-15°未満は 2.5、-12°未満は 2.0、-9°未満は 1.2、-6°未満は 0.5、-6°以上は 0.0。&#x0a;• 月明かり減点: 月高度が 0°以下なら 0.0（減点なし）。0°より高いときは「輝面比（0〜1） × （0.4 + 0.6 × 月高度[°] / 90） × 2.2」を減点します（満月・天頂付近で最大 2.2 点減点）。&#x0a;• おすすめ時間帯の抽出: 最高スコア（bestScore）から 0.3 点以内のスコアが連続する時間帯をおすすめ時間として表示します（終了時刻は最終点の 10 分後）。&#x0a;• 天気は考慮していません: 雲量・降水・視程・光害などの気象条件は採点に含まず、天文条件のみで算出しています。" />
 
-                    <TextBlock Text="4. 外部連携と認証情報の保存先" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="4. 主な設定項目" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule4" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットとデバイス ID（1行1台: ID,表示名）を登録すると15分ごとに取得し、7日間の気温履歴グラフを記録します。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。&#x0a;• ON にしていない外部連携では通信を行いません。" />
+                        Text="• 地点: 既定9プリセットから選ぶか、名称・緯度・経度でカスタム地点を追加できます。天気予報区は指定または最寄りプリセットを自動流用します。&#x0a;• フォント: Windows の日本語フォント等を選択でき、アプリ全体および星図・グラフへ即時反映されます。&#x0a;• テーマ／赤色表示モード: ダーク・ライト・自動（日の出／日没）・デバイスに合わせる（既定は自動）。赤色表示モードは暗順応向けです。&#x0a;• 時間帯自動切替（既定 OFF）: ON にすると朝6〜9時＝天気、9〜17時＝ホーム、17時〜天文薄明終了＝ホーム、夜＝星図、23〜6時＝時計へ切り替わります（手動操作後30分保持）。&#x0a;• 星図の表示設定: 星座線・星座名・恒星名・惑星・惑星名・人工衛星・人工衛星名・飛行機・飛行機名・ISS・黄道線・グリッドを個別に ON/OFF でき、星図画面とホーム星図の両方へ反映されます。&#x0a;• 外部データの取得頻度（既定 15分）: 天気・警報、人工衛星（TLE）、飛行機、SwitchBot、Google カレンダーごとに設定できます。外部 API 負荷防止のため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 15分）。&#x0a;• エクスポート: ボタンの表示／非表示と出力形式（PNG／PDF）を設定できます。" />
 
-                    <TextBlock Text="5. トラブル時の確認点" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="5. 外部連携と認証情報の保存先" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule5" Height="1" />
+                    <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
+                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットでデバイス一覧を自動取得して選択・反映できるほか、従来通りデバイス ID（1行1台: ID,表示名）の手入力も使えます。設定した取得頻度（既定15分）で取得し、7日間の気温履歴グラフを記録します。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。&#x0a;• ON にしていない外部連携では通信を行いません。" />
+
+                    <TextBlock Text="6. トラブル時の確認点" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                    <Border x:Name="HelpRule6" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
                         Text="• 天気が未取得・古い: ネットワーク接続を確認し、右下の「更新」アイコン（または F5）を実行してください。&#x0a;• カレンダー予定が出ない: 連携が ON か、URL（iCal 形式）または公開カレンダー ID が正しいか確認してください。非公開カレンダーは Google カレンダー設定の「iCal 形式の非公開 URL」を使います。&#x0a;• SwitchBot が取得不可: トークン・シークレット・デバイス ID の誤入力や API 制限を確認してください。&#x0a;• 人工衛星・飛行機が出ない: 人工衛星は夜間（太陽高度 -6°未満）かつ仰角 10°以上のときのみ表示されます。飛行機は設定で ON にしたときのみ取得します。&#x0a;• ログ確認: 右側の「端末情報」に表示されているデータ保存先内の astroframe.log を確認してください。" />
 
-                    <TextBlock Text="6. データ出典・ライセンス" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
-                    <Border x:Name="HelpRule6" Height="1" />
+                    <TextBlock Text="7. データ出典" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
+                    <Border x:Name="HelpRule7" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• 天気・警報: 気象庁防災情報 JSON&#x0a;• 軌道要素（ISS・人工衛星）: CelesTrak（12時間キャッシュ）。時刻は数分程度ずれることがあります。&#x0a;• 飛行機: ON 時のみ adsb.fi / adsbdb.com&#x0a;• 星座線: 日本式（藤井結び）。コードは MIT License、詳細出典は NOTICE.md を参照してください。" />
+                        Text="• 天気・警報：気象庁（公共データ利用規約（第1.0版））&#x0a;• 流星：国立天文台 https://www.nao.ac.jp/astro/basic/major-meteor-shower.html&#x0a;• 星座線等：Astro Commons https://github.com/ehjivh/Astro_Commons&#x0a;• 軌道要素（ISS・人工衛星）：CelesTrak（取得頻度は設定で変更可）。時刻は数分程度ずれることがあります。&#x0a;• 飛行機：ON 時のみ adsb.fi / adsbdb.com" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

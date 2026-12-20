@@ -9,7 +9,8 @@ public sealed record AircraftMeta(
     string? TypeCode,
     string? Origin,
     string? Destination,
-    string? Registration = null);
+    string? Registration = null,
+    string? DestinationIata = null);
 
 public sealed class AircraftInfo
 {
@@ -32,7 +33,8 @@ public sealed record AircraftCacheEntry(
     string Status,
     string? TypeCode,
     string? Origin,
-    string? Destination);
+    string? Destination,
+    string? DestinationIata = null);
 
 /// <summary>
 /// 航空機レイヤー（adsb.fi / adsbdb.com）のフィルタとキャッシュ管理。
@@ -174,7 +176,7 @@ public static class AircraftFilter
                 return null;
             }
 
-            string? typeCode = null, reg = null, origin = null, dest = null;
+            string? typeCode = null, reg = null, origin = null, dest = null, destIata = null;
             if (resp.TryGetProperty("aircraft", out var ac) && ac.ValueKind == JsonValueKind.Object)
             {
                 typeCode = TrimOrNull(GetString(ac, "icao_type")) ?? TrimOrNull(GetString(ac, "type"));
@@ -184,10 +186,11 @@ public static class AircraftFilter
             {
                 origin = AirportCode(route, "origin");
                 dest = AirportCode(route, "destination");
+                destIata = AirportIataCode(route, "destination");
             }
 
-            if (typeCode is null && origin is null && dest is null) return null;
-            return new AircraftMeta(typeCode, origin, dest, reg);
+            if (typeCode is null && origin is null && dest is null && destIata is null) return null;
+            return new AircraftMeta(typeCode, origin, dest, reg, destIata);
         }
         catch
         {
@@ -198,6 +201,12 @@ public static class AircraftFilter
     public static string FormatLabel(AircraftInfo ac)
     {
         var meta = ac.Meta;
+        string name = ac.Callsign ?? ac.Hex ?? "?";
+        if (!string.IsNullOrWhiteSpace(meta?.DestinationIata))
+        {
+            return $"{name} →{meta.DestinationIata}";
+        }
+
         string? route = meta is { Origin: not null, Destination: not null }
             ? $"{meta.Origin}→{meta.Destination}"
             : null;
@@ -207,7 +216,6 @@ public static class AircraftFilter
         {
             return $"{typeCode} {route}";
         }
-        string name = ac.Callsign ?? ac.Hex ?? "?";
         if (route is not null) return $"{name} {route}";
         if (meta is not null && typeCode is not null) return $"{name} {typeCode}";
         return name;
@@ -230,7 +238,8 @@ public static class AircraftFilter
                 parts[2],
                 parts[3].Length > 0 ? parts[3] : null,
                 parts[4].Length > 0 ? parts[4] : null,
-                parts[5].Length > 0 ? parts[5] : null);
+                parts[5].Length > 0 ? parts[5] : null,
+                parts.Length >= 7 && parts[6].Length > 0 ? parts[6] : null);
         }
         return cache;
     }
@@ -247,7 +256,8 @@ public static class AircraftFilter
                 .Append(e.Status).Append('\t')
                 .Append(e.TypeCode ?? string.Empty).Append('\t')
                 .Append(e.Origin ?? string.Empty).Append('\t')
-                .Append(e.Destination ?? string.Empty).Append('\n');
+                .Append(e.Destination ?? string.Empty).Append('\t')
+                .Append(e.DestinationIata ?? string.Empty).Append('\n');
         }
         return sb.ToString();
     }
@@ -274,8 +284,10 @@ public static class AircraftFilter
         var meta = new AircraftMeta(
             e.TypeCode,
             routeFresh ? e.Origin : null,
-            routeFresh ? e.Destination : null);
-        if (meta.TypeCode is null && meta.Origin is null && meta.Destination is null)
+            routeFresh ? e.Destination : null,
+            null,
+            routeFresh ? e.DestinationIata : null);
+        if (meta.TypeCode is null && meta.Origin is null && meta.Destination is null && meta.DestinationIata is null)
         {
             return (null, !routeFresh);
         }
@@ -295,13 +307,26 @@ public static class AircraftFilter
             status,
             meta?.TypeCode,
             meta?.Origin,
-            meta?.Destination);
+            meta?.Destination,
+            meta?.DestinationIata);
     }
 
     private static string? AirportCode(JsonElement route, string prop)
     {
         if (!route.TryGetProperty(prop, out var ap) || ap.ValueKind != JsonValueKind.Object) return null;
         return TrimOrNull(GetString(ap, "icao_code")) ?? TrimOrNull(GetString(ap, "iata_code"));
+    }
+
+    private static string? AirportIataCode(JsonElement route, string prop)
+    {
+        if (!route.TryGetProperty(prop, out var ap) || ap.ValueKind != JsonValueKind.Object) return null;
+        string? iata = TrimOrNull(GetString(ap, "iata_code"));
+        if (iata is null || iata.Length != 3) return null;
+        foreach (char c in iata)
+        {
+            if (c is not ((>= 'A' and <= 'Z') or (>= 'a' and <= 'z'))) return null;
+        }
+        return iata.ToUpperInvariant();
     }
 
     private static string? GetString(JsonElement el, string prop) =>

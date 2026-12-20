@@ -265,7 +265,7 @@ public sealed partial class CalendarView : UserControl
         var moonEv = AstronomyCalculator.GetMoonEvents(profile.Latitude, profile.Longitude, jdMidnight);
         var sunEv = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, jdMidnight);
         var kyureki = AstronomyCalculator.GetLunisolarDate(jdNoon);
-        var term = AstronomyCalculator.GetSolarTerm(jdNoon);
+        string? exactSolarTerm = AstronomyCalculator.GetSolarTermOnDate(_selectedDate.Year, _selectedDate.Month, _selectedDate.Day);
         var holidays = ScheduleLogic.GetJapaneseHolidaysInMonth(_selectedDate.Year, _selectedDate.Month);
 
         DetailLeftRows.Children.Clear();
@@ -280,7 +280,10 @@ public sealed partial class CalendarView : UserControl
         {
             DetailLeftRows.Children.Add(CreateKeyValueRow("旧暦", kyureki.FormatJa(), subBrush, fgBrush));
         }
-        DetailLeftRows.Children.Add(CreateKeyValueRow("二十四節気", term.Current, subBrush, fgBrush));
+        if (!string.IsNullOrEmpty(exactSolarTerm))
+        {
+            DetailLeftRows.Children.Add(CreateKeyValueRow("二十四節気", exactSolarTerm, subBrush, fgBrush));
+        }
 
         // 予定（Google カレンダー有効時）
         if (_state.Settings.GoogleCalendarEnabled)

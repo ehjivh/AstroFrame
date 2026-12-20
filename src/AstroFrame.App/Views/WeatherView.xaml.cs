@@ -91,12 +91,16 @@ public sealed partial class WeatherView : UserControl
         string report = reportRaw.Length >= 16 ? reportRaw[..16].Replace('T', ' ') : reportRaw;
         SourceText.Text = $"出典：気象庁（{report}発表）　取得 {fetched}";
 
-        if (weather.IsStale || weather.IsForecastOld(DateTimeOffset.UtcNow, JmaWeatherParser.OldDataThreshold))
+        var oldThreshold = _state.WeatherOldDataThreshold;
+        if (weather.IsStale || weather.IsForecastOld(DateTimeOffset.UtcNow, oldThreshold))
         {
             StaleBanner.Visibility = Visibility.Visible;
+            string thresholdText = oldThreshold.TotalMinutes >= 60 && oldThreshold.TotalMinutes % 60 == 0
+                ? $"{(int)oldThreshold.TotalHours}時間"
+                : $"{(int)Math.Round(oldThreshold.TotalMinutes)}分";
             StaleText.Text = weather.IsStale
                 ? $"取得失敗のため前回値を表示しています（取得 {fetched}）。{weather.ErrorMessage}"
-                : $"天気データが2時間以上古いです（取得 {fetched}）。";
+                : $"天気データが{thresholdText}以上古いです（取得 {fetched}）。";
         }
         else
         {

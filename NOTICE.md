@@ -4,10 +4,9 @@
 
 ### 星図データ（`src/AstroFrame.Core/Data/stardata.json`）
 
-- 日本式星座線（藤井結び）の線分定義と恒星座標の一部は
-  Astro_Commons（https://github.com/ehjivh/Astro_Commons）の
+- 星座線等：Astro Commons（https://github.com/ehjivh/Astro_Commons）の
   `hip/hip_constellation_line_ja.csv` および
-  `hip/hip_constellation_line_star.csv` に由来する。
+  `hip/hip_constellation_line_star.csv` に由来する（日本式星座線・藤井結び）。
   ライセンスは CC BY 4.0 である。
 - 座標が不足した恒星の補完には HYG Database v4.1
   （https://github.com/astronexus/HYG-Database）を使用した。
@@ -31,19 +30,21 @@
 
 ### 天気・警報データ
 
-- 気象庁防災情報 JSON（https://www.jma.go.jp/bosai/）をアプリが直接取得して表示する。
-  画面には出典として気象庁と発表時刻・取得時刻を明示する。
-  データの利用は気象庁の利用規約に従う。
+- 気象庁（公共データ利用規約（第1.0版））に基づき、気象庁防災情報 JSON
+  （https://www.jma.go.jp/bosai/）をアプリが直接取得して表示する。
+  取得頻度は設定で変更可能（既定 15 分、下限 5 分）。
+  天気画面では発表時刻・取得時刻を表示する。
 
 ### 人工衛星・飛行機データ
 
 - ISS と明るい人工衛星の軌道要素（TLE）は CelesTrak
-  （https://celestrak.org/）から直接取得し、12時間キャッシュしてアプリ内で位置を計算する。
+  （https://celestrak.org/）から直接取得し、ローカルキャッシュしてアプリ内で位置を計算する
+  （取得頻度は設定で変更可能、既定 15 分、下限 15 分）。
   軌道伝播は Kepler＋J2 永年項による近似であり、SGP4 ではない。
 - 星図の飛行機レイヤーを ON にしたときのみ、航空機の位置を
   adsb.fi Open Data（https://opendata.adsb.fi/ 、個人・非商用利用、出典表示が必要）から、
   機種・路線の補完を adsbdb.com（https://www.adsbdb.com/）から取得する。
-  取得は星図表示中またはホーム星図表示中に限って120秒間隔とし、
+  取得は星図表示中またはホーム星図表示中に限り設定された取得頻度（既定 15 分、下限 2 分）とし、
   画面には取得時刻（`AC HH:MM`）を表示する。adsbdb の応答はローカルキャッシュのみに保持し、再配布しない。
 
 ### 天文計算

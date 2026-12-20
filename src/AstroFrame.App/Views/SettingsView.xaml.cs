@@ -3,6 +3,7 @@ using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Models;
+using AstroFrame.Core.SwitchBot;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -21,6 +22,7 @@ public sealed partial class SettingsView : UserControl
     private bool _loading;
     private string? _latestReleaseUrl;
     private string? _lastProfileListSignature;
+    private IReadOnlyList<SwitchBotDiscoveredDevice> _discoveredSwitchBotDevices = Array.Empty<SwitchBotDiscoveredDevice>();
 
     public SettingsView()
     {
@@ -178,6 +180,13 @@ public sealed partial class SettingsView : UserControl
         GcalRecurringCheck.IsChecked = s.GoogleCalendarRecurring;
         GcalDotsCheck.IsChecked = s.GoogleCalendarDots;
         RebuildCalendarList();
+
+        SelectOrAddIntervalOption(WeatherIntervalCombo, s.WeatherRefreshIntervalMinutes);
+        SelectOrAddIntervalOption(SatelliteIntervalCombo, s.SatelliteRefreshIntervalMinutes);
+        SelectOrAddIntervalOption(AircraftIntervalCombo, s.AircraftRefreshIntervalMinutes);
+        SelectOrAddIntervalOption(SwitchBotIntervalCombo, s.SwitchBotRefreshIntervalMinutes);
+        SelectOrAddIntervalOption(CalendarIntervalCombo, s.CalendarRefreshIntervalMinutes);
+        TempHistoryTitleText.Text = $"SwitchBot 気温履歴（直近7日間・{s.SwitchBotRefreshIntervalMinutes}分ごとに記録）";
     }
 
     private void RebuildCalendarList()
@@ -274,7 +283,7 @@ public sealed partial class SettingsView : UserControl
         TempChartBorder.BorderBrush = lineBrush;
         TempChartBorder.Background = surfaceBrush;
 
-        foreach (var rule in new[] { HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5, HelpRule6 })
+        foreach (var rule in new[] { HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5, HelpRule6, HelpRule7 })
         {
             rule.Background = lineBrush;
         }
@@ -302,9 +311,11 @@ public sealed partial class SettingsView : UserControl
             ExportFormatCombo, StarLinesCheck, StarConstellationNamesCheck, StarNamesCheck,
             StarShowPlanetsCheck, StarPlanetNamesCheck, StarSatellitesCheck, StarSatelliteNamesCheck,
             StarAircraftCheck, StarAircraftNamesCheck, StarShowIssCheck, StarShowEclipticCheck,
-            StarShowGridCheck, SwitchBotCheck, SbTokenBox, SbSecretBox, SbDevicesBox, SbHomeDeviceBox,
-            SaveSbBtn, OpenTempHistoryBtn, GcalCheck, GcalRecurringCheck, GcalDotsCheck,
-            GcalLabelBox, GcalUrlBox, AddGcalBtn, RefreshAllBtn,
+            StarShowGridCheck, SwitchBotCheck, SbTokenBox, SbSecretBox, FetchSbDevicesBtn,
+            ApplySbDevicesBtn, SbDevicesBox, SbHomeDeviceBox, SaveSbBtn, OpenTempHistoryBtn,
+            GcalCheck, GcalRecurringCheck, GcalDotsCheck, GcalLabelBox, GcalUrlBox, AddGcalBtn,
+            WeatherIntervalCombo, SatelliteIntervalCombo, AircraftIntervalCombo,
+            SwitchBotIntervalCombo, CalendarIntervalCombo, RefreshAllBtn,
         };
 
         foreach (var ctrl in controlsToTint)
@@ -324,6 +335,7 @@ public sealed partial class SettingsView : UserControl
         }
 
         RebuildCalendarList();
+        RebuildDiscoveredSwitchBotList();
     }
 
     private async Task UpdateAutostartStatusAsync()
@@ -587,6 +599,150 @@ public sealed partial class SettingsView : UserControl
         _state.SaveSettings();
     }
 
+    private void OnRefreshIntervalChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        var s = _state.Settings;
+        if (int.TryParse(GetSelectedTag(WeatherIntervalCombo), out int wMin))
+        {
+            s.WeatherRefreshIntervalMinutes = wMin;
+        }
+        if (int.TryParse(GetSelectedTag(SatelliteIntervalCombo), out int satMin))
+        {
+            s.SatelliteRefreshIntervalMinutes = satMin;
+        }
+        if (int.TryParse(GetSelectedTag(AircraftIntervalCombo), out int acMin))
+        {
+            s.AircraftRefreshIntervalMinutes = acMin;
+        }
+        if (int.TryParse(GetSelectedTag(SwitchBotIntervalCombo), out int sbMin))
+        {
+            s.SwitchBotRefreshIntervalMinutes = sbMin;
+        }
+        if (int.TryParse(GetSelectedTag(CalendarIntervalCombo), out int calMin))
+        {
+            s.CalendarRefreshIntervalMinutes = calMin;
+        }
+        _state.SaveSettings();
+        TempHistoryTitleText.Text = $"SwitchBot 気温履歴（直近7日間・{s.SwitchBotRefreshIntervalMinutes}分ごとに記録）";
+    }
+
+    private async void OnFetchSwitchBotDevicesClick(object sender, RoutedEventArgs e)
+    {
+        var (savedToken, savedSecret) = SecretVaultService.Instance.GetSwitchBotCredentials();
+        string inputToken = SbTokenBox.Password.Trim();
+        string inputSecret = SbSecretBox.Password.Trim();
+        string token = !string.IsNullOrEmpty(inputToken) ? inputToken : (savedToken ?? string.Empty);
+        string secret = !string.IsNullOrEmpty(inputSecret) ? inputSecret : (savedSecret ?? string.Empty);
+
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(secret))
+        {
+            SbStatusText.Text = "トークンとシークレットを登録または入力してから取得してください。";
+            return;
+        }
+
+        FetchSbDevicesBtn.IsEnabled = false;
+        SbStatusText.Text = "デバイス一覧を取得中…";
+        try
+        {
+            var (devices, error) = await NetworkDataService.Instance.FetchSwitchBotDevicesAsync(token, secret);
+            if (error is not null)
+            {
+                SbStatusText.Text = $"デバイス一覧の取得に失敗しました: {error}";
+                return;
+            }
+            if (devices.Count == 0)
+            {
+                _discoveredSwitchBotDevices = Array.Empty<SwitchBotDiscoveredDevice>();
+                SbDiscoveredListPanel.Children.Clear();
+                SbDiscoveredPanel.Visibility = Visibility.Collapsed;
+                SbStatusText.Text = "デバイスが見つかりませんでした。";
+                return;
+            }
+
+            _discoveredSwitchBotDevices = devices;
+            RebuildDiscoveredSwitchBotList();
+            SbDiscoveredPanel.Visibility = Visibility.Visible;
+            int tempCount = devices.Count(d => d.IsTemperatureCapable);
+            SbStatusText.Text = $"{devices.Count} 件のデバイスを取得しました（うち温湿度候補 {tempCount} 件）。反映するデバイスを選択してください。";
+        }
+        finally
+        {
+            FetchSbDevicesBtn.IsEnabled = true;
+        }
+    }
+
+    private void RebuildDiscoveredSwitchBotList()
+    {
+        SbDiscoveredListPanel.Children.Clear();
+        if (_discoveredSwitchBotDevices.Count == 0) return;
+
+        var existingIds = _state.Settings.SwitchBotDevices
+            .Select(d => d.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        foreach (var dev in _discoveredSwitchBotDevices)
+        {
+            string kindNote = dev.IsTemperatureCapable ? $"{dev.DeviceType}・温湿度候補" : dev.DeviceType;
+            var cb = new CheckBox
+            {
+                Content = $"{dev.DeviceName}（{kindNote} / {dev.DeviceId}）",
+                Tag = dev,
+                IsChecked = existingIds.Contains(dev.DeviceId) || (existingIds.Count == 0 && dev.IsTemperatureCapable),
+            };
+            if (_state.IsRedMode)
+            {
+                cb.Foreground = fgBrush;
+                cb.Background = surfaceBrush;
+                cb.BorderBrush = lineBrush;
+            }
+            SbDiscoveredListPanel.Children.Add(cb);
+        }
+    }
+
+    private void OnApplySwitchBotDevicesClick(object sender, RoutedEventArgs e)
+    {
+        var selected = new List<SwitchBotDeviceEntry>();
+        foreach (var child in SbDiscoveredListPanel.Children)
+        {
+            if (child is CheckBox cb && cb.IsChecked == true && cb.Tag is SwitchBotDiscoveredDevice dev)
+            {
+                selected.Add(new SwitchBotDeviceEntry { Id = dev.DeviceId, Label = dev.DeviceName });
+            }
+        }
+
+        if (selected.Count == 0)
+        {
+            SbStatusText.Text = "反映するデバイスを1台以上選択してください。";
+            return;
+        }
+
+        string token = SbTokenBox.Password.Trim();
+        string secret = SbSecretBox.Password.Trim();
+        if (!string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(secret))
+        {
+            SecretVaultService.Instance.SaveSwitchBotCredentials(token, secret);
+            SbTokenBox.Password = string.Empty;
+            SbSecretBox.Password = string.Empty;
+        }
+
+        SbDevicesBox.Text = string.Join("\n", selected.Select(d => $"{d.Id},{d.Label}"));
+        _state.Settings.SwitchBotDevices = selected;
+        string homeId = SbHomeDeviceBox.Text.Trim();
+        _state.Settings.SwitchBotHomeDeviceId = string.IsNullOrEmpty(homeId) ? null : homeId;
+        _state.SaveSettings();
+        SbStatusText.Text = $"選択した {selected.Count} 台を設定へ反映しました。";
+
+        if (_state.Settings.SwitchBotEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
+    }
+
     private void OnSaveSwitchBotClick(object sender, RoutedEventArgs e)
     {
         string token = SbTokenBox.Password.Trim();
@@ -693,6 +849,22 @@ public sealed partial class SettingsView : UserControl
     {
         await _state.RefreshAllAsync(force: true);
         UpdateDeviceInfo();
+    }
+
+    private static void SelectOrAddIntervalOption(ComboBox combo, int minutes)
+    {
+        string tag = minutes.ToString(CultureInfo.InvariantCulture);
+        foreach (var item in combo.Items)
+        {
+            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = cbi;
+                return;
+            }
+        }
+        var customItem = new ComboBoxItem { Content = $"{minutes}分", Tag = tag };
+        combo.Items.Add(customItem);
+        combo.SelectedItem = customItem;
     }
 
     private static void SelectByTag(ComboBox combo, string tag)

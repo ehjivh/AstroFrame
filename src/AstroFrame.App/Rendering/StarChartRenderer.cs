@@ -247,20 +247,10 @@ public static class StarChartRenderer
                 {
                     var (ax, ay) = StarCatalog.ProjectAltAz(ac.ElevationDeg, ac.AzimuthDeg, cx, cy, radius);
                     float x = (float)ax, y = (float)ay;
-                    double trk = (ac.TrackDeg ?? ac.AzimuthDeg) * Math.PI / 180.0;
-                    float vx = (float)(-Math.Sin(trk)), vy = (float)(-Math.Cos(trk));
-                    float px2 = -vy, py2 = vx;
-                    const float len = 10f, wing = 7f;
-                    var tip = new Vector2(x + vx * len, y + vy * len);
-                    var left = new Vector2(x - vx * wing + px2 * wing, y - vy * wing + py2 * wing);
-                    var right = new Vector2(x - vx * wing - px2 * wing, y - vy * wing - py2 * wing);
-                    var tail = new Vector2(x - vx * wing * 0.6f, y - vy * wing * 0.6f);
-                    ds.DrawLine(tip, left, acColor, 1.8f);
-                    ds.DrawLine(tip, right, acColor, 1.8f);
-                    ds.DrawLine(tail, tip, acColor, 1.5f);
+                    DrawAircraftIcon(ds, x, y, ac.TrackDeg ?? ac.AzimuthDeg, acColor);
                     if (options.ShowAircraftNames)
                     {
-                        ds.DrawText(AircraftFilter.FormatLabel(ac), x + 11f, y - 8f, acColor, boldFormat);
+                        ds.DrawText(AircraftFilter.FormatLabel(ac), x + 13f, y - 8f, acColor, boldFormat);
                     }
                 }
                 if (aircraftFetchedAt.HasValue)
@@ -559,6 +549,45 @@ public static class StarChartRenderer
         {
             // 無視
         }
+    }
+
+    private static void DrawAircraftIcon(CanvasDrawingSession ds, float x, float y, double trackDeg, Color color)
+    {
+        // 天球投影（北上・東左）に合わせて進行方向へ回転させる
+        double trk = trackDeg * Math.PI / 180.0;
+        float vx = (float)(-Math.Sin(trk));
+        float vy = (float)(-Math.Cos(trk));
+        float px = -vy;
+        float py = vx;
+
+        Vector2 Pt(float forward, float side) => new(x + vx * forward + px * side, y + vy * forward + py * side);
+
+        var points = new[]
+        {
+            Pt(11.0f, 0.0f),    // 機首先端
+            Pt(8.0f, 1.5f),     // 機首右肩
+            Pt(2.8f, 1.7f),     // 主翼付け根（前・右）
+            Pt(-2.2f, 10.5f),   // 右主翼先端（前縁）
+            Pt(-4.2f, 10.2f),   // 右主翼先端（後縁）
+            Pt(-1.4f, 1.6f),    // 主翼付け根（後・右）
+            Pt(-6.5f, 1.1f),    // 水平尾翼付け根（前・右）
+            Pt(-9.0f, 4.4f),    // 右水平尾翼先端（前縁）
+            Pt(-10.2f, 4.0f),   // 右水平尾翼先端（後縁）
+            Pt(-8.6f, 0.8f),    // 水平尾翼付け根（後・右）
+            Pt(-10.4f, 0.0f),   // 尾端
+            Pt(-8.6f, -0.8f),   // 水平尾翼付け根（後・左）
+            Pt(-10.2f, -4.0f),  // 左水平尾翼先端（後縁）
+            Pt(-9.0f, -4.4f),   // 左水平尾翼先端（前縁）
+            Pt(-6.5f, -1.1f),   // 水平尾翼付け根（前・左）
+            Pt(-1.4f, -1.6f),   // 主翼付け根（後・左）
+            Pt(-4.2f, -10.2f),  // 左主翼先端（後縁）
+            Pt(-2.2f, -10.5f),  // 左主翼先端（前縁）
+            Pt(2.8f, -1.7f),    // 主翼付け根（前・左）
+            Pt(8.0f, -1.5f),    // 機首左肩
+        };
+
+        using var geometry = CanvasGeometry.CreatePolygon(ds, points);
+        ds.FillGeometry(geometry, color);
     }
 
     private static void DrawCenteredText(CanvasDrawingSession ds, string text, float cx, float y, CanvasTextFormat format, Color color)

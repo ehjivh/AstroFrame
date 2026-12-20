@@ -43,6 +43,9 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     private DateTimeOffset? _manualHoldUntil;
     private DateTimeOffset? _lastBatterySampleAt;
+    private DateTimeOffset? _lastWeatherCheckAt;
+    private DateTimeOffset? _lastSatelliteCheckAt;
+    private DateTimeOffset? _lastCalendarCheckAt;
     private DateTimeOffset? _lastSwitchBotFetchAt;
     private DateTimeOffset? _lastShiftAt;
     private int _shiftPhase;
@@ -73,6 +76,9 @@ public sealed class AppStateController : INotifyPropertyChanged
     public string? StatusMessage { get; private set; }
 
     public LocationProfile CurrentProfile => LocationProfile.Resolve(Settings);
+
+    public TimeSpan WeatherOldDataThreshold =>
+        TimeSpan.FromMinutes(Math.Max(JmaWeatherParser.OldDataThreshold.TotalMinutes, Settings.WeatherRefreshIntervalMinutes * 2));
 
     public ThemePalette GetPalette() => ThemePalette.Get(IsDarkTheme, IsRedMode);
 
@@ -114,11 +120,10 @@ public sealed class AppStateController : INotifyPropertyChanged
 
         _aircraftTimer = queue.CreateTimer();
         _aircraftTimer.IsRepeating = true;
-        _aircraftTimer.Interval = TimeSpan.FromSeconds(AircraftFilter.PollIntervalSeconds);
         _aircraftTimer.Tick += (_, _) => _ = RefreshAircraftAsync(fromEntry: false);
 
         RestartPhotoTimer();
-        _aircraftTimer.Start();
+        RestartAircraftTimer();
         ScheduleNextTick();
 
         _ = RefreshAllAsync(force: false);
@@ -143,6 +148,7 @@ public sealed class AppStateController : INotifyPropertyChanged
         ApplyPowerPolicy();
         UpdateTheme(DateTimeOffset.Now);
         RestartPhotoTimer();
+        RestartAircraftTimer();
         NotifyAll();
     }
 
@@ -171,6 +177,8 @@ public sealed class AppStateController : INotifyPropertyChanged
         }
         if (idChanged)
         {
+            _lastWeatherCheckAt = null;
+            _lastSatelliteCheckAt = null;
             NextIssPass = null;
             AircraftList = Array.Empty<AircraftInfo>();
             AircraftFetchedAt = null;
@@ -250,15 +258,38 @@ public sealed class AppStateController : INotifyPropertyChanged
                 _pendingRefresh = false;
                 var requestedProfile = CurrentProfile;
                 int gen = ++_refreshGeneration;
+                var utcNow = DateTimeOffset.UtcNow;
+                var localNow = DateTimeOffset.Now;
 
-                var weatherTask = _network.LoadWeatherAsync(requestedProfile, currentForce, allowFetch: true);
-                var issTask = _network.LoadIssTleAsync(allowFetch: true);
+                bool fetchWeather = currentForce
+                    || !_lastWeatherCheckAt.HasValue
+                    || (utcNow - _lastWeatherCheckAt.Value).TotalMinutes >= Settings.WeatherRefreshIntervalMinutes;
+                bool fetchSat = currentForce
+                    || !_lastSatelliteCheckAt.HasValue
+                    || (utcNow - _lastSatelliteCheckAt.Value).TotalMinutes >= Settings.SatelliteRefreshIntervalMinutes;
+                bool fetchCal = Settings.GoogleCalendarEnabled
+                    && Settings.GoogleCalendars.Count > 0
+                    && (currentForce
+                        || !_lastCalendarCheckAt.HasValue
+                        || (utcNow - _lastCalendarCheckAt.Value).TotalMinutes >= Settings.CalendarRefreshIntervalMinutes);
+                bool fetchSb = Settings.SwitchBotEnabled
+                    && Settings.SwitchBotDevices.Count > 0
+                    && (currentForce
+                        || !_lastSwitchBotFetchAt.HasValue
+                        || (localNow - _lastSwitchBotFetchAt.Value).TotalMinutes >= Settings.SwitchBotRefreshIntervalMinutes);
+
+                var weatherTask = _network.LoadWeatherAsync(requestedProfile, currentForce, allowFetch: fetchWeather, Settings.WeatherRefreshIntervalMinutes);
+                var issTask = _network.LoadIssTleAsync(allowFetch: fetchSat, Settings.SatelliteRefreshIntervalMinutes, force: currentForce);
                 var satTask = Settings.StarSatellites
-                    ? _network.LoadSatellitesAsync(allowFetch: true)
+                    ? _network.LoadSatellitesAsync(allowFetch: fetchSat, Settings.SatelliteRefreshIntervalMinutes, force: currentForce)
                     : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
-                var calTask = _network.LoadCalendarsAsync(Settings, currentForce, allowFetch: true);
+                var calTask = _network.LoadCalendarsAsync(Settings, currentForce, allowFetch: fetchCal);
 
                 await Task.WhenAll(weatherTask, issTask, satTask, calTask);
+
+                if (fetchWeather) _lastWeatherCheckAt = utcNow;
+                if (fetchSat) _lastSatelliteCheckAt = utcNow;
+                if (fetchCal) _lastCalendarCheckAt = utcNow;
 
                 // 取得中に別地点へ切り替わっていたら古い結果を破棄し、新地点で再取得する
                 if (!string.Equals(CurrentProfile.Id, requestedProfile.Id, StringComparison.OrdinalIgnoreCase)
@@ -300,7 +331,7 @@ public sealed class AppStateController : INotifyPropertyChanged
                 CalendarFetchedAt = calResult.FetchedAt;
                 CalendarError = calResult.Error;
 
-                if (currentForce || !_lastSwitchBotFetchAt.HasValue || (DateTimeOffset.Now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds)
+                if (fetchSb)
                 {
                     SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch: true);
                     _lastSwitchBotFetchAt = DateTimeOffset.Now;
@@ -378,7 +409,7 @@ public sealed class AppStateController : INotifyPropertyChanged
 
         if (!fromEntry && AircraftFetchedAt.HasValue)
         {
-            if ((DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds < AircraftFilter.PollIntervalSeconds)
+            if ((DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds < Settings.AircraftRefreshIntervalMinutes * 60)
             {
                 return;
             }
@@ -395,7 +426,8 @@ public sealed class AppStateController : INotifyPropertyChanged
         else if (AircraftFetchedAt.HasValue)
         {
             double age = (DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds;
-            if (age <= AircraftFilter.StaleMaxAgeSeconds)
+            long maxStaleAge = Math.Max(AircraftFilter.StaleMaxAgeSeconds, Settings.AircraftRefreshIntervalMinutes * 120L);
+            if (age <= maxStaleAge)
             {
                 AircraftIsStale = true;
             }
@@ -424,12 +456,7 @@ public sealed class AppStateController : INotifyPropertyChanged
         var target = !string.IsNullOrEmpty(Settings.SwitchBotHomeDeviceId)
             ? SwitchBotReadings.FirstOrDefault(r => r.DeviceId == Settings.SwitchBotHomeDeviceId) ?? SwitchBotReadings[0]
             : SwitchBotReadings[0];
-        if (!target.TemperatureC.HasValue)
-        {
-            return $"{target.Label}: 取得不可";
-        }
-        string hum = target.HumidityPercent.HasValue ? $" / {target.HumidityPercent.Value:F0}%" : string.Empty;
-        return $"{target.Label}: {target.TemperatureC.Value:F1}℃{hum}";
+        return SwitchBotSigner.FormatHomeSummary(target);
     }
 
     private void OnSystemColorValuesChanged(UISettings sender, object args)
@@ -472,12 +499,21 @@ public sealed class AppStateController : INotifyPropertyChanged
                 }
             }
 
-            // 定期再取得
-            bool weatherDue = Weather?.ForecastFetchedAt is null
-                || (DateTimeOffset.UtcNow - Weather.ForecastFetchedAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds;
+            // 定期再取得（設定された更新頻度に従う）
+            var utcNow = DateTimeOffset.UtcNow;
+            bool weatherDue = !_lastWeatherCheckAt.HasValue
+                || (utcNow - _lastWeatherCheckAt.Value).TotalMinutes >= Settings.WeatherRefreshIntervalMinutes;
+            bool satDue = !_lastSatelliteCheckAt.HasValue
+                || (utcNow - _lastSatelliteCheckAt.Value).TotalMinutes >= Settings.SatelliteRefreshIntervalMinutes;
+            bool calDue = Settings.GoogleCalendarEnabled
+                && Settings.GoogleCalendars.Count > 0
+                && (!_lastCalendarCheckAt.HasValue
+                    || (utcNow - _lastCalendarCheckAt.Value).TotalMinutes >= Settings.CalendarRefreshIntervalMinutes);
             bool sbDue = Settings.SwitchBotEnabled
-                && (!_lastSwitchBotFetchAt.HasValue || (now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds);
-            if (weatherDue || sbDue)
+                && Settings.SwitchBotDevices.Count > 0
+                && (!_lastSwitchBotFetchAt.HasValue
+                    || (now - _lastSwitchBotFetchAt.Value).TotalMinutes >= Settings.SwitchBotRefreshIntervalMinutes);
+            if (weatherDue || satDue || calDue || sbDue)
             {
                 await RefreshAllAsync(force: false);
             }
@@ -516,6 +552,14 @@ public sealed class AppStateController : INotifyPropertyChanged
         if (Settings.PhotoPaused) return;
         _photoTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(Settings.PhotoIntervalSeconds, 30, 7200));
         _photoTimer.Start();
+    }
+
+    private void RestartAircraftTimer()
+    {
+        if (_aircraftTimer is null) return;
+        _aircraftTimer.Stop();
+        _aircraftTimer.Interval = TimeSpan.FromMinutes(Settings.AircraftRefreshIntervalMinutes);
+        _aircraftTimer.Start();
     }
 
     private static void ApplyPowerPolicy()

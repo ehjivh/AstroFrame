@@ -71,7 +71,7 @@ public sealed partial class HomeView : UserControl
         }
 
         ClockText.Text = ScheduleLogic.FormatTime(now);
-        DateLocationText.Text = $"{ScheduleLogic.FormatDateJa(now)}　{profile.Label}";
+        DateLocationText.Text = ScheduleLogic.FormatDateJa(now);
 
         // 月・太陽
         double jdNow = AstronomyCalculator.JdFromDateTimeOffset(now);
@@ -80,7 +80,7 @@ public sealed partial class HomeView : UserControl
         var moonEv = AstronomyCalculator.GetMoonEvents(profile.Latitude, profile.Longitude, midnightJd);
         var sunEv = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, midnightJd);
 
-        MoonPhaseText.Text = $"月齢 {_currentMoonPhase.AgeDays:F1}　{_currentMoonPhase.PhaseNameJa}（{_currentMoonPhase.Illumination * 100:F0}%）";
+        MoonPhaseText.Text = $"月齢 {_currentMoonPhase.AgeDays:F1}　{_currentMoonPhase.PhaseNameJa}";
         MoonTimesText.Text = $"月の出 {FmtJd(moonEv.MoonriseJd, now.Offset)}　月の入 {FmtJd(moonEv.MoonsetJd, now.Offset)}";
         SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)}　日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
         TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} - {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
@@ -107,16 +107,20 @@ public sealed partial class HomeView : UserControl
                 ? $"降水確率 {string.Join(" / ", today.Pops.Select(p => $"{p.Hour}時:{p.Probability}%"))}"
                 : "降水確率 —";
             WeatherSummaryText.Text = $"今日: {(string.IsNullOrEmpty(label) ? today.WeatherText : label)}";
-            WeatherDetailText.Text = $"{temps}\n{pop}（出典: 気象庁）";
+            WeatherDetailText.Text = $"{temps}\n{pop}";
 
-            if (weather.IsStale || weather.IsForecastOld(DateTimeOffset.UtcNow, JmaWeatherParser.OldDataThreshold))
+            var oldThreshold = _state.WeatherOldDataThreshold;
+            if (weather.IsStale || weather.IsForecastOld(DateTimeOffset.UtcNow, oldThreshold))
             {
                 string fetched = weather.ForecastFetchedAt.HasValue
                     ? weather.ForecastFetchedAt.Value.ToOffset(now.Offset).ToString("MM/dd HH:mm")
                     : "不明";
+                string thresholdText = oldThreshold.TotalMinutes >= 60 && oldThreshold.TotalMinutes % 60 == 0
+                    ? $"{(int)oldThreshold.TotalHours}時間"
+                    : $"{(int)Math.Round(oldThreshold.TotalMinutes)}分";
                 WeatherOldNoteText.Text = weather.IsStale
                     ? $"※取得失敗のため前回値を表示（取得 {fetched}）"
-                    : $"※天気データが2時間以上古いです（取得 {fetched}）";
+                    : $"※天気データが{thresholdText}以上古いです（取得 {fetched}）";
                 WeatherOldNoteText.Visibility = Visibility.Visible;
             }
             else
@@ -136,7 +140,7 @@ public sealed partial class HomeView : UserControl
         if (!string.IsNullOrEmpty(sb))
         {
             SwitchBotBox.Visibility = Visibility.Visible;
-            SwitchBotText.Text = $"室内: {sb}";
+            SwitchBotText.Text = sb;
         }
         else
         {

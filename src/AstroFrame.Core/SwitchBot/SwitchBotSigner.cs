@@ -9,6 +9,8 @@ public sealed record TemperatureSample(long TimestampUnix, string DeviceId, doub
 
 public sealed record SwitchBotReading(string DeviceId, string Label, double? TemperatureC, double? HumidityPercent, DateTimeOffset? FetchedAt, string? ErrorMessage = null);
 
+public sealed record SwitchBotDiscoveredDevice(string DeviceId, string DeviceName, string DeviceType, bool IsTemperatureCapable);
+
 /// <summary>
 /// SwitchBot Open API v1.1 の署名生成・応答解釈・7 日分履歴ログ管理。
 /// </summary>
@@ -16,9 +18,102 @@ public static class SwitchBotSigner
 {
     public const int SampleIntervalSeconds = 900; // 15分
     public const long RetentionSeconds = 7L * 86400; // 7日
+    public const string DevicesUrl = "https://api.switch-bot.com/v1.1/devices";
 
     public static string BuildStatusUrl(string deviceId) =>
         $"https://api.switch-bot.com/v1.1/devices/{Uri.EscapeDataString(deviceId)}/status";
+
+    public static bool IsLikelyTemperatureDevice(string? deviceType)
+    {
+        if (string.IsNullOrWhiteSpace(deviceType)) return false;
+        string lower = deviceType.ToLowerInvariant();
+        return lower.Contains("meter", StringComparison.Ordinal)
+            || lower.Contains("iosensor", StringComparison.Ordinal)
+            || lower.Contains("thermo", StringComparison.Ordinal)
+            || lower.Contains("hub 2", StringComparison.Ordinal)
+            || lower.Contains("hub 3", StringComparison.Ordinal)
+            || lower.Contains("hub2", StringComparison.Ordinal)
+            || lower.Contains("hub3", StringComparison.Ordinal)
+            || lower.Contains("co2", StringComparison.Ordinal);
+    }
+
+    public static (IReadOnlyList<SwitchBotDiscoveredDevice> Devices, string? Error) ParseDevicesResponse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return (Array.Empty<SwitchBotDiscoveredDevice>(), "応答が空です");
+        }
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return (Array.Empty<SwitchBotDiscoveredDevice>(), "応答形式が不正です");
+            }
+            if (root.TryGetProperty("statusCode", out var codeEl) && codeEl.ValueKind == JsonValueKind.Number
+                && codeEl.TryGetInt32(out int statusCode) && statusCode != 100)
+            {
+                string? msg = root.TryGetProperty("message", out var msgEl) && msgEl.ValueKind == JsonValueKind.String
+                    ? msgEl.GetString()
+                    : null;
+                return (Array.Empty<SwitchBotDiscoveredDevice>(),
+                    string.IsNullOrWhiteSpace(msg) ? $"API エラー ({statusCode})" : $"API エラー ({statusCode}): {msg}");
+            }
+            if (!root.TryGetProperty("body", out var body) || body.ValueKind != JsonValueKind.Object
+                || !body.TryGetProperty("deviceList", out var listEl) || listEl.ValueKind != JsonValueKind.Array)
+            {
+                return (Array.Empty<SwitchBotDiscoveredDevice>(), "デバイス一覧が応答にありません");
+            }
+
+            var devices = new List<SwitchBotDiscoveredDevice>();
+            foreach (var item in listEl.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object) continue;
+                string? id = item.TryGetProperty("deviceId", out var idEl) && idEl.ValueKind == JsonValueKind.String
+                    ? idEl.GetString()?.Trim()
+                    : null;
+                if (string.IsNullOrEmpty(id)) continue;
+
+                string? name = item.TryGetProperty("deviceName", out var nameEl) && nameEl.ValueKind == JsonValueKind.String
+                    ? nameEl.GetString()?.Trim()
+                    : null;
+                string? type = item.TryGetProperty("deviceType", out var typeEl) && typeEl.ValueKind == JsonValueKind.String
+                    ? typeEl.GetString()?.Trim()
+                    : null;
+                devices.Add(new SwitchBotDiscoveredDevice(
+                    id,
+                    string.IsNullOrEmpty(name) ? id : name,
+                    string.IsNullOrEmpty(type) ? "不明" : type,
+                    IsLikelyTemperatureDevice(type)));
+            }
+
+            var sorted = devices
+                .OrderByDescending(d => d.IsTemperatureCapable)
+                .ThenBy(d => d.DeviceName, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            return (sorted, null);
+        }
+        catch
+        {
+            return (Array.Empty<SwitchBotDiscoveredDevice>(), "JSON 解釈に失敗しました");
+        }
+    }
+
+    /// <summary>
+    /// ホーム画面向け SwitchBot 表示文字列（「室内:」やデバイス名接頭辞を付けず値のみ簡潔に表示）。
+    /// </summary>
+    public static string FormatHomeSummary(SwitchBotReading reading)
+    {
+        if (!reading.TemperatureC.HasValue)
+        {
+            return "取得不可";
+        }
+        string hum = reading.HumidityPercent.HasValue
+            ? $" / {reading.HumidityPercent.Value:F0}%"
+            : string.Empty;
+        return $"{reading.TemperatureC.Value:F1}℃{hum}";
+    }
 
     public static string ComputeSignature(string token, string secret, string timestampMs, string nonce)
     {

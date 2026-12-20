@@ -29,7 +29,9 @@ public sealed partial class ClockView : UserControl
         AnalogClockCanvas.Visibility = analog ? Visibility.Visible : Visibility.Collapsed;
 
         DigitalClockText.Text = ScheduleLogic.FormatTime(now);
-        SubInfoText.Text = $"{ScheduleLogic.FormatDateJa(now)}　{profile.Label}　月齢 {phase.AgeDays:F1}（{phase.PhaseNameJa}）";
+        var (dateLine, detailLine) = ScheduleLogic.FormatClockFooter(now, profile.Label, phase.AgeDays, phase.PhaseNameJa);
+        DateInfoText.Text = dateLine;
+        SubInfoText.Text = detailLine;
 
         if (analog)
         {
@@ -41,7 +43,7 @@ public sealed partial class ClockView : UserControl
     {
         if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         var palette = _state.GetPalette();
-        ClockRenderer.DrawAnalogClock(args.DrawingSession, (float)sender.ActualWidth, (float)sender.ActualHeight, DateTimeOffset.Now, palette);
+        ClockRenderer.DrawAnalogClock(args.DrawingSession, (float)sender.ActualWidth, (float)sender.ActualHeight, DateTimeOffset.Now, palette, _state.Settings.FontFamily);
     }
 
     private void OnSurfaceTapped(object sender, TappedRoutedEventArgs e)

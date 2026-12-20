@@ -35,7 +35,7 @@ if (-not $SkipTests) {
 if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
     Write-Host "=== 3. 自己署名証明書の生成（CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D） ==="
     $Subject = "CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D"
-    $CertPassword = if ([string]::IsNullOrEmpty($PfxPassword)) { "AstroFrameTemp!" } else { $PfxPassword }
+    $CertPassword = if ([string]::IsNullOrEmpty($PfxPassword)) { [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)) } else { $PfxPassword }
     $SecurePass = ConvertTo-SecureString -String $CertPassword -Force -AsPlainText
     $Cert = New-SelfSignedCertificate `
         -Type Custom `
