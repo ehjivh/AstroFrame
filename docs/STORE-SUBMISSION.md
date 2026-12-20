@@ -5,8 +5,8 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 
 ## 0. 前提と方針
 
-- [ ] 実機（Windows 11 / x64）で自己署名版のインストール・起動・7画面表示を確認する
-- [ ] 外部 API（気象庁・CelesTrak・adsb.fi / adsbdb.com・SwitchBot・Google カレンダー・GitHub Releases）の実通信を確認する
+- [x] 実機（Windows 11 / x64）で自己署名版のインストール・起動・7画面表示を確認する
+- [x] 外部 API（気象庁・CelesTrak・adsb.fi / adsbdb.com・SwitchBot・Google カレンダー・GitHub Releases）の実通信を確認する
 - [x] 発行名義を決める（個人開発者として登録済み）
 - [x] アプリ名を決める（「AstroFrame for Windows」）
 - [x] 価格を決める（無料アプリ）
@@ -54,7 +54,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 
 外部通信があるため、公開 URL でのプライバシーポリシー提示が必要になる見込みである。
 
-- [ ] プライバシーポリシーを作成し、公開 URL（GitHub Pages 等）へ置く
+- [x] プライバシーポリシーを作成し、公開 URL（GitHub Pages）へ置く: https://ehjivh.github.io/Windows-Astroframe/PRIVACY.html
 - [ ] 記載項目:
   - 取得する情報（地点設定、カスタム地点、写真フォルダのパス、SwitchBot 認証情報、Google カレンダー URL、電池・気温履歴）
   - 保存場所（端末内 LocalState と PasswordVault。開発者のサーバーへは送信しない）
@@ -62,7 +62,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
   - 利用者が設定で ON にした場合のみ通信する機能（SwitchBot、Google カレンダー、飛行機レイヤー）の明示
   - アンインストール時のデータ削除範囲
   - 問い合わせ先
-- [ ] Partner Center のプライバシーポリシー URL 欄へ登録する
+- [ ] Partner Center のプライバシーポリシー URL 欄へ登録する（上記 URL）
 
 ## 6. ストア掲載情報
 
