@@ -19,6 +19,20 @@ Windows 用の横置きフォトフレーム兼天文・天気ダッシュボー
 主要な文字は選択してコピーできる。
 天文・天気・カレンダー・カレンダー詳細・星図は、PNG または PDF へエクスポートできる。
 
+## スクリーンショット
+
+| ホーム | カレンダー |
+|---|---|
+| ![ホーム](docs/screenshots/01-home.png) | ![カレンダー](docs/screenshots/02-calendar.png) |
+
+| 時計 | 天文 |
+|---|---|
+| ![時計](docs/screenshots/03-clock.png) | ![天文](docs/screenshots/04-astronomy.png) |
+
+| 天気 | 星図 |
+|---|---|
+| ![天気](docs/screenshots/05-weather.png) | ![星図](docs/screenshots/06-starchart.png) |
+
 ## 主な機能
 
 - 地点プリセット9件（和歌山県・札幌・仙台・東京・名古屋・大阪・広島・福岡・那覇）とカスタム地点の追加。最後に選んだ地点を次回起動時にも使う。
