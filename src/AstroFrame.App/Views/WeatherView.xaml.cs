@@ -4,6 +4,7 @@ using AstroFrame.App.Services;
 using AstroFrame.Core.Logic;
 using AstroFrame.Core.Weather;
 using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -28,16 +29,20 @@ public sealed partial class WeatherView : UserControl
         var palette = _state.GetPalette();
         var fgBrush = new SolidColorBrush(palette.Foreground);
         var subBrush = new SolidColorBrush(palette.Subtext);
+        var lineBrush = new SolidColorBrush(palette.Line);
+        var accentBrush = new SolidColorBrush(palette.IsRedMode ? palette.Foreground : palette.Accent);
 
         HeaderText.Text = $"天気　{profile.Label}（{profile.AreaLabel}）";
         HeaderText.Foreground = fgBrush;
         HeaderDividerRule.Background = fgBrush;
+        TomorrowDividerRule.Background = lineBrush;
         WeeklyDividerRule.Background = subBrush;
         WeeklyHeaderText.Text = $"週間予報（{profile.WeeklyLabel}）";
         WeeklyHeaderText.Foreground = fgBrush;
         WeeklyEmptyText.Foreground = subBrush;
         TodayTitleText.Foreground = fgBrush;
         TodayDetailText.Foreground = subBrush;
+        TodayTimelineHeaderText.Foreground = subBrush;
         TomorrowTitleText.Foreground = fgBrush;
         TomorrowDetailText.Foreground = subBrush;
         SwitchBotAllText.Foreground = fgBrush;
@@ -47,6 +52,20 @@ public sealed partial class WeatherView : UserControl
         WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
         WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
 
+        WeatherExportBtn.Visibility = _state.Settings.ShowExportButtons ? Visibility.Visible : Visibility.Collapsed;
+        if (_state.IsRedMode)
+        {
+            WeatherExportBtn.Foreground = fgBrush;
+            WeatherExportBtn.Background = new SolidColorBrush(palette.Surface);
+            WeatherExportBtn.BorderBrush = lineBrush;
+        }
+        else
+        {
+            WeatherExportBtn.ClearValue(ForegroundProperty);
+            WeatherExportBtn.ClearValue(BackgroundProperty);
+            WeatherExportBtn.ClearValue(BorderBrushProperty);
+        }
+
         var weather = _state.Weather;
         if (weather is null)
         {
@@ -55,6 +74,7 @@ public sealed partial class WeatherView : UserControl
             TomorrowDetailText.Text = "—";
             _todayCode = null;
             _tomorrowCode = null;
+            UpdateTodayTimeline(null, fgBrush, subBrush, lineBrush, accentBrush);
             TodayIconCanvas.Invalidate();
             TomorrowIconCanvas.Invalidate();
             UpdateWeekly(null, fgBrush, subBrush);
@@ -112,19 +132,23 @@ public sealed partial class WeatherView : UserControl
         var days = weather.Forecast?.Days;
         if (days is { Count: > 0 })
         {
-            _todayCode = days[0].WeatherCode;
-            TodayDetailText.Text = FormatDay(days[0]);
+            var today = days[0];
+            _todayCode = today.WeatherCode;
+            var timeline = JmaWeatherParser.BuildTodayTimeline(today);
+            TodayDetailText.Text = FormatDay(today, includePopsLine: timeline.Count == 0);
+            UpdateTodayTimeline(timeline, fgBrush, subBrush, lineBrush, accentBrush);
         }
         else
         {
             _todayCode = null;
             TodayDetailText.Text = "データなし";
+            UpdateTodayTimeline(null, fgBrush, subBrush, lineBrush, accentBrush);
         }
 
         if (days is { Count: > 1 })
         {
             _tomorrowCode = days[1].WeatherCode;
-            TomorrowDetailText.Text = FormatDay(days[1]);
+            TomorrowDetailText.Text = FormatDay(days[1], includePopsLine: true);
         }
         else
         {
@@ -136,6 +160,92 @@ public sealed partial class WeatherView : UserControl
         TomorrowIconCanvas.Invalidate();
 
         UpdateWeekly(weather.Forecast?.Weekly, fgBrush, subBrush);
+    }
+
+    private void UpdateTodayTimeline(
+        IReadOnlyList<HourlyWeatherPoint>? timeline,
+        SolidColorBrush fgBrush,
+        SolidColorBrush subBrush,
+        SolidColorBrush lineBrush,
+        SolidColorBrush accentBrush)
+    {
+        TodayTimelineGrid.Children.Clear();
+        TodayTimelineGrid.ColumnDefinitions.Clear();
+
+        if (timeline is not { Count: > 0 })
+        {
+            TodayTimelinePane.Visibility = Visibility.Collapsed;
+            Grid.SetColumnSpan(TodayPane, 2);
+            return;
+        }
+
+        Grid.SetColumnSpan(TodayPane, 1);
+        TodayTimelinePane.Visibility = Visibility.Visible;
+
+        for (int i = 0; i < timeline.Count; i++)
+        {
+            var pt = timeline[i];
+            TodayTimelineGrid.ColumnDefinitions.Add(new ColumnDefinition());
+
+            var col = new StackPanel
+            {
+                Spacing = 3,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+
+            col.Children.Add(new TextBlock
+            {
+                Text = pt.TimeLabel,
+                FontSize = 12,
+                Foreground = subBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                IsTextSelectionEnabled = true,
+            });
+
+            // 降水確率バー（高さ 0〜32px）
+            const double maxBarH = 32.0;
+            double barH = pt.Pop.HasValue ? Math.Max(2.0, maxBarH * Math.Clamp(pt.Pop.Value, 0, 100) / 100.0) : 2.0;
+            var barHost = new Grid { Width = 18, Height = maxBarH, HorizontalAlignment = HorizontalAlignment.Center };
+            barHost.Children.Add(new Border
+            {
+                Height = 2,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Background = lineBrush,
+            });
+            if (pt.Pop.HasValue)
+            {
+                barHost.Children.Add(new Border
+                {
+                    Height = barH,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Background = pt.Pop.Value > 0 ? accentBrush : lineBrush,
+                    CornerRadius = new CornerRadius(2, 2, 0, 0),
+                });
+            }
+            col.Children.Add(barHost);
+
+            col.Children.Add(new TextBlock
+            {
+                Text = pt.Pop.HasValue ? $"{pt.Pop.Value}%" : "—",
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = fgBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                IsTextSelectionEnabled = true,
+            });
+
+            col.Children.Add(new TextBlock
+            {
+                Text = pt.TempC.HasValue ? $"{pt.TempC.Value}℃" : "—",
+                FontSize = 12,
+                Foreground = subBrush,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                IsTextSelectionEnabled = true,
+            });
+
+            Grid.SetColumn(col, i);
+            TodayTimelineGrid.Children.Add(col);
+        }
     }
 
     private void UpdateWeekly(IReadOnlyList<WeeklyForecastDay>? weekly, SolidColorBrush fgBrush, SolidColorBrush subBrush)
@@ -199,28 +309,41 @@ public sealed partial class WeatherView : UserControl
         }
     }
 
-    private static string FormatDay(DayForecast d)
+    private static string FormatDay(DayForecast d, bool includePopsLine)
     {
         string text = !string.IsNullOrWhiteSpace(d.WeatherText) ? d.WeatherText : JmaWeatherParser.GetCodeLabel(d.WeatherCode);
         string tmin = d.TempMin.HasValue ? $"{d.TempMin}℃" : "—";
         string tmax = d.TempMax.HasValue ? $"{d.TempMax}℃" : "—";
-        string pops = d.Pops.Count > 0 ? string.Join(" / ", d.Pops.Select(p => $"{p.Hour}時 {p.Probability}%")) : "—";
         string wind = !string.IsNullOrWhiteSpace(d.WindText) ? d.WindText : "—";
-        return $"{text}\n気温 {tmin} / {tmax}\n降水確率 {pops}\n風 {wind}";
+        if (includePopsLine)
+        {
+            string pops = d.Pops.Count > 0 ? string.Join(" / ", d.Pops.Select(p => $"{p.Hour}時 {p.Probability}%")) : "—";
+            return $"{text}\n気温 {tmin} / {tmax}　降水確率 {pops}\n風 {wind}";
+        }
+        return $"{text}\n気温 {tmin} / {tmax}\n風 {wind}";
     }
 
     private void OnTodayIconDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        WeatherIconRenderer.Draw(args.DrawingSession, 40f, 40f, 70f, _todayCode, _state.GetPalette());
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
+        float cx = (float)sender.ActualWidth / 2f;
+        float cy = (float)sender.ActualHeight / 2f;
+        float size = Math.Min((float)sender.ActualWidth, (float)sender.ActualHeight) * 0.9f;
+        WeatherIconRenderer.Draw(args.DrawingSession, cx, cy, size, _todayCode, _state.GetPalette());
     }
 
     private void OnTomorrowIconDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        WeatherIconRenderer.Draw(args.DrawingSession, 40f, 40f, 70f, _tomorrowCode, _state.GetPalette());
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
+        float cx = (float)sender.ActualWidth / 2f;
+        float cy = (float)sender.ActualHeight / 2f;
+        float size = Math.Min((float)sender.ActualWidth, (float)sender.ActualHeight) * 0.9f;
+        WeatherIconRenderer.Draw(args.DrawingSession, cx, cy, size, _tomorrowCode, _state.GetPalette());
     }
 
     private void OnWeeklyIconDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         int idx = sender.Tag is string s && int.TryParse(s, out int n) ? n : -1;
         string? code = idx is >= 0 and < 7 ? _weeklyCodes[idx] : null;
         if (string.IsNullOrEmpty(code)) return;
@@ -228,5 +351,38 @@ public sealed partial class WeatherView : UserControl
         float cy = (float)sender.ActualHeight / 2f;
         float size = Math.Min((float)sender.ActualWidth, (float)sender.ActualHeight) * 0.95f;
         WeatherIconRenderer.Draw(args.DrawingSession, cx, cy, size, code, _state.GetPalette());
+    }
+
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        var palette = _state.GetPalette();
+        var overlays = new List<ExportService.CanvasOverlay>
+        {
+            new(TodayIconCanvas, (ds, cw, ch) =>
+                WeatherIconRenderer.Draw(ds, cw / 2f, ch / 2f, Math.Min(cw, ch) * 0.9f, _todayCode, palette)),
+            new(TomorrowIconCanvas, (ds, cw, ch) =>
+                WeatherIconRenderer.Draw(ds, cw / 2f, ch / 2f, Math.Min(cw, ch) * 0.9f, _tomorrowCode, palette)),
+        };
+
+        var weeklyIcons = new[] { WeeklyIcon0, WeeklyIcon1, WeeklyIcon2, WeeklyIcon3, WeeklyIcon4, WeeklyIcon5, WeeklyIcon6 };
+        var weeklyCols = new[] { WeeklyCol0, WeeklyCol1, WeeklyCol2, WeeklyCol3, WeeklyCol4, WeeklyCol5, WeeklyCol6 };
+        for (int i = 0; i < 7; i++)
+        {
+            string? code = _weeklyCodes[i];
+            if (weeklyCols[i].Visibility == Visibility.Visible && !string.IsNullOrEmpty(code))
+            {
+                string capturedCode = code;
+                overlays.Add(new(weeklyIcons[i], (ds, cw, ch) =>
+                    WeatherIconRenderer.Draw(ds, cw / 2f, ch / 2f, Math.Min(cw, ch) * 0.95f, capturedCode, palette)));
+            }
+        }
+
+        await ExportService.ExportElementAsync(
+            WeatherExportContent,
+            overlays,
+            palette,
+            _state.Settings.ExportFormat,
+            $"astroframe_weather_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+            new UIElement[] { WeatherExportBtn });
     }
 }

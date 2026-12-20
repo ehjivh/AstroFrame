@@ -59,10 +59,24 @@ Kindle 版 `astroframe`（v0.35.1）をベースに、.NET 11 / WinUI 3 / Win2D 
 - **設定項目の整理**: 電源モード・超省電力・深夜減光・画面の明るさ調整を削除し通常動作へ一本化。テーマを「ダーク／ライト／自動／デバイスに合わせる」の4択（既定「自動」）に変更。暗順応用の赤色表示モード（既定 OFF）を追加。認証情報保存表記を「このPCに保存」へ変更（実装は PasswordVault のまま）。旧 `settings.json` 読み込み時の互換・移行処理と自己テストを追加。
 - **ドキュメント**: `README.md`、`docs/SPEC-WINDOWS.md`、`docs/INSTALL.md`、`docs/STORE-SUBMISSION.md`（開発者登録・発行者表示名・無料・アプリ名予約をチェック済み、Identity 値未受領）を現状へ更新。
 
+## 第3版改良（2026-12-20）
+
+以下の改良を `repo/` 配下に反映した（`.github/workflows/` は未変更、push なし、外部 NuGet 追加なし、TFM `net11.0` / `net11.0-windows10.0.19041.0` 維持）。
+
+- **地点切替クラッシュ修正**:
+  - 原因1: `SettingsView.Refresh()` が地点選択やデータ更新のたびに `ProfileCombo.Items.Clear()` を実行しており、WinUI `ComboBox` の選択イベント／レイアウト処理と衝突して例外を誘発していた。
+  - 原因2: 地点切替時に別市町村・別予報区の `Weather` / `_knownWarningCodes` がリセットされず、さらに `RefreshAllAsync` が `_isBusy` 中の切替要求を破棄し、旧地点の取得完了結果で上書きしていた。
+  - 修正: `PopulateProfilesIfChanged()` で構成変更時のみ項目再構築する形へ変更。`AppStateController.SwitchProfile()` を新設して天気・警報ベースラインをリセットし、`RefreshAllAsync()` に世代トークン（`_refreshGeneration`）と保留再実行キュー（`_pendingRefresh`）を追加。`JmaWeatherParser.FindArea` に先頭要素フォールバックを追加し、各 `CanvasControl` の `Draw` に `ActualWidth/ActualHeight` ガードを追加。
+- **全体**: 「更新」「全画面（解除）」「閉じる」をアイコンボタン化（ツールチップ／`AutomationProperties.Name` 日本語、タブ上線は維持）。主要 `TextBlock` に `IsTextSelectionEnabled="True"` を設定。天文・天気・カレンダー・カレンダー詳細・星図に PNG / PDF エクスポートボタンを追加（`ExportService` + 外部 NuGet 不要の最小 PDF 1.4 生成器 `MinimalPdfWriter` + `FileSavePicker`、設定で表示/非表示と形式を切替）。
+- **ホーム**: 左ペイン星図の枠線・塗りを削除。右ペインを中央揃え＋罫線・余白の Kindle 版ホーム意匠へ統一。細分化された星図設定と選択フォントを反映。
+- **カレンダー・天文**: カレンダー詳細の注記を「おすすめ観望時間に天気は考慮しておりません。」へ変更し、複数カレンダー統合予定を表示。天文の ISS 注意書きを「時刻は数分程度ずれることがあります。」のみに簡素化。
+- **天気**: 「今日＋今日の時系列（降水確率・気温）」「明日」「週間予報」の順へ再構成。`JmaWeatherParser.BuildTodayTimeline` を追加。
+- **設定**: 電池履歴タブ・パネル・ボタンを削除し、ヘルプを一番右へ移動して見出し・箇条書きで構造化。地点追加フォームと端末情報の枠線・塗りを削除し、設定群と端末情報の間に縦区切り線を追加。フォント変更（`FontHelper`）を追加。赤色表示モードの後ろの説明文を削除。時間帯自動切替の既定を OFF に変更（旧設定の `true` は尊重）。Google カレンダー複数登録（URL／公開 ID 対応、`PasswordVault` 保存、表記「このPCに保存」、個別キャッシュ・削除対応）を実装。星図表示設定を 12 項目に細分化（旧 `starLabels` 移行対応）。
+- **自己テスト・ドキュメント**: `tests/AstroFrame.Core.Tests/Program.cs` を新モデル・地点切替回帰・今日の時系列・複数カレンダー・最小 PDF 生成へ追随・拡充。`README.md`、`docs/SPEC-WINDOWS.md`、`docs/WORK_LOG.md` を更新。
+
 ## 検証できていないこと（Windows 実機で確認が必要）
 
-- 第2版改良後の Windows 環境での `dotnet run` 自己テスト、WinUI Release ビルド、MSIX パッケージング
+- 第3版改良後の Windows 環境での `dotnet run` 自己テスト、WinUI Release ビルド、MSIX パッケージング
 - Windows 実機へのインストールとアンインストール（証明書の信頼登録を含む）
-- 実機での全 7 画面表示、タイトルバー色追従、システムテーマ切替追従、赤色表示モードの視認性、フルスクリーン切替、スタートアップタスク動作
-- 外部 API（気象庁、CelesTrak、adsb.fi / adsbdb.com、SwitchBot、Google カレンダー、GitHub Releases）の実通信
-- ノート PC での電池履歴記録と放電速度計測、およびデスクトップ機での「電池なし」表示
+- 実機での全 7 画面表示、地点切替（プリセット／カスタム／オフライン）、PNG / PDF エクスポートとファイル保存ダイアログ、フォント切替、タイトルバー色追従、システムテーマ切替追従、赤色表示モードの視認性、フルスクリーン切替、スタートアップタスク動作
+- 外部 API（気象庁、CelesTrak、adsb.fi / adsbdb.com、SwitchBot、複数 Google カレンダー、GitHub Releases）の実通信

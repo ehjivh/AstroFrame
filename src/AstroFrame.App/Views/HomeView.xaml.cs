@@ -33,11 +33,11 @@ public sealed partial class HomeView : UserControl
         var lineBrush = new SolidColorBrush(palette.Line);
         var staleFgBrush = new SolidColorBrush(palette.StaleFg);
 
-        LeftPane.Background = new SolidColorBrush(palette.Surface);
-        LeftPane.BorderBrush = lineBrush;
-        MoonDivider.BorderBrush = lineBrush;
-        SunDivider.BorderBrush = lineBrush;
-        WeatherDivider.BorderBrush = lineBrush;
+        LeftPane.Background = null;
+        LeftPane.BorderBrush = null;
+        MoonDivider.Background = lineBrush;
+        SunDivider.Background = lineBrush;
+        WeatherDivider.Background = lineBrush;
         SwitchBotBox.BorderBrush = lineBrush;
         StatusNoteBox.BorderBrush = lineBrush;
 
@@ -80,10 +80,10 @@ public sealed partial class HomeView : UserControl
         var moonEv = AstronomyCalculator.GetMoonEvents(profile.Latitude, profile.Longitude, midnightJd);
         var sunEv = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, midnightJd);
 
-        MoonPhaseText.Text = $"{_currentMoonPhase.PhaseNameJa}　月齢 {_currentMoonPhase.AgeDays:F1}（{_currentMoonPhase.Illumination * 100:F0}%）";
-        MoonTimesText.Text = $"月の出 {FmtJd(moonEv.MoonriseJd, now.Offset)} ／ 月の入 {FmtJd(moonEv.MoonsetJd, now.Offset)}";
-        SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)} ／ 日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
-        TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} 〜 {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
+        MoonPhaseText.Text = $"月齢 {_currentMoonPhase.AgeDays:F1}　{_currentMoonPhase.PhaseNameJa}（{_currentMoonPhase.Illumination * 100:F0}%）";
+        MoonTimesText.Text = $"月の出 {FmtJd(moonEv.MoonriseJd, now.Offset)}　月の入 {FmtJd(moonEv.MoonsetJd, now.Offset)}";
+        SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)}　日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
+        TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} - {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
         MoonCanvas.Invalidate();
 
         // 警報・天気
@@ -214,28 +214,37 @@ public sealed partial class HomeView : UserControl
 
     private void OnMoonCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         var palette = _state.GetPalette();
         var phase = _currentMoonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
-        MoonRenderer.Draw(args.DrawingSession, 30f, 30f, 24f, phase.Illumination, phase.IsWaxing, palette);
+        float cx = (float)sender.ActualWidth / 2f;
+        float cy = (float)sender.ActualHeight / 2f;
+        float r = Math.Max(8f, Math.Min(cx, cy) - 4f);
+        MoonRenderer.Draw(args.DrawingSession, cx, cy, r, phase.Illumination, phase.IsWaxing, palette);
     }
 
     private void OnLeftCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = _state.GetPalette();
-        var now = DateTimeOffset.Now;
         float w = (float)sender.ActualWidth;
         float h = (float)sender.ActualHeight;
+        if (w <= 1f || h <= 1f) return;
+
+        var palette = _state.GetPalette();
+        args.DrawingSession.Clear(palette.Background);
+        var now = DateTimeOffset.Now;
+        var options = _state.Settings.GetStarChartOptions();
+        string font = _state.Settings.FontFamily;
         if (_state.Settings.HomeContent == "solar")
         {
-            StarChartRenderer.DrawSolarSystem(args.DrawingSession, w, h, now, _state.Settings.StarLabels, embedded: true, palette);
+            StarChartRenderer.DrawSolarSystem(args.DrawingSession, w, h, now, options, font, embedded: true, palette);
         }
         else
         {
             StarChartRenderer.DrawCurrentSky(
                 args.DrawingSession, w, h, _state.CurrentProfile, now,
-                _state.Settings.StarLabels, _state.Settings.StarLines,
-                _state.NextIssPass, _state.SatelliteEntries, _state.Settings.StarSatellites,
-                _state.AircraftList, _state.Settings.StarAircraft, _state.AircraftFetchedAt, _state.AircraftIsStale,
+                options, font,
+                _state.NextIssPass, _state.SatelliteEntries,
+                _state.AircraftList, _state.AircraftFetchedAt, _state.AircraftIsStale,
                 palette);
         }
     }

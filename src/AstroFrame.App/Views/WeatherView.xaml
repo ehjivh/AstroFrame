@@ -5,61 +5,81 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
 
-    <ScrollViewer Padding="36,20,36,12" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="14">
-            <!-- ヘッダー（Kindle 版風：中央見出し＋2px 罫線） -->
+    <ScrollViewer Padding="36,18,36,12" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="WeatherExportContent" Spacing="12">
+            <!-- ヘッダー（Kindle 版風：中央見出し＋右エクスポート＋2px 罫線） -->
             <StackPanel Spacing="10">
-                <TextBlock x:Name="HeaderText" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" />
+                <Grid>
+                    <TextBlock x:Name="HeaderText" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" IsTextSelectionEnabled="True" />
+                    <Button x:Name="WeatherExportBtn" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Click="OnExportClick" ToolTipService.ToolTip="エクスポート" AutomationProperties.Name="天気画面をエクスポート">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <SymbolIcon Symbol="Save" />
+                            <TextBlock Text="エクスポート" FontSize="13" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
                 <Border x:Name="HeaderDividerRule" Height="2" Background="#EBEDF0" />
             </StackPanel>
 
             <Border x:Name="StaleBanner" Background="#78350F" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
-                <TextBlock x:Name="StaleText" Foreground="#FEF3C7" FontSize="14" TextWrapping="Wrap" />
+                <TextBlock x:Name="StaleText" Foreground="#FEF3C7" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </Border>
 
             <Border x:Name="WarningBanner" Background="#822020" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
-                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" HorizontalAlignment="Center" />
+                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
+                           HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
             </Border>
 
             <!-- SwitchBot 実測（枠・塗りなし） -->
-            <TextBlock x:Name="SwitchBotAllText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" HorizontalAlignment="Center" Visibility="Collapsed" />
+            <TextBlock x:Name="SwitchBotAllText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
+                       HorizontalAlignment="Center" Visibility="Collapsed" IsTextSelectionEnabled="True" />
 
-            <!-- 今日・明日（左右配置維持、枠線・塗りなし） -->
-            <Grid ColumnSpacing="28" Margin="0,4,0,0">
+            <!-- 1行目: 今日 ＋ 今日の時系列 -->
+            <Grid x:Name="TodayRowGrid" ColumnSpacing="24" Margin="0,2,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="0" Padding="4,6">
+                <Grid x:Name="TodayPane" Grid.Column="0" Padding="4,4">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="86" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <canvas:CanvasControl x:Name="TodayIconCanvas" Width="80" Height="80" Draw="OnTodayIconDraw" />
+                    <canvas:CanvasControl x:Name="TodayIconCanvas" Width="76" Height="76" Draw="OnTodayIconDraw" />
                     <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="TodayTitleText" Text="今日" FontSize="20" FontWeight="Bold" />
-                        <TextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" />
+                        <TextBlock x:Name="TodayTitleText" Text="今日" FontSize="20" FontWeight="Bold" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </StackPanel>
                 </Grid>
 
-                <Grid Grid.Column="1" Padding="4,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="90" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <canvas:CanvasControl x:Name="TomorrowIconCanvas" Width="80" Height="80" Draw="OnTomorrowIconDraw" />
-                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                        <TextBlock x:Name="TomorrowTitleText" Text="明日" FontSize="20" FontWeight="Bold" />
-                        <TextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Grid>
+                <StackPanel x:Name="TodayTimelinePane" Grid.Column="1" Spacing="6" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="TodayTimelineHeaderText" Text="今日の時系列（降水確率・気温）" FontSize="14" FontWeight="SemiBold"
+                               IsTextSelectionEnabled="True" />
+                    <Grid x:Name="TodayTimelineGrid" ColumnSpacing="6" />
+                </StackPanel>
             </Grid>
 
-            <!-- 週間予報（Kindle 版スクリーンショット準拠：上に区切り線、7列縦並び） -->
-            <StackPanel Spacing="12" Margin="0,6,0,0">
+            <!-- 2行目: 明日 -->
+            <Border x:Name="TomorrowDividerRule" Height="1" Margin="0,2,0,2" />
+            <Grid x:Name="TomorrowPane" Padding="4,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="86" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <canvas:CanvasControl x:Name="TomorrowIconCanvas" Width="76" Height="76" Draw="OnTomorrowIconDraw" />
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="TomorrowTitleText" Text="明日" FontSize="20" FontWeight="Bold" IsTextSelectionEnabled="True" />
+                    <TextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 3行目: 週間予報（Kindle 版スクリーンショット準拠：上に区切り線、7列縦並び） -->
+            <StackPanel Spacing="12" Margin="0,4,0,0">
                 <Border x:Name="WeeklyDividerRule" Height="2" Background="#9BA5B4" />
-                <TextBlock x:Name="WeeklyHeaderText" Text="週間予報" FontSize="19" FontWeight="Bold" />
+                <TextBlock x:Name="WeeklyHeaderText" Text="週間予報" FontSize="19" FontWeight="Bold" IsTextSelectionEnabled="True" />
 
                 <Grid x:Name="WeeklyGrid" ColumnSpacing="6" Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
@@ -73,74 +93,74 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel x:Name="WeeklyCol0" Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow0" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow0" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon0" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="0" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel0" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop0" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp0" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel0" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop0" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp0" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol1" Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate1" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow1" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate1" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow1" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon1" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="1" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel1" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop1" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp1" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel1" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop1" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp1" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol2" Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate2" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow2" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate2" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow2" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon2" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="2" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel2" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop2" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp2" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel2" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop2" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp2" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol3" Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate3" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow3" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate3" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow3" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon3" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="3" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel3" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop3" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp3" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel3" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop3" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp3" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol4" Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate4" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow4" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate4" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow4" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon4" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="4" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel4" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop4" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp4" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel4" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop4" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp4" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol5" Grid.Column="5" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate5" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow5" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate5" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow5" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon5" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="5" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel5" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop5" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp5" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel5" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop5" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp5" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
 
                     <StackPanel x:Name="WeeklyCol6" Grid.Column="6" HorizontalAlignment="Center" Spacing="4">
-                        <TextBlock x:Name="WeeklyDate6" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyDow6" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDate6" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyDow6" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         <canvas:CanvasControl x:Name="WeeklyIcon6" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="6" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyLabel6" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyPop6" FontSize="14" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="WeeklyTemp6" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel6" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyPop6" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="WeeklyTemp6" FontSize="14" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                     </StackPanel>
                 </Grid>
 
-                <TextBlock x:Name="WeeklyEmptyText" Text="週間予報データがありません。" FontSize="14" Visibility="Collapsed" />
+                <TextBlock x:Name="WeeklyEmptyText" Text="週間予報データがありません。" FontSize="14" Visibility="Collapsed" IsTextSelectionEnabled="True" />
             </StackPanel>
 
             <!-- 出典 -->
-            <TextBlock x:Name="SourceText" FontSize="13" HorizontalAlignment="Center" Margin="0,12,0,4" />
+            <TextBlock x:Name="SourceText" FontSize="13" HorizontalAlignment="Center" Margin="0,10,0,4" IsTextSelectionEnabled="True" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

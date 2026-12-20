@@ -1,6 +1,7 @@
 using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using AstroFrame.Core.Astronomy;
+using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -34,31 +35,32 @@ public sealed partial class StarChartView : UserControl
         SetPageButtonStyle(EclipticPageBtn, _page == 2, fgBrush, subBrush);
         SetPageButtonStyle(SolarPageBtn, _page == 3, fgBrush, subBrush);
 
-        if (_state.IsRedMode)
+        StarExportBtn.Visibility = _state.Settings.ShowExportButtons ? Visibility.Visible : Visibility.Collapsed;
+
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        foreach (var ctrl in new Control[] { LabelsCheck, LinesCheck, SatellitesCheck, AircraftCheck, RedrawBtn, StarExportBtn })
         {
-            LabelsCheck.Foreground = fgBrush;
-            LinesCheck.Foreground = fgBrush;
-            SatellitesCheck.Foreground = fgBrush;
-            AircraftCheck.Foreground = fgBrush;
-            RedrawBtn.Foreground = fgBrush;
-            RedrawBtn.Background = new SolidColorBrush(palette.Surface);
-            RedrawBtn.BorderBrush = lineBrush;
-        }
-        else
-        {
-            LabelsCheck.ClearValue(ForegroundProperty);
-            LinesCheck.ClearValue(ForegroundProperty);
-            SatellitesCheck.ClearValue(ForegroundProperty);
-            AircraftCheck.ClearValue(ForegroundProperty);
-            RedrawBtn.ClearValue(ForegroundProperty);
-            RedrawBtn.ClearValue(BackgroundProperty);
-            RedrawBtn.ClearValue(BorderBrushProperty);
+            if (_state.IsRedMode)
+            {
+                ctrl.Foreground = fgBrush;
+                ctrl.Background = surfaceBrush;
+                ctrl.BorderBrush = lineBrush;
+            }
+            else
+            {
+                ctrl.ClearValue(ForegroundProperty);
+                ctrl.ClearValue(BackgroundProperty);
+                ctrl.ClearValue(BorderBrushProperty);
+            }
         }
 
-        LabelsCheck.IsChecked = _state.Settings.StarLabels;
-        LinesCheck.IsChecked = _state.Settings.StarLines;
-        SatellitesCheck.IsChecked = _state.Settings.StarSatellites;
-        AircraftCheck.IsChecked = _state.Settings.StarAircraft;
+        var s = _state.Settings;
+        bool allLabelsOn = s.StarConstellationNames && s.StarNames && s.StarPlanetNames && s.StarSatelliteNames && s.StarAircraftNames;
+        bool allLabelsOff = !s.StarConstellationNames && !s.StarNames && !s.StarPlanetNames && !s.StarSatelliteNames && !s.StarAircraftNames;
+        LabelsCheck.IsChecked = allLabelsOn ? true : allLabelsOff ? false : null;
+        LinesCheck.IsChecked = s.StarLines;
+        SatellitesCheck.IsChecked = s.StarSatellites;
+        AircraftCheck.IsChecked = s.StarAircraft;
 
         var now = DateTimeOffset.Now;
         var profile = _state.CurrentProfile;
@@ -86,30 +88,35 @@ public sealed partial class StarChartView : UserControl
 
     private void OnChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = _state.GetPalette();
-        var now = DateTimeOffset.Now;
         float w = (float)sender.ActualWidth;
         float h = (float)sender.ActualHeight;
+        if (w <= 1f || h <= 1f) return;
+
+        var palette = _state.GetPalette();
         args.DrawingSession.Clear(palette.Background);
+        DrawPage(args.DrawingSession, w, h, DateTimeOffset.Now, palette);
+    }
+
+    private void DrawPage(CanvasDrawingSession ds, float w, float h, DateTimeOffset now, ThemePalette palette)
+    {
+        var options = _state.Settings.GetStarChartOptions();
+        string font = _state.Settings.FontFamily;
 
         switch (_page)
         {
             case 2:
                 StarChartRenderer.DrawEclipticChart(
-                    args.DrawingSession, w, h, _state.CurrentProfile, now,
-                    _state.Settings.StarLabels, _state.Settings.StarLines, palette);
+                    ds, w, h, _state.CurrentProfile, now, options, font, palette);
                 break;
             case 3:
                 StarChartRenderer.DrawSolarSystem(
-                    args.DrawingSession, w, h, now,
-                    _state.Settings.StarLabels, embedded: false, palette);
+                    ds, w, h, now, options, font, embedded: false, palette);
                 break;
             default:
                 StarChartRenderer.DrawCurrentSky(
-                    args.DrawingSession, w, h, _state.CurrentProfile, now,
-                    _state.Settings.StarLabels, _state.Settings.StarLines,
-                    _state.NextIssPass, _state.SatelliteEntries, _state.Settings.StarSatellites,
-                    _state.AircraftList, _state.Settings.StarAircraft, _state.AircraftFetchedAt, _state.AircraftIsStale,
+                    ds, w, h, _state.CurrentProfile, now, options, font,
+                    _state.NextIssPass, _state.SatelliteEntries,
+                    _state.AircraftList, _state.AircraftFetchedAt, _state.AircraftIsStale,
                     palette);
                 break;
         }
@@ -119,12 +126,34 @@ public sealed partial class StarChartView : UserControl
     private void OnEclipticPageClick(object sender, RoutedEventArgs e) { _page = 2; Refresh(); }
     private void OnSolarPageClick(object sender, RoutedEventArgs e) { _page = 3; Refresh(); }
 
-    private void OnLayerToggle(object sender, RoutedEventArgs e)
+    private void OnLabelsToggle(object sender, RoutedEventArgs e)
     {
-        _state.Settings.StarLabels = LabelsCheck.IsChecked ?? true;
+        bool enable = LabelsCheck.IsChecked ?? true;
+        var s = _state.Settings;
+        s.StarConstellationNames = enable;
+        s.StarNames = enable;
+        s.StarPlanetNames = enable;
+        s.StarSatelliteNames = enable;
+        s.StarAircraftNames = enable;
+        _state.SaveSettings();
+        ChartCanvas.Invalidate();
+    }
+
+    private void OnLinesToggle(object sender, RoutedEventArgs e)
+    {
         _state.Settings.StarLines = LinesCheck.IsChecked ?? true;
+        _state.SaveSettings();
+        ChartCanvas.Invalidate();
+    }
+
+    private async void OnSatellitesToggle(object sender, RoutedEventArgs e)
+    {
         _state.Settings.StarSatellites = SatellitesCheck.IsChecked ?? true;
         _state.SaveSettings();
+        if (_state.Settings.StarSatellites && _state.SatelliteEntries.Count == 0)
+        {
+            await _state.RefreshAllAsync(force: false);
+        }
         ChartCanvas.Invalidate();
     }
 
@@ -146,5 +175,24 @@ public sealed partial class StarChartView : UserControl
             await _state.RefreshAircraftAsync(fromEntry: true);
         }
         Refresh();
+    }
+
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        var palette = _state.GetPalette();
+        var now = DateTimeOffset.Now;
+        string suffix = _page switch
+        {
+            2 => "ecliptic",
+            3 => "solar",
+            _ => "sky",
+        };
+        await ExportService.ExportCanvasAsync(
+            (float)ChartCanvas.ActualWidth,
+            (float)ChartCanvas.ActualHeight,
+            (ds, w, h) => DrawPage(ds, w, h, now, palette),
+            palette,
+            _state.Settings.ExportFormat,
+            $"astroframe_starchart_{suffix}_{now:yyyyMMdd_HHmm}");
     }
 }

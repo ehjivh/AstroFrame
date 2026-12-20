@@ -83,6 +83,26 @@ public sealed partial class CalendarView : UserControl
         DetailWeatherRule.Background = lineBrush;
         DetailWeatherText.Foreground = fgBrush;
         DetailFooterNoteText.Foreground = faintBrush;
+
+        var exportVis = _state.Settings.ShowExportButtons ? Visibility.Visible : Visibility.Collapsed;
+        MonthExportBtn.Visibility = exportVis;
+        DetailExportBtn.Visibility = exportVis;
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        foreach (var btn in new[] { MonthExportBtn, DetailExportBtn })
+        {
+            if (_state.IsRedMode)
+            {
+                btn.Foreground = fgBrush;
+                btn.Background = surfaceBrush;
+                btn.BorderBrush = lineBrush;
+            }
+            else
+            {
+                btn.ClearValue(ForegroundProperty);
+                btn.ClearValue(BackgroundProperty);
+                btn.ClearValue(BorderBrushProperty);
+            }
+        }
     }
 
     private void BuildMonthGrid(ThemePalette palette)
@@ -273,8 +293,14 @@ public sealed partial class CalendarView : UserControl
             }
             else
             {
-                DetailEventsText.Text = string.Join("\n", occ.Take(8).Select(o =>
-                    o.AllDay ? $"終日 {o.Title}" : $"{o.StartTime:HH:mm} {o.Title}"));
+                bool showCalLabel = _state.Settings.GoogleCalendars.Count > 1;
+                DetailEventsText.Text = string.Join("\n", occ.Take(12).Select(o =>
+                {
+                    string prefix = showCalLabel && !string.IsNullOrWhiteSpace(o.CalendarLabel)
+                        ? $"[{o.CalendarLabel}] "
+                        : string.Empty;
+                    return o.AllDay ? $"{prefix}終日 {o.Title}" : $"{prefix}{o.StartTime:HH:mm} {o.Title}";
+                }));
             }
         }
         else
@@ -429,7 +455,7 @@ public sealed partial class CalendarView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var l = new TextBlock { Text = label, FontSize = 15, Foreground = labelBrush, VerticalAlignment = VerticalAlignment.Center };
+        var l = new TextBlock { Text = label, FontSize = 15, Foreground = labelBrush, VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
         var v = new TextBlock
         {
             Text = value,
@@ -438,6 +464,7 @@ public sealed partial class CalendarView : UserControl
             Foreground = valueBrush,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
+            IsTextSelectionEnabled = true,
         };
         Grid.SetColumn(l, 0);
         Grid.SetColumn(v, 1);
@@ -474,12 +501,47 @@ public sealed partial class CalendarView : UserControl
 
     private void OnDetailMoonDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         var palette = _state.GetPalette();
         var phase = _detailMoonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
         float cx = (float)sender.ActualWidth / 2f;
         float cy = (float)sender.ActualHeight / 2f;
-        float r = Math.Min(cx, cy) - 6f;
+        float r = Math.Max(8f, Math.Min(cx, cy) - 6f);
         MoonRenderer.Draw(args.DrawingSession, cx, cy, r, phase.Illumination, phase.IsWaxing, palette);
+    }
+
+    private async void OnMonthExportClick(object sender, RoutedEventArgs e)
+    {
+        await ExportService.ExportElementAsync(
+            MonthPanel,
+            null,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_calendar_{_year:D4}{_month:D2}",
+            new UIElement[] { MonthExportBtn });
+    }
+
+    private async void OnDetailExportClick(object sender, RoutedEventArgs e)
+    {
+        var palette = _state.GetPalette();
+        var phase = _detailMoonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
+        var overlays = new[]
+        {
+            new ExportService.CanvasOverlay(DetailMoonCanvas, (ds, cw, ch) =>
+            {
+                float cx = cw / 2f;
+                float cy = ch / 2f;
+                float r = Math.Max(8f, Math.Min(cx, cy) - 6f);
+                MoonRenderer.Draw(ds, cx, cy, r, phase.Illumination, phase.IsWaxing, palette);
+            }),
+        };
+        await ExportService.ExportElementAsync(
+            DayDetailPanel,
+            overlays,
+            palette,
+            _state.Settings.ExportFormat,
+            $"astroframe_calendar_detail_{_selectedDate:yyyyMMdd}",
+            new UIElement[] { DetailExportBtn });
     }
 
     private void OnDayClick(object sender, RoutedEventArgs e)

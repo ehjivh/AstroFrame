@@ -60,6 +60,26 @@ public sealed partial class AstroView : UserControl
         CsHeadNote.Foreground = subBrush;
         CheatSheetSourceText.Foreground = faintBrush;
 
+        var exportVis = _state.Settings.ShowExportButtons ? Visibility.Visible : Visibility.Collapsed;
+        Page1ExportBtn.Visibility = exportVis;
+        Page2ExportBtn.Visibility = exportVis;
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        foreach (var btn in new[] { Page1ExportBtn, Page2ExportBtn })
+        {
+            if (_state.IsRedMode)
+            {
+                btn.Foreground = fgBrush;
+                btn.Background = surfaceBrush;
+                btn.BorderBrush = lineBrush;
+            }
+            else
+            {
+                btn.ClearValue(ForegroundProperty);
+                btn.ClearValue(BackgroundProperty);
+                btn.ClearValue(BorderBrushProperty);
+            }
+        }
+
         Page1Panel.Visibility = _page == 1 ? Visibility.Visible : Visibility.Collapsed;
         Page2Panel.Visibility = _page == 2 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -113,10 +133,10 @@ public sealed partial class AstroView : UserControl
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            var c0 = new TextBlock { Text = pos.NameJa, FontSize = 17, FontWeight = weight, Foreground = brush };
-            var c1 = new TextBlock { Text = $"{pos.Magnitude:F1}等", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
-            var c2 = new TextBlock { Text = $"{h.AltitudeDeg:F0}°", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
-            var c3 = new TextBlock { Text = AstronomyCalculator.AzimuthNameJa(h.AzimuthDeg), FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
+            var c0 = new TextBlock { Text = pos.NameJa, FontSize = 17, FontWeight = weight, Foreground = brush, IsTextSelectionEnabled = true };
+            var c1 = new TextBlock { Text = $"{pos.Magnitude:F1}等", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right, IsTextSelectionEnabled = true };
+            var c2 = new TextBlock { Text = $"{h.AltitudeDeg:F0}°", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right, IsTextSelectionEnabled = true };
+            var c3 = new TextBlock { Text = AstronomyCalculator.AzimuthNameJa(h.AzimuthDeg), FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right, IsTextSelectionEnabled = true };
             Grid.SetColumn(c0, 0);
             Grid.SetColumn(c1, 1);
             Grid.SetColumn(c2, 2);
@@ -176,6 +196,7 @@ public sealed partial class AstroView : UserControl
                     FontWeight = s.NearPeak ? FontWeights.Bold : FontWeights.Normal,
                     Foreground = s.NearPeak ? fgBrush : subBrush,
                     TextWrapping = TextWrapping.Wrap,
+                    IsTextSelectionEnabled = true,
                 };
                 Grid.SetRow(tb, i / 2);
                 Grid.SetColumn(tb, i % 2);
@@ -201,10 +222,10 @@ public sealed partial class AstroView : UserControl
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
 
-            var c0 = new TextBlock { Text = item.Name, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
-            var c1 = new TextBlock { Text = item.Kind, FontSize = 15, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
-            var c2 = new TextBlock { Text = item.DistanceLightYears, FontSize = 15, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
-            var c3 = new TextBlock { Text = item.Note, FontSize = 14, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
+            var c0 = new TextBlock { Text = item.Name, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            var c1 = new TextBlock { Text = item.Kind, FontSize = 15, Foreground = subBrush, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            var c2 = new TextBlock { Text = item.DistanceLightYears, FontSize = 15, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+            var c3 = new TextBlock { Text = item.Note, FontSize = 14, Foreground = subBrush, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
             Grid.SetColumn(c0, 0);
             Grid.SetColumn(c1, 1);
             Grid.SetColumn(c2, 2);
@@ -231,7 +252,7 @@ public sealed partial class AstroView : UserControl
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var l = new TextBlock { Text = label, FontSize = 16, Foreground = labelBrush, VerticalAlignment = VerticalAlignment.Center };
+        var l = new TextBlock { Text = label, FontSize = 16, Foreground = labelBrush, VerticalAlignment = VerticalAlignment.Center, IsTextSelectionEnabled = true };
         var v = new TextBlock
         {
             Text = value,
@@ -240,6 +261,7 @@ public sealed partial class AstroView : UserControl
             Foreground = valueBrush,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
+            IsTextSelectionEnabled = true,
         };
         Grid.SetColumn(l, 0);
         Grid.SetColumn(v, 1);
@@ -250,9 +272,47 @@ public sealed partial class AstroView : UserControl
 
     private void OnMoonCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         var palette = _state.GetPalette();
         var phase = _moonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
-        MoonRenderer.Draw(args.DrawingSession, 40f, 40f, 34f, phase.Illumination, phase.IsWaxing, palette);
+        float cx = (float)sender.ActualWidth / 2f;
+        float cy = (float)sender.ActualHeight / 2f;
+        float r = Math.Max(8f, Math.Min(cx, cy) - 6f);
+        MoonRenderer.Draw(args.DrawingSession, cx, cy, r, phase.Illumination, phase.IsWaxing, palette);
+    }
+
+    private async void OnPage1ExportClick(object sender, RoutedEventArgs e)
+    {
+        var palette = _state.GetPalette();
+        var phase = _moonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
+        var overlays = new[]
+        {
+            new ExportService.CanvasOverlay(MoonCanvas, (ds, cw, ch) =>
+            {
+                float cx = cw / 2f;
+                float cy = ch / 2f;
+                float r = Math.Max(8f, Math.Min(cx, cy) - 6f);
+                MoonRenderer.Draw(ds, cx, cy, r, phase.Illumination, phase.IsWaxing, palette);
+            }),
+        };
+        await ExportService.ExportElementAsync(
+            Page1Panel,
+            overlays,
+            palette,
+            _state.Settings.ExportFormat,
+            $"astroframe_astro_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+            new UIElement[] { Page1ExportBtn });
+    }
+
+    private async void OnPage2ExportClick(object sender, RoutedEventArgs e)
+    {
+        await ExportService.ExportElementAsync(
+            Page2Panel,
+            null,
+            _state.GetPalette(),
+            _state.Settings.ExportFormat,
+            $"astroframe_cheatsheet_{_seasonKey}_{DateTimeOffset.Now:yyyyMMdd}",
+            new UIElement[] { Page2ExportBtn });
     }
 
     private void OnPage1Click(object sender, RoutedEventArgs e)

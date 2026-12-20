@@ -133,12 +133,24 @@
                     </Grid>
                 </Button>
 
-                <Button x:Name="RefreshBtn" Grid.Column="7" Content="更新" Background="Transparent" BorderThickness="0"
-                        CornerRadius="0" Margin="10,0,2,0" Padding="10,11,10,8" FontSize="14" Click="OnRefreshClick" />
-                <Button x:Name="FullScreenBtn" Grid.Column="8" Content="全画面" Background="Transparent" BorderThickness="0"
-                        CornerRadius="0" Margin="2,0" Padding="10,11,10,8" FontSize="14" Click="OnFullScreenClick" />
-                <Button x:Name="CloseBtn" Grid.Column="9" Content="閉じる" Background="Transparent" BorderThickness="0"
-                        CornerRadius="0" Margin="2,0,0,0" Padding="10,11,10,8" FontSize="14" Click="OnCloseClick" />
+                <Button x:Name="RefreshBtn" Grid.Column="7" Width="38" Height="34" Padding="0"
+                        CornerRadius="6" BorderThickness="1" VerticalAlignment="Center"
+                        Margin="10,0,4,0" Click="OnRefreshClick"
+                        ToolTipService.ToolTip="更新" AutomationProperties.Name="更新">
+                    <SymbolIcon Symbol="Refresh" />
+                </Button>
+                <Button x:Name="FullScreenBtn" Grid.Column="8" Width="38" Height="34" Padding="0"
+                        CornerRadius="6" BorderThickness="1" VerticalAlignment="Center"
+                        Margin="0,0,4,0" Click="OnFullScreenClick"
+                        ToolTipService.ToolTip="全画面" AutomationProperties.Name="全画面">
+                    <SymbolIcon x:Name="FullScreenIcon" Symbol="FullScreen" />
+                </Button>
+                <Button x:Name="CloseBtn" Grid.Column="9" Width="38" Height="34" Padding="0"
+                        CornerRadius="6" BorderThickness="1" VerticalAlignment="Center"
+                        Margin="0" Click="OnCloseClick"
+                        ToolTipService.ToolTip="閉じる" AutomationProperties.Name="閉じる">
+                    <SymbolIcon Symbol="Cancel" />
+                </Button>
             </Grid>
         </Border>
     </Grid>

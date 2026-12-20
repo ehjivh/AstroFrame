@@ -5,6 +5,10 @@ namespace AstroFrame.Core.Weather;
 
 public sealed record PopSlot(int Hour, int Probability);
 
+public sealed record TempSlot(int Hour, int TemperatureC);
+
+public sealed record HourlyWeatherPoint(int Hour, string TimeLabel, int? Pop, int? TempC);
+
 public sealed class DayForecast
 {
     public string Date { get; init; } = string.Empty;
@@ -14,6 +18,7 @@ public sealed class DayForecast
     public int? TempMin { get; set; }
     public int? TempMax { get; set; }
     public List<PopSlot> Pops { get; } = new();
+    public List<TempSlot> Temps { get; } = new();
 }
 
 public sealed record WeeklyForecastDay(
@@ -172,6 +177,34 @@ public static class JmaWeatherParser
         return null;
     }
 
+    /// <summary>
+    /// 今日の降水確率・気温の時系列スロットを時刻昇順で統合して返す。
+    /// データが無い場合は空リストを返す。
+    /// </summary>
+    public static IReadOnlyList<HourlyWeatherPoint> BuildTodayTimeline(DayForecast? day)
+    {
+        if (day is null) return Array.Empty<HourlyWeatherPoint>();
+        var map = new SortedDictionary<int, (int? Pop, int? Temp)>();
+        foreach (var p in day.Pops)
+        {
+            map.TryGetValue(p.Hour, out var cur);
+            map[p.Hour] = (p.Probability, cur.Temp);
+        }
+        foreach (var t in day.Temps)
+        {
+            map.TryGetValue(t.Hour, out var cur);
+            map[t.Hour] = (cur.Pop, t.TemperatureC);
+        }
+        if (map.Count == 0) return Array.Empty<HourlyWeatherPoint>();
+
+        var result = new List<HourlyWeatherPoint>(map.Count);
+        foreach (var (hour, vals) in map)
+        {
+            result.Add(new HourlyWeatherPoint(hour, $"{hour}時", vals.Pop, vals.Temp));
+        }
+        return result;
+    }
+
     public static WeatherForecast? ParseForecast(string? json, string subareaCode, string tempAreaName)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
@@ -256,6 +289,7 @@ public static class JmaWeatherParser
                                 {
                                     if (day.Date == date)
                                     {
+                                        day.Temps.Add(new TempSlot(hour, temp.Value));
                                         if (hour < 9) day.TempMin = temp.Value;
                                         else day.TempMax = temp.Value;
                                     }
@@ -399,13 +433,16 @@ public static class JmaWeatherParser
 
     private static JsonElement? FindArea(JsonElement timeSeries, string? code, string? name)
     {
-        if (!timeSeries.TryGetProperty("areas", out var areas) || areas.ValueKind != JsonValueKind.Array) return null;
+        if (!timeSeries.TryGetProperty("areas", out var areas) || areas.ValueKind != JsonValueKind.Array || areas.GetArrayLength() == 0)
+        {
+            return null;
+        }
         foreach (var area in areas.EnumerateArray())
         {
             if (!area.TryGetProperty("area", out var info)) continue;
             if (!string.IsNullOrEmpty(code) && GetString(info, "code") == code) return area;
             if (!string.IsNullOrEmpty(name) && GetString(info, "name") == name) return area;
         }
-        return null;
+        return areas[0];
     }
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using AstroFrame.Core.Diagnostics;
+using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
 using Microsoft.Graphics.Canvas;
 using Microsoft.Graphics.Canvas.Text;
@@ -11,11 +12,13 @@ namespace AstroFrame.App.Rendering;
 /// </summary>
 public static class HistoryChartRenderer
 {
-    public static void DrawBatteryChart(CanvasDrawingSession ds, float width, float height, IReadOnlyList<BatterySample> samples, ThemePalette palette)
+    public static void DrawBatteryChart(CanvasDrawingSession ds, float width, float height, IReadOnlyList<BatterySample> samples, ThemePalette palette, string? fontFamily = null)
     {
+        if (width <= 1f || height <= 1f) return;
         try
         {
-            var fmt = new CanvasTextFormat { FontSize = 12f, FontFamily = "Yu Gothic UI" };
+            string font = string.IsNullOrWhiteSpace(fontFamily) ? AppSettings.DefaultFontFamily : fontFamily;
+            var fmt = new CanvasTextFormat { FontSize = 12f, FontFamily = font };
             if (samples.Count == 0)
             {
                 ds.DrawText("電池履歴データはまだありません（電池搭載機で5分ごとに記録）", 16f, height / 2f - 10f, palette.Subtext, fmt);
@@ -61,11 +64,13 @@ public static class HistoryChartRenderer
         }
     }
 
-    public static void DrawTemperatureChart(CanvasDrawingSession ds, float width, float height, IReadOnlyList<TemperatureSample> samples, ThemePalette palette)
+    public static void DrawTemperatureChart(CanvasDrawingSession ds, float width, float height, IReadOnlyList<TemperatureSample> samples, ThemePalette palette, string? fontFamily = null)
     {
+        if (width <= 1f || height <= 1f) return;
         try
         {
-            var fmt = new CanvasTextFormat { FontSize = 12f, FontFamily = "Yu Gothic UI" };
+            string font = string.IsNullOrWhiteSpace(fontFamily) ? AppSettings.DefaultFontFamily : fontFamily;
+            var fmt = new CanvasTextFormat { FontSize = 12f, FontFamily = font };
             if (samples.Count == 0)
             {
                 ds.DrawText("気温履歴データはまだありません（SwitchBot 有効時に15分ごとに記録）", 16f, height / 2f - 10f, palette.Subtext, fmt);

@@ -39,6 +39,7 @@ public sealed partial class ClockView : UserControl
 
     private void OnAnalogDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         var palette = _state.GetPalette();
         ClockRenderer.DrawAnalogClock(args.DrawingSession, (float)sender.ActualWidth, (float)sender.ActualHeight, DateTimeOffset.Now, palette);
     }

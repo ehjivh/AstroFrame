@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using AstroFrame.Core.Models;
 
 namespace AstroFrame.Core.Logic;
 
@@ -105,6 +106,22 @@ public static class ScheduleLogic
         }
         return false;
     }
+
+    /// <summary>
+    /// 地点切替時に天気キャッシュ状態をクリアすべきか判定する。
+    /// </summary>
+    public static bool ShouldResetWeatherState(LocationProfile previous, LocationProfile next) =>
+        !string.Equals(previous.JmaOffice, next.JmaOffice, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(previous.JmaSubarea, next.JmaSubarea, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(previous.JmaTempArea, next.JmaTempArea, StringComparison.Ordinal)
+        || !string.Equals(previous.MunicipalityCode, next.MunicipalityCode, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 地点切替時に既知警報ベースラインをリセットすべきか判定する。
+    /// </summary>
+    public static bool ShouldResetWarningBaseline(LocationProfile previous, LocationProfile next) =>
+        !string.Equals(previous.MunicipalityCode, next.MunicipalityCode, StringComparison.OrdinalIgnoreCase)
+        || !string.Equals(previous.JmaOffice, next.JmaOffice, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// ドット区切りバージョン文字列（"0.1.0", "v0.2.0" など）を比較する。

@@ -36,6 +36,36 @@ public static class IcalParser
     private const long JstSeconds = 9 * 3600;
     private static readonly TimeSpan JstOffset = TimeSpan.FromHours(9);
 
+    /// <summary>
+    /// Google カレンダーの非公開 iCal URL または公開カレンダー ID を取得用 URL へ正規化する。
+    /// 無効な入力は null を返す。
+    /// </summary>
+    public static string? NormalizeCalendarSourceToUrl(string? input)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return null;
+        string trimmed = input.Trim();
+        if (trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        {
+            return Uri.TryCreate(trimmed, UriKind.Absolute, out _) ? trimmed : null;
+        }
+        if (!trimmed.Contains(' ') && !trimmed.Contains('\t') && trimmed.Contains('@'))
+        {
+            return $"https://calendar.google.com/calendar/ical/{Uri.EscapeDataString(trimmed)}/public/basic.ics";
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// キャッシュファイル名に安全に使えるキー文字列へ正規化する。
+    /// </summary>
+    public static string SanitizeCacheKey(string? key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return "default";
+        string sanitized = Regex.Replace(key.Trim(), @"[^A-Za-z0-9_-]", "_");
+        return string.IsNullOrEmpty(sanitized) ? "default" : sanitized;
+    }
+
     private static readonly Dictionary<string, int> WeekdayMap = new(StringComparer.Ordinal)
     {
         ["SU"] = 0, ["MO"] = 1, ["TU"] = 2, ["WE"] = 3, ["TH"] = 4, ["FR"] = 5, ["SA"] = 6,

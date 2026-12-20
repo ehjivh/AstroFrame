@@ -36,6 +36,23 @@ public sealed class CustomLocationEntry
 }
 
 /// <summary>
+/// 星図（今の空・黄道図・太陽系・ホーム埋め込み星図）の表示レイヤー設定。
+/// </summary>
+public sealed record StarChartDisplayOptions(
+    bool ShowLines,
+    bool ShowConstellationNames,
+    bool ShowStarNames,
+    bool ShowPlanets,
+    bool ShowPlanetNames,
+    bool ShowSatellites,
+    bool ShowSatelliteNames,
+    bool ShowAircraft,
+    bool ShowAircraftNames,
+    bool ShowIss,
+    bool ShowGrid,
+    bool ShowEcliptic);
+
+/// <summary>
 /// アプリ全体の設定モデル。LocalState に JSON 保存される。
 /// 認証情報（SwitchBot トークン／シークレット、Google カレンダー非公開 URL）は含めない。
 /// </summary>
@@ -43,6 +60,20 @@ public sealed class AppSettings
 {
     public const string CurrentVersion = "0.1.0";
     public const string GitHubRepo = "ehjivh/Windows-Kindle-Astroframe";
+    public const string DefaultFontFamily = "Yu Gothic UI";
+
+    public static IReadOnlyList<(string Key, string Label)> SupportedFonts { get; } = new[]
+    {
+        ("Yu Gothic UI", "游ゴシック UI（標準）"),
+        ("Meiryo UI", "メイリオ UI"),
+        ("Meiryo", "メイリオ"),
+        ("Yu Mincho", "游明朝"),
+        ("BIZ UDPGothic", "BIZ UDPゴシック"),
+        ("BIZ UDPMincho", "BIZ UDP明朝"),
+        ("UD Digi Kyokasho N-R", "UD デジタル 教科書体 N-R"),
+        ("MS UI Gothic", "MS UI Gothic"),
+        ("MS PMincho", "MS P明朝"),
+    };
 
     public string ProfileId { get; set; } = "wakayama";
     public List<CustomLocationEntry> CustomLocations { get; set; } = new();
@@ -68,13 +99,43 @@ public sealed class AppSettings
     public int PhotoIntervalSeconds { get; set; } = 600;
     public bool PhotoPaused { get; set; }
 
-    public bool AutoSwitch { get; set; } = true;
+    public string FontFamily { get; set; } = DefaultFontFamily;
+    public bool ShowExportButtons { get; set; } = true;
+    public string ExportFormat { get; set; } = "png"; // "png" | "pdf"
+
+    public bool AutoSwitch { get; set; } = false;
     public bool ClockAnalog { get; set; }
 
-    public bool StarLabels { get; set; } = true;
+    // 旧 settings.json 移行用（読み込み互換のみ維持し、保存時は書き出さない）
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? StarLabels { get; set; }
+
     public bool StarLines { get; set; } = true;
+    public bool StarConstellationNames { get; set; } = true;
+    public bool StarNames { get; set; } = true;
+    public bool StarShowPlanets { get; set; } = true;
+    public bool StarPlanetNames { get; set; } = true;
     public bool StarSatellites { get; set; } = true;
+    public bool StarSatelliteNames { get; set; } = true;
     public bool StarAircraft { get; set; }
+    public bool StarAircraftNames { get; set; } = true;
+    public bool StarShowIss { get; set; } = true;
+    public bool StarShowGrid { get; set; } = true;
+    public bool StarShowEcliptic { get; set; } = true;
+
+    public StarChartDisplayOptions GetStarChartOptions() => new(
+        ShowLines: StarLines,
+        ShowConstellationNames: StarConstellationNames,
+        ShowStarNames: StarNames,
+        ShowPlanets: StarShowPlanets,
+        ShowPlanetNames: StarPlanetNames,
+        ShowSatellites: StarSatellites,
+        ShowSatelliteNames: StarSatelliteNames,
+        ShowAircraft: StarAircraft,
+        ShowAircraftNames: StarAircraftNames,
+        ShowIss: StarShowIss,
+        ShowGrid: StarShowGrid,
+        ShowEcliptic: StarShowEcliptic);
 
     public bool SwitchBotEnabled { get; set; }
     public string? SwitchBotHomeDeviceId { get; set; }
@@ -103,6 +164,21 @@ public sealed class AppSettings
         try
         {
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
+            if (loaded.StarLabels.HasValue)
+            {
+                bool legacyLabels = loaded.StarLabels.Value;
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                {
+                    if (!HasPropertyIgnoreCase(root, "starConstellationNames")) loaded.StarConstellationNames = legacyLabels;
+                    if (!HasPropertyIgnoreCase(root, "starNames")) loaded.StarNames = legacyLabels;
+                    if (!HasPropertyIgnoreCase(root, "starPlanetNames")) loaded.StarPlanetNames = legacyLabels;
+                    if (!HasPropertyIgnoreCase(root, "starSatelliteNames")) loaded.StarSatelliteNames = legacyLabels;
+                    if (!HasPropertyIgnoreCase(root, "starAircraftNames")) loaded.StarAircraftNames = legacyLabels;
+                }
+                loaded.StarLabels = null;
+            }
             loaded.Normalize();
             return loaded;
         }
@@ -110,6 +186,18 @@ public sealed class AppSettings
         {
             return new AppSettings();
         }
+    }
+
+    private static bool HasPropertyIgnoreCase(JsonElement obj, string name)
+    {
+        foreach (var prop in obj.EnumerateObject())
+        {
+            if (string.Equals(prop.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void Normalize()
@@ -224,5 +312,38 @@ public sealed class AppSettings
         {
             Screen = "home";
         }
+
+        string? matchedFont = null;
+        if (!string.IsNullOrWhiteSpace(FontFamily))
+        {
+            foreach (var f in SupportedFonts)
+            {
+                if (string.Equals(f.Key, FontFamily.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedFont = f.Key;
+                    break;
+                }
+            }
+        }
+        FontFamily = matchedFont ?? DefaultFontFamily;
+
+        ExportFormat = string.Equals(ExportFormat?.Trim(), "pdf", StringComparison.OrdinalIgnoreCase)
+            ? "pdf"
+            : "png";
+
+        StarLabels = null;
+
+        // Google カレンダー一覧を整理（null・空キー・重複キーを除去）
+        var cleanedCals = new List<CalendarEntry>();
+        var usedCalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var cal in GoogleCalendars)
+        {
+            if (cal is null) continue;
+            string key = cal.Key?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(key) || !usedCalKeys.Add(key)) continue;
+            string label = string.IsNullOrWhiteSpace(cal.Label) ? "カレンダー" : cal.Label.Trim();
+            cleanedCals.Add(new CalendarEntry { Key = key, Label = label });
+        }
+        GoogleCalendars = cleanedCals;
     }
 }

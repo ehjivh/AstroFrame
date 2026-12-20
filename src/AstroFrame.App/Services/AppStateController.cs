@@ -47,6 +47,9 @@ public sealed class AppStateController : INotifyPropertyChanged
     private DateTimeOffset? _lastShiftAt;
     private int _shiftPhase;
     private bool _isBusy;
+    private bool _pendingRefresh;
+    private bool _pendingForce;
+    private int _refreshGeneration;
 
     public string CurrentScreen { get; private set; }
     public bool IsDarkTheme { get; private set; } = true;
@@ -143,6 +146,46 @@ public sealed class AppStateController : INotifyPropertyChanged
         NotifyAll();
     }
 
+    /// <summary>
+    /// 地点を安全に切り替え、別予報区の天気・警報ベースラインや古い取得結果をクリアして再取得する。
+    /// </summary>
+    public void SwitchProfile(string profileId)
+    {
+        var previous = CurrentProfile;
+        Settings.ProfileId = profileId;
+        Settings.Normalize();
+        var next = CurrentProfile;
+
+        bool idChanged = !string.Equals(previous.Id, next.Id, StringComparison.OrdinalIgnoreCase);
+        bool resetWeather = ScheduleLogic.ShouldResetWeatherState(previous, next);
+        bool resetWarnings = ScheduleLogic.ShouldResetWarningBaseline(previous, next);
+
+        if (resetWarnings)
+        {
+            _knownWarningCodes.Clear();
+            _hasInitialWarningBaseline = false;
+        }
+        if (resetWeather)
+        {
+            Weather = null;
+        }
+        if (idChanged)
+        {
+            NextIssPass = null;
+            AircraftList = Array.Empty<AircraftInfo>();
+            AircraftFetchedAt = null;
+            AircraftIsStale = false;
+            StatusMessage = null;
+            _refreshGeneration++;
+        }
+
+        _storage.WriteText("settings.json", Settings.ToJson());
+        UpdateTheme(DateTimeOffset.Now);
+        NotifyAll();
+
+        _ = RefreshAllAsync(force: true);
+    }
+
     public void NavigateTo(string screenId, bool isManual)
     {
         if (!ScheduleLogic.AllScreens.Contains(screenId)) return;
@@ -192,68 +235,119 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     public async Task RefreshAllAsync(bool force)
     {
-        if (_isBusy) return;
+        if (_isBusy)
+        {
+            _pendingRefresh = true;
+            _pendingForce |= force;
+            return;
+        }
         _isBusy = true;
+        bool currentForce = force;
         try
         {
-            var profile = CurrentProfile;
-
-            var weatherTask = _network.LoadWeatherAsync(profile, force, allowFetch: true);
-            var issTask = _network.LoadIssTleAsync(allowFetch: true);
-            var satTask = Settings.StarSatellites
-                ? _network.LoadSatellitesAsync(allowFetch: true)
-                : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
-            var calTask = _network.LoadCalendarsAsync(Settings, force, allowFetch: true);
-
-            await Task.WhenAll(weatherTask, issTask, satTask, calTask);
-
-            var snapshot = weatherTask.Result;
-            bool hasNewWarning = false;
-            var currentCodes = snapshot.Warnings.Select(w => w.Code).ToList();
-            if (_hasInitialWarningBaseline && currentCodes.Count > 0)
+            do
             {
-                hasNewWarning = ScheduleLogic.HasNewWarning(_knownWarningCodes, currentCodes);
+                _pendingRefresh = false;
+                var requestedProfile = CurrentProfile;
+                int gen = ++_refreshGeneration;
+
+                var weatherTask = _network.LoadWeatherAsync(requestedProfile, currentForce, allowFetch: true);
+                var issTask = _network.LoadIssTleAsync(allowFetch: true);
+                var satTask = Settings.StarSatellites
+                    ? _network.LoadSatellitesAsync(allowFetch: true)
+                    : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
+                var calTask = _network.LoadCalendarsAsync(Settings, currentForce, allowFetch: true);
+
+                await Task.WhenAll(weatherTask, issTask, satTask, calTask);
+
+                // 取得中に別地点へ切り替わっていたら古い結果を破棄し、新地点で再取得する
+                if (!string.Equals(CurrentProfile.Id, requestedProfile.Id, StringComparison.OrdinalIgnoreCase)
+                    || gen != _refreshGeneration)
+                {
+                    if (_pendingRefresh)
+                    {
+                        currentForce = _pendingForce;
+                        _pendingForce = false;
+                    }
+                    else
+                    {
+                        currentForce = true;
+                        _pendingRefresh = true;
+                    }
+                    continue;
+                }
+
+                var snapshot = weatherTask.Result;
+                bool hasNewWarning = false;
+                var currentCodes = snapshot.Warnings.Select(w => w.Code).ToList();
+                if (_hasInitialWarningBaseline && currentCodes.Count > 0)
+                {
+                    hasNewWarning = ScheduleLogic.HasNewWarning(_knownWarningCodes, currentCodes);
+                }
+                _knownWarningCodes.Clear();
+                foreach (var c in currentCodes) _knownWarningCodes.Add(c);
+                _hasInitialWarningBaseline = true;
+                Weather = snapshot;
+
+                var issTle = issTask.Result;
+                NextIssPass = issTle is not null
+                    ? TlePropagator.FindNextIssPass(issTle, DateTimeOffset.Now, requestedProfile.Latitude, requestedProfile.Longitude)
+                    : null;
+                SatelliteEntries = satTask.Result;
+
+                var calResult = calTask.Result;
+                CalendarEvents = calResult.Events;
+                CalendarFetchedAt = calResult.FetchedAt;
+                CalendarError = calResult.Error;
+
+                if (currentForce || !_lastSwitchBotFetchAt.HasValue || (DateTimeOffset.Now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds)
+                {
+                    SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch: true);
+                    _lastSwitchBotFetchAt = DateTimeOffset.Now;
+                }
+
+                if (IsStarLayerVisible())
+                {
+                    await RefreshAircraftAsync(fromEntry: true);
+                }
+
+                if (!string.Equals(CurrentProfile.Id, requestedProfile.Id, StringComparison.OrdinalIgnoreCase)
+                    || gen != _refreshGeneration)
+                {
+                    if (_pendingRefresh)
+                    {
+                        currentForce = _pendingForce;
+                        _pendingForce = false;
+                    }
+                    else
+                    {
+                        currentForce = true;
+                        _pendingRefresh = true;
+                    }
+                    continue;
+                }
+
+                if (hasNewWarning && CurrentScreen != "home" && CurrentScreen != "settings")
+                {
+                    StatusMessage = "新しい警報・注意報が発表されたためホームへ切り替えました。";
+                    NavigateTo("home", isManual: false);
+                }
+                else
+                {
+                    StatusMessage = snapshot.IsStale ? $"天気更新失敗（前回値表示）: {snapshot.ErrorMessage}" : null;
+                }
+
+                SampleBatteryIfDue();
+                UpdateTheme(DateTimeOffset.Now);
+                NotifyAll();
+
+                if (_pendingRefresh)
+                {
+                    currentForce = _pendingForce;
+                    _pendingForce = false;
+                }
             }
-            _knownWarningCodes.Clear();
-            foreach (var c in currentCodes) _knownWarningCodes.Add(c);
-            _hasInitialWarningBaseline = true;
-            Weather = snapshot;
-
-            var issTle = issTask.Result;
-            NextIssPass = issTle is not null
-                ? TlePropagator.FindNextIssPass(issTle, DateTimeOffset.Now, profile.Latitude, profile.Longitude)
-                : null;
-            SatelliteEntries = satTask.Result;
-
-            var calResult = calTask.Result;
-            CalendarEvents = calResult.Events;
-            CalendarFetchedAt = calResult.FetchedAt;
-            CalendarError = calResult.Error;
-
-            if (force || !_lastSwitchBotFetchAt.HasValue || (DateTimeOffset.Now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds)
-            {
-                SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch: true);
-                _lastSwitchBotFetchAt = DateTimeOffset.Now;
-            }
-
-            if (IsStarLayerVisible())
-            {
-                await RefreshAircraftAsync(fromEntry: true);
-            }
-
-            if (hasNewWarning && CurrentScreen != "home")
-            {
-                StatusMessage = "新しい警報・注意報が発表されたためホームへ切り替えました。";
-                NavigateTo("home", isManual: false);
-            }
-            else
-            {
-                StatusMessage = snapshot.IsStale ? $"天気更新失敗（前回値表示）: {snapshot.ErrorMessage}" : null;
-            }
-
-            SampleBatteryIfDue();
-            UpdateTheme(DateTimeOffset.Now);
-            NotifyAll();
+            while (_pendingRefresh);
         }
         catch (Exception ex)
         {
@@ -263,6 +357,8 @@ public sealed class AppStateController : INotifyPropertyChanged
         }
         finally
         {
+            _pendingRefresh = false;
+            _pendingForce = false;
             _isBusy = false;
         }
     }

@@ -50,7 +50,7 @@ public sealed class StorageService
         {
             Directory.CreateDirectory(DataDirectory);
             string path = GetPath(fileName);
-            string tmp = path + ".tmp";
+            string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
             File.WriteAllText(tmp, content);
             File.Move(tmp, path, overwrite: true);
             return true;
@@ -58,6 +58,22 @@ public sealed class StorageService
         catch
         {
             return false;
+        }
+    }
+
+    public void DeleteFile(string fileName)
+    {
+        try
+        {
+            string path = GetPath(fileName);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // 削除失敗でアプリを落とさない
         }
     }
 

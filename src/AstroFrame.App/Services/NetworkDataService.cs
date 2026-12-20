@@ -27,56 +27,69 @@ public sealed class NetworkDataService
 
     public async Task<WeatherSnapshot> LoadWeatherAsync(LocationProfile profile, bool force, bool allowFetch)
     {
-        string forecastFile = $"weather_forecast_{profile.JmaOffice}.json";
-        string warningFile = $"weather_warning_{profile.JmaOffice}.json";
-        string forecastTimeFile = $"weather_forecast_{profile.JmaOffice}.time";
-        string warningTimeFile = $"weather_warning_{profile.JmaOffice}.time";
-
-        var now = DateTimeOffset.UtcNow;
-        bool stale = false;
-        string? error = null;
-
-        string? forecastJson = _storage.ReadText(forecastFile);
-        DateTimeOffset? forecastAt = ReadEpoch(forecastTimeFile);
-        if (allowFetch && (force || forecastJson is null || !forecastAt.HasValue || (now - forecastAt.Value).TotalSeconds >= JmaWeatherParser.ForecastIntervalSeconds))
+        if (string.IsNullOrWhiteSpace(profile.JmaOffice))
         {
-            var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetForecastUrl(profile.JmaOffice));
-            if (body is not null)
-            {
-                forecastJson = body;
-                forecastAt = now;
-                _storage.WriteText(forecastFile, body);
-                _storage.WriteText(forecastTimeFile, now.ToUnixTimeSeconds().ToString());
-            }
-            else
-            {
-                stale = true;
-                error = err ?? "天気予報の取得に失敗しました";
-            }
+            return new WeatherSnapshot(null, Array.Empty<WeatherWarning>(), null, null, true, "予報区コードが未設定です");
         }
 
-        string? warningJson = _storage.ReadText(warningFile);
-        DateTimeOffset? warningAt = ReadEpoch(warningTimeFile);
-        if (allowFetch && (force || warningJson is null || !warningAt.HasValue || (now - warningAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds))
+        try
         {
-            var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetWarningUrl(profile.JmaOffice));
-            if (body is not null)
-            {
-                warningJson = body;
-                warningAt = now;
-                _storage.WriteText(warningFile, body);
-                _storage.WriteText(warningTimeFile, now.ToUnixTimeSeconds().ToString());
-            }
-            else
-            {
-                stale = true;
-                error ??= err ?? "警報情報の取得に失敗しました";
-            }
-        }
+            string forecastFile = $"weather_forecast_{profile.JmaOffice}.json";
+            string warningFile = $"weather_warning_{profile.JmaOffice}.json";
+            string forecastTimeFile = $"weather_forecast_{profile.JmaOffice}.time";
+            string warningTimeFile = $"weather_warning_{profile.JmaOffice}.time";
 
-        var forecast = JmaWeatherParser.ParseForecast(forecastJson, profile.JmaSubarea, profile.JmaTempArea);
-        var warnings = JmaWeatherParser.ParseWarnings(warningJson, profile.MunicipalityCode);
-        return new WeatherSnapshot(forecast, warnings, forecastAt, warningAt, stale, error);
+            var now = DateTimeOffset.UtcNow;
+            bool stale = false;
+            string? error = null;
+
+            string? forecastJson = _storage.ReadText(forecastFile);
+            DateTimeOffset? forecastAt = ReadEpoch(forecastTimeFile);
+            if (allowFetch && (force || forecastJson is null || !forecastAt.HasValue || (now - forecastAt.Value).TotalSeconds >= JmaWeatherParser.ForecastIntervalSeconds))
+            {
+                var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetForecastUrl(profile.JmaOffice));
+                if (body is not null)
+                {
+                    forecastJson = body;
+                    forecastAt = now;
+                    _storage.WriteText(forecastFile, body);
+                    _storage.WriteText(forecastTimeFile, now.ToUnixTimeSeconds().ToString());
+                }
+                else
+                {
+                    stale = true;
+                    error = err ?? "天気予報の取得に失敗しました";
+                }
+            }
+
+            string? warningJson = _storage.ReadText(warningFile);
+            DateTimeOffset? warningAt = ReadEpoch(warningTimeFile);
+            if (allowFetch && (force || warningJson is null || !warningAt.HasValue || (now - warningAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds))
+            {
+                var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetWarningUrl(profile.JmaOffice));
+                if (body is not null)
+                {
+                    warningJson = body;
+                    warningAt = now;
+                    _storage.WriteText(warningFile, body);
+                    _storage.WriteText(warningTimeFile, now.ToUnixTimeSeconds().ToString());
+                }
+                else
+                {
+                    stale = true;
+                    error ??= err ?? "警報情報の取得に失敗しました";
+                }
+            }
+
+            var forecast = JmaWeatherParser.ParseForecast(forecastJson, profile.JmaSubarea, profile.JmaTempArea);
+            var warnings = JmaWeatherParser.ParseWarnings(warningJson, profile.MunicipalityCode);
+            return new WeatherSnapshot(forecast, warnings, forecastAt, warningAt, stale, error);
+        }
+        catch (Exception ex)
+        {
+            _storage.AppendLog($"[天気取得エラー] {ex.Message}");
+            return new WeatherSnapshot(null, Array.Empty<WeatherWarning>(), null, null, true, ex.Message);
+        }
     }
 
     public async Task<TleElements?> LoadIssTleAsync(bool allowFetch)
@@ -188,38 +201,47 @@ public sealed class NetworkDataService
 
         var now = DateTimeOffset.UtcNow;
         var allEvents = new List<IcalEvent>();
-        DateTimeOffset? lastFetched = ReadEpoch("gcal.time");
-        string? error = null;
+        DateTimeOffset? lastFetched = null;
+        var errors = new List<string>();
 
-        for (int i = 0; i < settings.GoogleCalendars.Count; i++)
+        foreach (var entry in settings.GoogleCalendars)
         {
-            var entry = settings.GoogleCalendars[i];
-            string cacheFile = $"gcal_{i}.ics";
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Key)) continue;
+            string safeKey = IcalParser.SanitizeCacheKey(entry.Key);
+            string cacheFile = $"gcal_{safeKey}.ics";
+            string timeFile = $"gcal_{safeKey}.time";
             string? ics = _storage.ReadText(cacheFile);
+            DateTimeOffset? fetchedAt = ReadEpoch(timeFile);
 
-            bool shouldFetch = allowFetch && (force || ics is null || !lastFetched.HasValue || (now - lastFetched.Value).TotalSeconds >= IcalParser.FetchIntervalSeconds);
+            bool shouldFetch = allowFetch && (force || ics is null || !fetchedAt.HasValue || (now - fetchedAt.Value).TotalSeconds >= IcalParser.FetchIntervalSeconds);
             if (shouldFetch)
             {
-                string? url = SecretVaultService.Instance.GetCalendarUrl(entry.Key);
+                string? rawUrl = SecretVaultService.Instance.GetCalendarUrl(entry.Key);
+                string? url = IcalParser.NormalizeCalendarSourceToUrl(rawUrl);
                 if (!string.IsNullOrWhiteSpace(url))
                 {
                     var (fresh, err) = await TryGetStringAsync(url);
                     if (fresh is not null)
                     {
                         ics = fresh;
-                        lastFetched = now;
+                        fetchedAt = now;
                         _storage.WriteText(cacheFile, fresh);
-                        _storage.WriteText("gcal.time", now.ToUnixTimeSeconds().ToString());
+                        _storage.WriteText(timeFile, now.ToUnixTimeSeconds().ToString());
                     }
                     else
                     {
-                        error ??= err ?? $"カレンダー「{entry.Label}」の取得に失敗しました";
+                        errors.Add($"「{entry.Label}」: {err ?? "取得失敗"}");
                     }
                 }
                 else
                 {
-                    error ??= $"カレンダー「{entry.Label}」の URL が未登録です";
+                    errors.Add($"「{entry.Label}」: URL 未登録");
                 }
+            }
+
+            if (fetchedAt.HasValue && (!lastFetched.HasValue || fetchedAt.Value > lastFetched.Value))
+            {
+                lastFetched = fetchedAt;
             }
 
             if (ics is not null)
@@ -228,7 +250,8 @@ public sealed class NetworkDataService
             }
         }
 
-        return (allEvents, lastFetched, error);
+        string? combinedError = errors.Count > 0 ? string.Join(" / ", errors) : null;
+        return (allEvents, lastFetched, combinedError);
     }
 
     public async Task<IReadOnlyList<SwitchBotReading>> FetchSwitchBotAsync(AppSettings settings, bool allowFetch)

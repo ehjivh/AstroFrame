@@ -1,7 +1,7 @@
 using System.Globalization;
 using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
-using AstroFrame.Core.Diagnostics;
+using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Models;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Text;
@@ -20,12 +20,14 @@ public sealed partial class SettingsView : UserControl
     private int _tab = 1;
     private bool _loading;
     private string? _latestReleaseUrl;
+    private string? _lastProfileListSignature;
 
     public SettingsView()
     {
         InitializeComponent();
         PopulateWeatherAreaPresets();
-        PopulateProfiles();
+        PopulateFontChoices();
+        PopulateProfilesIfChanged(force: true);
         LoadValues();
     }
 
@@ -34,7 +36,7 @@ public sealed partial class SettingsView : UserControl
         _loading = true;
         try
         {
-            PopulateProfiles();
+            PopulateProfilesIfChanged(force: false);
             LoadValuesCore();
         }
         finally
@@ -45,6 +47,20 @@ public sealed partial class SettingsView : UserControl
         UpdateDeviceInfo();
         UpdateTabVisibility();
         _ = UpdateAutostartStatusAsync();
+    }
+
+    private void PopulateFontChoices()
+    {
+        FontCombo.Items.Clear();
+        foreach (var (key, label) in AppSettings.SupportedFonts)
+        {
+            FontCombo.Items.Add(new ComboBoxItem
+            {
+                Content = label,
+                Tag = key,
+                FontFamily = new FontFamily(key),
+            });
+        }
     }
 
     private void PopulateWeatherAreaPresets()
@@ -66,8 +82,24 @@ public sealed partial class SettingsView : UserControl
         CustomWeatherAreaCombo.SelectedIndex = 0;
     }
 
-    private void PopulateProfiles()
+    private string BuildProfileListSignature() =>
+        string.Join("|", _state.Settings.CustomLocations.Select(c => $"{c.Id}:{c.Label}:{c.WeatherPresetId}"));
+
+    /// <summary>
+    /// 地点一覧の構成が変化したときのみ ComboBox.Items を再構築する。
+    /// 通常の地点選択・データ更新のたびに Items.Clear() すると WinUI の選択状態更新と衝突しクラッシュする。
+    /// </summary>
+    private void PopulateProfilesIfChanged(bool force)
     {
+        string sig = BuildProfileListSignature();
+        if (!force && sig == _lastProfileListSignature && ProfileCombo.Items.Count > 0)
+        {
+            return;
+        }
+        _lastProfileListSignature = sig;
+
+        ProfileCombo.IsDropDownOpen = false;
+        ProfileCombo.SelectedIndex = -1;
         ProfileCombo.Items.Clear();
         foreach (var p in LocationProfile.Defaults)
         {
@@ -115,16 +147,28 @@ public sealed partial class SettingsView : UserControl
         PhotoDirBox.Text = s.PhotoDirectory ?? string.Empty;
         SelectByTag(PhotoIntervalCombo, s.PhotoIntervalSeconds.ToString(CultureInfo.InvariantCulture));
         SelectByTag(ThemeCombo, s.Theme);
+        SelectByTag(FontCombo, s.FontFamily);
 
         RedModeCheck.IsChecked = s.RedMode;
         StartFullScreenCheck.IsChecked = s.StartFullScreen;
         AutoSwitchCheck.IsChecked = s.AutoSwitch;
 
         ClockAnalogCheck.IsChecked = s.ClockAnalog;
-        StarLabelsCheck.IsChecked = s.StarLabels;
+        ShowExportButtonsCheck.IsChecked = s.ShowExportButtons;
+        SelectByTag(ExportFormatCombo, s.ExportFormat);
+
         StarLinesCheck.IsChecked = s.StarLines;
+        StarConstellationNamesCheck.IsChecked = s.StarConstellationNames;
+        StarNamesCheck.IsChecked = s.StarNames;
+        StarShowPlanetsCheck.IsChecked = s.StarShowPlanets;
+        StarPlanetNamesCheck.IsChecked = s.StarPlanetNames;
         StarSatellitesCheck.IsChecked = s.StarSatellites;
+        StarSatelliteNamesCheck.IsChecked = s.StarSatelliteNames;
         StarAircraftCheck.IsChecked = s.StarAircraft;
+        StarAircraftNamesCheck.IsChecked = s.StarAircraftNames;
+        StarShowIssCheck.IsChecked = s.StarShowIss;
+        StarShowEclipticCheck.IsChecked = s.StarShowEcliptic;
+        StarShowGridCheck.IsChecked = s.StarShowGrid;
 
         SwitchBotCheck.IsChecked = s.SwitchBotEnabled;
         SbDevicesBox.Text = string.Join("\n", s.SwitchBotDevices.Select(d => $"{d.Id},{d.Label}"));
@@ -133,9 +177,79 @@ public sealed partial class SettingsView : UserControl
         GcalCheck.IsChecked = s.GoogleCalendarEnabled;
         GcalRecurringCheck.IsChecked = s.GoogleCalendarRecurring;
         GcalDotsCheck.IsChecked = s.GoogleCalendarDots;
-        if (s.GoogleCalendars.Count > 0)
+        RebuildCalendarList();
+    }
+
+    private void RebuildCalendarList()
+    {
+        GcalListPanel.Children.Clear();
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        if (_state.Settings.GoogleCalendars.Count == 0)
         {
-            GcalLabelBox.Text = s.GoogleCalendars[0].Label;
+            GcalListPanel.Children.Add(new TextBlock
+            {
+                Text = "登録されているカレンダーはありません。",
+                FontSize = 12,
+                Foreground = subBrush,
+                IsTextSelectionEnabled = true,
+            });
+            return;
+        }
+
+        foreach (var entry in _state.Settings.GoogleCalendars)
+        {
+            bool hasUrl = !string.IsNullOrWhiteSpace(SecretVaultService.Instance.GetCalendarUrl(entry.Key));
+            string stateText = hasUrl ? "このPCに保存済み" : "URL 未登録";
+
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+
+            var nameTb = new TextBlock
+            {
+                Text = entry.Label,
+                FontSize = 14,
+                Foreground = fgBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                IsTextSelectionEnabled = true,
+            };
+            var statusTb = new TextBlock
+            {
+                Text = stateText,
+                FontSize = 12,
+                Foreground = subBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsTextSelectionEnabled = true,
+            };
+            var delBtn = new Button
+            {
+                Content = "削除",
+                Tag = entry.Key,
+                FontSize = 12,
+                Padding = new Thickness(10, 4, 10, 4),
+            };
+            if (_state.IsRedMode)
+            {
+                delBtn.Foreground = fgBrush;
+                delBtn.Background = surfaceBrush;
+                delBtn.BorderBrush = lineBrush;
+            }
+            delBtn.Click += OnDeleteCalendarClick;
+
+            Grid.SetColumn(nameTb, 0);
+            Grid.SetColumn(statusTb, 1);
+            Grid.SetColumn(delBtn, 2);
+            row.Children.Add(nameTb);
+            row.Children.Add(statusTb);
+            row.Children.Add(delBtn);
+            GcalListPanel.Children.Add(row);
         }
     }
 
@@ -156,14 +270,14 @@ public sealed partial class SettingsView : UserControl
         var surfaceBrush = new SolidColorBrush(palette.Surface);
         var lineBrush = new SolidColorBrush(palette.Line);
 
-        AddLocationBox.BorderBrush = lineBrush;
-        AddLocationBox.Background = surfaceBrush;
-        DeviceInfoBorder.BorderBrush = lineBrush;
-        DeviceInfoBorder.Background = surfaceBrush;
-        BatteryChartBorder.BorderBrush = lineBrush;
-        BatteryChartBorder.Background = surfaceBrush;
+        DeviceInfoDivider.Background = lineBrush;
         TempChartBorder.BorderBrush = lineBrush;
         TempChartBorder.Background = surfaceBrush;
+
+        foreach (var rule in new[] { HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5, HelpRule6 })
+        {
+            rule.Background = lineBrush;
+        }
 
         var tabButtons = new (Button Btn, int Index)[]
         {
@@ -171,7 +285,6 @@ public sealed partial class SettingsView : UserControl
             (Tab2Btn, 2),
             (Tab3Btn, 3),
             (Tab4Btn, 4),
-            (Tab5Btn, 5),
         };
         foreach (var (btn, idx) in tabButtons)
         {
@@ -184,12 +297,14 @@ public sealed partial class SettingsView : UserControl
         {
             ProfileCombo, DeleteCustomLocationBtn, CustomNameBox, CustomLatBox, CustomLonBox,
             CustomWeatherAreaCombo, AddCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
-            PhotoIntervalCombo, ThemeCombo, RedModeCheck, StartFullScreenCheck, AutoSwitchCheck,
-            AutostartCheck, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, StarLabelsCheck,
-            StarLinesCheck, StarSatellitesCheck, StarAircraftCheck, SwitchBotCheck, SbTokenBox,
-            SbSecretBox, SbDevicesBox, SbHomeDeviceBox, SaveSbBtn, OpenTempHistoryBtn, GcalCheck,
-            GcalRecurringCheck, GcalDotsCheck, GcalLabelBox, GcalUrlBox, SaveGcalBtn,
-            OpenBatteryHistoryBtn, RefreshAllBtn,
+            PhotoIntervalCombo, ThemeCombo, FontCombo, RedModeCheck, StartFullScreenCheck, AutoSwitchCheck,
+            AutostartCheck, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, ShowExportButtonsCheck,
+            ExportFormatCombo, StarLinesCheck, StarConstellationNamesCheck, StarNamesCheck,
+            StarShowPlanetsCheck, StarPlanetNamesCheck, StarSatellitesCheck, StarSatelliteNamesCheck,
+            StarAircraftCheck, StarAircraftNamesCheck, StarShowIssCheck, StarShowEclipticCheck,
+            StarShowGridCheck, SwitchBotCheck, SbTokenBox, SbSecretBox, SbDevicesBox, SbHomeDeviceBox,
+            SaveSbBtn, OpenTempHistoryBtn, GcalCheck, GcalRecurringCheck, GcalDotsCheck,
+            GcalLabelBox, GcalUrlBox, AddGcalBtn, RefreshAllBtn,
         };
 
         foreach (var ctrl in controlsToTint)
@@ -207,6 +322,8 @@ public sealed partial class SettingsView : UserControl
                 ctrl.ClearValue(BorderBrushProperty);
             }
         }
+
+        RebuildCalendarList();
     }
 
     private async Task UpdateAutostartStatusAsync()
@@ -236,18 +353,6 @@ public sealed partial class SettingsView : UserControl
             $"空き容量: {info.FreeSpaceText}",
             $"データ保存先: {info.DataDirectory}",
         });
-
-        var samples = _state.LoadBatteryHistory();
-        if (!_state.PowerStatus.HasBattery)
-        {
-            BatteryHistorySummaryText.Text = "電池なし（デスクトップ機のため残量グラフは記録されません）";
-        }
-        else
-        {
-            double? rate = BatteryHistoryStore.CalculateDrainRatePercentPerHour(samples);
-            string rateText = rate.HasValue ? $"{rate.Value:F2}%/時" : "計測中または充電中";
-            BatteryHistorySummaryText.Text = $"現在: {_state.PowerStatus.FormatJa()}　放電速度: {rateText}　記録件数: {samples.Count}件（直近7日）";
-        }
     }
 
     private void UpdateTabVisibility()
@@ -256,11 +361,9 @@ public sealed partial class SettingsView : UserControl
         Page2Panel.Visibility = _tab == 2 ? Visibility.Visible : Visibility.Collapsed;
         Page3Panel.Visibility = _tab == 3 ? Visibility.Visible : Visibility.Collapsed;
         Page4Panel.Visibility = _tab == 4 ? Visibility.Visible : Visibility.Collapsed;
-        Page5Panel.Visibility = _tab == 5 ? Visibility.Visible : Visibility.Collapsed;
 
         ApplyPalette();
-        if (_tab == 4) BatteryHistoryCanvas.Invalidate();
-        if (_tab == 5) TempHistoryCanvas.Invalidate();
+        if (_tab == 3) TempHistoryCanvas.Invalidate();
     }
 
     private void OnTabClick(object sender, RoutedEventArgs e)
@@ -276,13 +379,11 @@ public sealed partial class SettingsView : UserControl
     {
         if (_loading) return;
         string? id = GetSelectedTag(ProfileCombo);
-        if (!string.IsNullOrEmpty(id))
-        {
-            _state.Settings.ProfileId = id;
-            _state.SaveSettings();
-            UpdateSelectedLocationInfo();
-            _ = _state.RefreshAllAsync(force: true);
-        }
+        if (string.IsNullOrEmpty(id)) return;
+        if (string.Equals(id, _state.Settings.ProfileId, StringComparison.OrdinalIgnoreCase)) return;
+
+        _state.SwitchProfile(id);
+        UpdateSelectedLocationInfo();
     }
 
     private void OnAddCustomLocationClick(object sender, RoutedEventArgs e)
@@ -334,8 +435,6 @@ public sealed partial class SettingsView : UserControl
             WeatherPresetId = weatherPresetId,
         };
         _state.Settings.CustomLocations.Add(entry);
-        _state.Settings.ProfileId = entry.Id;
-        _state.SaveSettings();
 
         var resolved = LocationProfile.ToProfile(entry);
         string areaNote = weatherPresetId is null
@@ -351,7 +450,8 @@ public sealed partial class SettingsView : UserControl
         _loading = true;
         try
         {
-            PopulateProfiles();
+            _state.SwitchProfile(entry.Id);
+            PopulateProfilesIfChanged(force: true);
             SelectByTag(ProfileCombo, _state.Settings.ProfileId);
         }
         finally
@@ -359,7 +459,6 @@ public sealed partial class SettingsView : UserControl
             _loading = false;
         }
         UpdateSelectedLocationInfo();
-        _ = _state.RefreshAllAsync(force: true);
     }
 
     private void OnDeleteCustomLocationClick(object sender, RoutedEventArgs e)
@@ -371,14 +470,13 @@ public sealed partial class SettingsView : UserControl
             string.Equals(c.Id, currentId, StringComparison.OrdinalIgnoreCase));
         if (removed == 0) return;
 
-        _state.Settings.ProfileId = "wakayama";
-        _state.SaveSettings();
         CustomLocationStatusText.Text = "選択していたカスタム地点を削除しました。";
 
         _loading = true;
         try
         {
-            PopulateProfiles();
+            _state.SwitchProfile("wakayama");
+            PopulateProfilesIfChanged(force: true);
             SelectByTag(ProfileCombo, _state.Settings.ProfileId);
         }
         finally
@@ -386,7 +484,6 @@ public sealed partial class SettingsView : UserControl
             _loading = false;
         }
         UpdateSelectedLocationInfo();
-        _ = _state.RefreshAllAsync(force: true);
     }
 
     private void OnBasicCheckClick(object sender, RoutedEventArgs e) => SaveBasicSettings();
@@ -403,9 +500,10 @@ public sealed partial class SettingsView : UserControl
             s.PhotoIntervalSeconds = interval;
         }
         s.Theme = GetSelectedTag(ThemeCombo) ?? "auto";
+        s.FontFamily = GetSelectedTag(FontCombo) ?? AppSettings.DefaultFontFamily;
         s.RedMode = RedModeCheck.IsChecked ?? false;
         s.StartFullScreen = StartFullScreenCheck.IsChecked ?? false;
-        s.AutoSwitch = AutoSwitchCheck.IsChecked ?? true;
+        s.AutoSwitch = AutoSwitchCheck.IsChecked ?? false;
         _state.SaveSettings();
         ApplyPalette();
     }
@@ -457,15 +555,31 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void OnPage2SettingChanged(object sender, RoutedEventArgs e)
+    private void OnPage2SettingChanged(object sender, RoutedEventArgs e) => SavePage2Settings();
+
+    private void OnExportFormatChanged(object sender, SelectionChangedEventArgs e) => SavePage2Settings();
+
+    private void SavePage2Settings()
     {
         if (_loading) return;
         var s = _state.Settings;
         s.ClockAnalog = ClockAnalogCheck.IsChecked ?? false;
-        s.StarLabels = StarLabelsCheck.IsChecked ?? true;
+        s.ShowExportButtons = ShowExportButtonsCheck.IsChecked ?? true;
+        s.ExportFormat = GetSelectedTag(ExportFormatCombo) ?? "png";
+
         s.StarLines = StarLinesCheck.IsChecked ?? true;
+        s.StarConstellationNames = StarConstellationNamesCheck.IsChecked ?? true;
+        s.StarNames = StarNamesCheck.IsChecked ?? true;
+        s.StarShowPlanets = StarShowPlanetsCheck.IsChecked ?? true;
+        s.StarPlanetNames = StarPlanetNamesCheck.IsChecked ?? true;
         s.StarSatellites = StarSatellitesCheck.IsChecked ?? true;
+        s.StarSatelliteNames = StarSatelliteNamesCheck.IsChecked ?? true;
         s.StarAircraft = StarAircraftCheck.IsChecked ?? false;
+        s.StarAircraftNames = StarAircraftNamesCheck.IsChecked ?? true;
+        s.StarShowIss = StarShowIssCheck.IsChecked ?? true;
+        s.StarShowEcliptic = StarShowEclipticCheck.IsChecked ?? true;
+        s.StarShowGrid = StarShowGridCheck.IsChecked ?? true;
+
         s.SwitchBotEnabled = SwitchBotCheck.IsChecked ?? false;
         s.GoogleCalendarEnabled = GcalCheck.IsChecked ?? false;
         s.GoogleCalendarRecurring = GcalRecurringCheck.IsChecked ?? true;
@@ -500,39 +614,79 @@ public sealed partial class SettingsView : UserControl
         SbStatusText.Text = "SwitchBot 設定を保存しました（認証情報はこのPCに保存）。";
     }
 
-    private void OnSaveCalendarClick(object sender, RoutedEventArgs e)
+    private void OnAddCalendarClick(object sender, RoutedEventArgs e)
     {
         string label = string.IsNullOrWhiteSpace(GcalLabelBox.Text) ? "カレンダー" : GcalLabelBox.Text.Trim();
-        string url = GcalUrlBox.Password.Trim();
-        const string key = "primary";
-        if (!string.IsNullOrEmpty(url))
+        string rawSource = GcalUrlBox.Password.Trim();
+        string? normalizedUrl = IcalParser.NormalizeCalendarSourceToUrl(rawSource);
+        if (string.IsNullOrEmpty(normalizedUrl))
         {
-            SecretVaultService.Instance.SaveCalendarUrl(key, url);
-            GcalUrlBox.Password = string.Empty;
+            GcalStatusText.Text = "有効な iCal URL（https://...）または公開カレンダー ID（例: xxx@group.calendar.google.com）を入力してください。";
+            return;
         }
-        _state.Settings.GoogleCalendars = new List<CalendarEntry> { new() { Key = key, Label = label } };
+
+        string key = $"cal_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        int seq = 1;
+        while (_state.Settings.GoogleCalendars.Any(c => string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase)))
+        {
+            seq++;
+            key = $"cal_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}_{seq}";
+        }
+
+        bool saved = SecretVaultService.Instance.SaveCalendarUrl(key, normalizedUrl);
+        if (!saved)
+        {
+            GcalStatusText.Text = "このPCへの URL 保存に失敗しました。";
+            return;
+        }
+
+        _state.Settings.GoogleCalendars.Add(new CalendarEntry { Key = key, Label = label });
+        GcalLabelBox.Text = string.Empty;
+        GcalUrlBox.Password = string.Empty;
         _state.SaveSettings();
-        GcalStatusText.Text = "カレンダー設定を保存しました（非公開 URL はこのPCに保存）。";
+        RebuildCalendarList();
+        GcalStatusText.Text = $"「{label}」を追加しました（このPCに保存）。";
+
+        if (_state.Settings.GoogleCalendarEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
     }
 
-    private void OnBatteryChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
+    private void OnDeleteCalendarClick(object sender, RoutedEventArgs e)
     {
-        HistoryChartRenderer.DrawBatteryChart(
-            args.DrawingSession,
-            (float)sender.ActualWidth,
-            (float)sender.ActualHeight,
-            _state.LoadBatteryHistory(),
-            _state.GetPalette());
+        if (sender is not Button btn || btn.Tag is not string key) return;
+
+        var target = _state.Settings.GoogleCalendars.FirstOrDefault(c =>
+            string.Equals(c.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (target is null) return;
+
+        _state.Settings.GoogleCalendars.Remove(target);
+        SecretVaultService.Instance.RemoveCalendarUrl(target.Key);
+        string safeKey = IcalParser.SanitizeCacheKey(target.Key);
+        StorageService.Instance.DeleteFile($"gcal_{safeKey}.ics");
+        StorageService.Instance.DeleteFile($"gcal_{safeKey}.time");
+
+        _state.SaveSettings();
+        RebuildCalendarList();
+        GcalStatusText.Text = $"「{target.Label}」を削除しました。";
+
+        if (_state.Settings.GoogleCalendarEnabled)
+        {
+            _ = _state.RefreshAllAsync(force: true);
+        }
     }
 
     private void OnTempChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
+        if (sender.ActualWidth <= 1 || sender.ActualHeight <= 1) return;
         HistoryChartRenderer.DrawTemperatureChart(
             args.DrawingSession,
             (float)sender.ActualWidth,
             (float)sender.ActualHeight,
             _state.LoadTemperatureHistory(),
-            _state.GetPalette());
+            _state.GetPalette(),
+            _state.Settings.FontFamily);
     }
 
     private async void OnRefreshAllClick(object sender, RoutedEventArgs e)
@@ -545,7 +699,7 @@ public sealed partial class SettingsView : UserControl
     {
         foreach (var item in combo.Items)
         {
-            if (item is ComboBoxItem cbi && cbi.Tag as string == tag)
+            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
             {
                 combo.SelectedItem = cbi;
                 return;

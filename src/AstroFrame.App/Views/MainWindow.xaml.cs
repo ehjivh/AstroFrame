@@ -5,6 +5,7 @@ using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -20,6 +21,8 @@ public sealed partial class MainWindow : Window
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
+
+    public static nint MainWindowHandle { get; private set; }
 
     private readonly AppStateController _state = AppStateController.Instance;
     private AppWindow? _appWindow;
@@ -56,6 +59,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _hwnd = WindowNative.GetWindowHandle(this);
+            MainWindowHandle = _hwnd;
             var id = Win32Interop.GetWindowIdFromWindow(_hwnd);
             _appWindow = AppWindow.GetFromWindowId(id);
             _appWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
@@ -143,9 +147,14 @@ public sealed partial class MainWindow : Window
             label.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
         }
 
-        RefreshBtn.Foreground = inactiveBrush;
-        FullScreenBtn.Foreground = inactiveBrush;
-        CloseBtn.Foreground = inactiveBrush;
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var lineBrush = new SolidColorBrush(palette.Line);
+        foreach (var btn in new[] { RefreshBtn, FullScreenBtn, CloseBtn })
+        {
+            btn.Foreground = activeBrush;
+            btn.Background = surfaceBrush;
+            btn.BorderBrush = lineBrush;
+        }
     }
 
     private void ApplyTheme()
@@ -167,6 +176,7 @@ public sealed partial class MainWindow : Window
 
         ApplyTitleBarColors(palette);
         HighlightNavButton(_state.CurrentScreen);
+        FontHelper.ApplyFontFamily(RootGrid, _state.Settings.FontFamily);
     }
 
     private void ApplyTitleBarColors(ThemePalette palette)
@@ -265,7 +275,10 @@ public sealed partial class MainWindow : Window
             {
                 _appWindow.SetPresenter(enable ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Overlapped);
             }
-            FullScreenBtn.Content = enable ? "解除" : "全画面";
+            FullScreenIcon.Symbol = enable ? Symbol.BackToWindow : Symbol.FullScreen;
+            string tip = enable ? "全画面を解除" : "全画面";
+            ToolTipService.SetToolTip(FullScreenBtn, tip);
+            AutomationProperties.SetName(FullScreenBtn, tip);
         }
         catch
         {
@@ -309,6 +322,7 @@ public sealed partial class MainWindow : Window
                 CloseButtonText = "キャンセル",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = RootGrid.XamlRoot,
+                FontFamily = new FontFamily(_state.Settings.FontFamily),
                 RequestedTheme = (_state.IsDarkTheme || _state.IsRedMode) ? ElementTheme.Dark : ElementTheme.Light,
             };
             if (_state.IsRedMode)

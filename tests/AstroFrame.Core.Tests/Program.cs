@@ -3,6 +3,7 @@ using AstroFrame.Core.Aircraft;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Diagnostics;
+using AstroFrame.Core.Export;
 using AstroFrame.Core.Logic;
 using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
@@ -173,6 +174,22 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
     AssertEqual(defaults.ProfileId, "wakayama", "既定地点ID");
     AssertEqual(defaults.Theme, "auto", "既定テーマ");
     AssertEqual(defaults.RedMode, false, "既定赤色表示モードOFF");
+    AssertEqual(defaults.AutoSwitch, false, "既定自動切替OFF");
+    AssertEqual(defaults.FontFamily, AppSettings.DefaultFontFamily, "既定フォント");
+    AssertEqual(defaults.ShowExportButtons, true, "既定エクスポートボタン表示ON");
+    AssertEqual(defaults.ExportFormat, "png", "既定エクスポート形式PNG");
+    AssertEqual(defaults.StarLines, true, "既定星座線ON");
+    AssertEqual(defaults.StarConstellationNames, true, "既定星座名ON");
+    AssertEqual(defaults.StarNames, true, "既定恒星名ON");
+    AssertEqual(defaults.StarShowPlanets, true, "既定惑星表示ON");
+    AssertEqual(defaults.StarPlanetNames, true, "既定惑星名ON");
+    AssertEqual(defaults.StarSatellites, true, "既定人工衛星ON");
+    AssertEqual(defaults.StarSatelliteNames, true, "既定人工衛星名ON");
+    AssertEqual(defaults.StarAircraft, false, "既定飛行機OFF");
+    AssertEqual(defaults.StarAircraftNames, true, "既定飛行機名ON");
+    AssertEqual(defaults.StarShowIss, true, "既定ISS表示ON");
+    AssertEqual(defaults.StarShowGrid, true, "既定グリッドON");
+    AssertEqual(defaults.StarShowEcliptic, true, "既定黄道線ON");
 
     foreach (var t in new[] { "dark", "light", "auto", "system" })
     {
@@ -180,18 +197,34 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
         ts.Normalize();
         AssertEqual(ts.Theme, t, $"テーマ許容値 {t}");
     }
-    var invalidTheme = new AppSettings { Theme = "sepia" };
+    var invalidTheme = new AppSettings { Theme = "sepia", FontFamily = "Unknown Font", ExportFormat = "bmp" };
     invalidTheme.Normalize();
     AssertEqual(invalidTheme.Theme, "auto", "不正テーマはautoへフォールバック");
+    AssertEqual(invalidTheme.FontFamily, AppSettings.DefaultFontFamily, "不正フォントは既定へフォールバック");
+    AssertEqual(invalidTheme.ExportFormat, "png", "不正エクスポート形式はpngへフォールバック");
 
     // 最寄りプリセット自動選択と明示指定
     var settings = new AppSettings
     {
         ProfileId = "custom_auto",
         Theme = "system",
+        FontFamily = "Meiryo UI",
+        ShowExportButtons = false,
+        ExportFormat = "pdf",
         RedMode = true,
-        StarAircraft = false,
+        AutoSwitch = true,
+        StarLines = false,
+        StarConstellationNames = false,
+        StarNames = true,
+        StarShowPlanets = true,
+        StarPlanetNames = false,
         StarSatellites = true,
+        StarSatelliteNames = false,
+        StarAircraft = false,
+        StarAircraftNames = false,
+        StarShowIss = false,
+        StarShowGrid = false,
+        StarShowEcliptic = false,
         CustomLocations = new List<CustomLocationEntry>
         {
             new()
@@ -211,6 +244,12 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
                 WeatherPresetId = "osaka",
             },
         },
+        GoogleCalendars = new List<CalendarEntry>
+        {
+            new() { Key = "cal_1", Label = "個人" },
+            new() { Key = "cal_2", Label = "天文" },
+            new() { Key = "cal_1", Label = "重複" },
+        },
     };
     settings.Normalize();
 
@@ -227,9 +266,22 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
     AssertEqual(roundTripped.ProfileId, "custom_explicit", "JSON往復 選択地点の永続化");
     AssertEqual(roundTripped.CustomLocations.Count, 2, "JSON往復 カスタム地点数");
     AssertEqual(roundTripped.Theme, "system", "JSON往復 テーマsystem");
+    AssertEqual(roundTripped.FontFamily, "Meiryo UI", "JSON往復 フォント");
+    AssertEqual(roundTripped.ShowExportButtons, false, "JSON往復 エクスポートボタン非表示");
+    AssertEqual(roundTripped.ExportFormat, "pdf", "JSON往復 エクスポート形式pdf");
     AssertEqual(roundTripped.RedMode, true, "JSON往復 赤色表示モードON");
+    AssertEqual(roundTripped.AutoSwitch, true, "JSON往復 自動切替ON保持");
+    AssertEqual(roundTripped.StarLines, false, "JSON往復 星座線OFF");
+    AssertEqual(roundTripped.StarConstellationNames, false, "JSON往復 星座名OFF");
+    AssertEqual(roundTripped.StarNames, true, "JSON往復 恒星名ON");
+    AssertEqual(roundTripped.StarPlanetNames, false, "JSON往復 惑星名OFF");
+    AssertEqual(roundTripped.StarSatelliteNames, false, "JSON往復 人工衛星名OFF");
     AssertEqual(roundTripped.StarAircraft, false, "JSON往復 飛行機既定OFF");
-    AssertEqual(roundTripped.StarSatellites, true, "JSON往復 人工衛星既定ON");
+    AssertEqual(roundTripped.StarAircraftNames, false, "JSON往復 飛行機名OFF");
+    AssertEqual(roundTripped.StarShowIss, false, "JSON往復 ISS非表示");
+    AssertEqual(roundTripped.StarShowGrid, false, "JSON往復 グリッド非表示");
+    AssertEqual(roundTripped.StarShowEcliptic, false, "JSON往復 黄道線非表示");
+    AssertEqual(roundTripped.GoogleCalendars.Count, 2, "JSON往復 カレンダー複数件・重複除去");
 });
 
 RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行される", () =>
@@ -241,6 +293,8 @@ RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行さ
           "manualLatitude": 35.05,
           "manualLongitude": 135.50,
           "theme": "dark",
+          "autoSwitch": true,
+          "starLabels": false,
           "powerMode": "battery",
           "nightDim": true,
           "ultraLowPower": true,
@@ -254,6 +308,13 @@ RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行さ
     AssertEqual(LocationProfile.Resolve(migrated).JmaOffice, "300000", "旧homeの予報区(和歌山)を継承");
     AssertEqual(migrated.UseManualCoordinates, false, "旧手動座標フラグをクリア");
     AssertEqual(migrated.Theme, "dark", "既存テーマ保持");
+    AssertEqual(migrated.AutoSwitch, true, "既存の自動切替ON設定を尊重");
+    AssertEqual(migrated.StarConstellationNames, false, "旧starLabels=falseを星座名へ移行");
+    AssertEqual(migrated.StarNames, false, "旧starLabels=falseを恒星名へ移行");
+    AssertEqual(migrated.StarPlanetNames, false, "旧starLabels=falseを惑星名へ移行");
+    AssertEqual(migrated.StarSatelliteNames, false, "旧starLabels=falseを人工衛星名へ移行");
+    AssertEqual(migrated.StarAircraftNames, false, "旧starLabels=falseを飛行機名へ移行");
+    Assert(!migrated.ToJson().Contains("\"starLabels\""), "保存JSONに旧starLabelsを出力しない");
 
     const string legacyWorkJson = """
         {
@@ -266,6 +327,61 @@ RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行さ
     AssertEqual(migratedWork.ProfileId, "wakayama", "旧workがwakayamaへ移行");
     AssertEqual(migratedWork.Theme, "auto", "未指定テーマはauto");
     AssertEqual(migratedWork.RedMode, false, "未指定赤色表示モードはOFF");
+    AssertEqual(migratedWork.AutoSwitch, false, "未指定自動切替は既定OFF");
+    AssertEqual(migratedWork.StarNames, true, "未指定の恒星名は既定ON");
+});
+
+RunTest("地点切替回帰: 全プリセット・カスタム地点・天気未取得・予報区差分", () =>
+{
+    var s = new AppSettings();
+    double jd = AstronomyCalculator.JdFromDateTimeOffset(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
+    foreach (var p in LocationProfile.Defaults)
+    {
+        s.ProfileId = p.Id;
+        s.Normalize();
+        var resolved = LocationProfile.Resolve(s);
+        var sun = AstronomyCalculator.GetSunEvents(resolved.Latitude, resolved.Longitude, jd);
+        var score = ObservingScore.CalculateBestWindow(resolved.Latitude, resolved.Longitude, 2026, 12, 20);
+        Assert(!double.IsNaN(score.BestScore) && sun.Transit.AltitudeDeg > -90, $"{p.Id} 計算正常");
+    }
+
+    var wakayama = LocationProfile.GetById("wakayama");
+    var tokyo = LocationProfile.GetById("tokyo");
+    var customSameArea = LocationProfile.ToProfile(new CustomLocationEntry
+    {
+        Id = "custom_wk",
+        Label = "和歌山観測地",
+        Latitude = 34.25,
+        Longitude = 135.20,
+        WeatherPresetId = "wakayama",
+    });
+    var customNearestSapporo = LocationProfile.ToProfile(new CustomLocationEntry
+    {
+        Id = "custom_sp",
+        Label = "北海道観測地",
+        Latitude = 43.10,
+        Longitude = 141.40,
+        WeatherPresetId = null,
+    });
+
+    Assert(ScheduleLogic.ShouldResetWeatherState(wakayama, tokyo), "和歌山→東京で天気リセット");
+    Assert(ScheduleLogic.ShouldResetWarningBaseline(wakayama, tokyo), "和歌山→東京で警報ベースラインリセット");
+    Assert(!ScheduleLogic.ShouldResetWeatherState(wakayama, customSameArea), "同一予報区カスタム地点では不要");
+    Assert(ScheduleLogic.ShouldResetWeatherState(wakayama, customNearestSapporo), "最寄り札幌への切替で天気リセット");
+
+    // 天気データ未取得・欠損時でも落ちない
+    Assert(JmaWeatherParser.ParseForecast(null, "300010", "和歌山") is null, "null予報JSON");
+    Assert(JmaWeatherParser.ParseForecast("{broken", "300010", "和歌山") is null, "不正予報JSON");
+    AssertEqual(JmaWeatherParser.ParseWarnings(null, "3020100").Count, 0, "null警報JSON");
+    Assert(JmaWeatherParser.FindForecastForDate(null, new DateOnly(2026, 12, 20)) is null, "null予報日付検索");
+    AssertEqual(JmaWeatherParser.BuildTodayTimeline(null).Count, 0, "null時系列");
+
+    // 選択中カスタム地点を削除した後のフォールバック
+    s.CustomLocations.Add(new CustomLocationEntry { Id = "temp_loc", Label = "一時", Latitude = 35.0, Longitude = 135.0 });
+    s.ProfileId = "temp_loc";
+    s.CustomLocations.Clear();
+    s.Normalize();
+    AssertEqual(s.ProfileId, "wakayama", "削除後 wakayama へフォールバック");
 });
 
 // 6. 自動切替・祝日・バージョン比較・リリース解釈
@@ -386,7 +502,23 @@ RunTest("気象庁JSON: 予報・週間・警報（令和8年形式）マージ"
     AssertEqual(fc.Days[0].WeatherCode, "100", "今日のコード");
     AssertEqual(fc.Days[1].TempMin, 5, "明日最低気温");
     AssertEqual(fc.Days[1].TempMax, 12, "明日最高気温");
+    AssertEqual(fc.Days[1].Temps.Count, 2, "明日時刻別気温スロット数");
     AssertEqual(fc.Weekly.Count, 1, "週間予報件数");
+
+    var todayTimeline = JmaWeatherParser.BuildTodayTimeline(fc.Days[0]);
+    AssertEqual(todayTimeline.Count, 1, "今日の時系列スロット数");
+    AssertEqual(todayTimeline[0].Hour, 18, "今日の時系列時刻");
+    AssertEqual(todayTimeline[0].Pop, 10, "今日の時系列降水確率");
+
+    var tomorrowTimeline = JmaWeatherParser.BuildTodayTimeline(fc.Days[1]);
+    AssertEqual(tomorrowTimeline.Count, 2, "明日の時系列統合数");
+    AssertEqual(tomorrowTimeline[0].Pop, 20, "0時の降水確率");
+    AssertEqual(tomorrowTimeline[0].TempC, 5, "0時の気温");
+    AssertEqual(tomorrowTimeline[1].TempC, 12, "9時の気温");
+
+    // 異なるエリアコード指定でもフォールバックして落ちない
+    var fallbackFc = JmaWeatherParser.ParseForecast(forecastJson, "999999", "未知エリア");
+    Assert(fallbackFc is not null && fallbackFc.Days.Count == 2, "未知エリアコードフォールバック");
 
     AssertEqual(JmaWeatherParser.GetIconKind("201"), "partly_cloudy", "201はくもり時々晴れアイコン");
     var dayHit = JmaWeatherParser.FindForecastForDate(fc, new DateOnly(2026, 12, 16));
@@ -458,6 +590,48 @@ RunTest("iCal: 繰り返し予定（WEEKLY BYDAY・EXDATE・DAILY COUNT）", () 
 
     var days = IcalParser.GetDaysWithEvents(events, 2026, 12, true);
     Assert(days.Contains(new DateOnly(2026, 12, 1)) && days.Contains(new DateOnly(2026, 12, 10)), "予定日の点集合");
+});
+
+RunTest("Googleカレンダー複数対応: URL/ID正規化・統合表示", () =>
+{
+    AssertEqual(
+        IcalParser.NormalizeCalendarSourceToUrl("https://calendar.google.com/calendar/ical/example/basic.ics"),
+        "https://calendar.google.com/calendar/ical/example/basic.ics",
+        "HTTPS URL保持");
+    AssertEqual(
+        IcalParser.NormalizeCalendarSourceToUrl("abc123@group.calendar.google.com"),
+        "https://calendar.google.com/calendar/ical/abc123%40group.calendar.google.com/public/basic.ics",
+        "公開カレンダーID変換");
+    Assert(IcalParser.NormalizeCalendarSourceToUrl("not a url") is null, "不正入力はnull");
+    AssertEqual(IcalParser.SanitizeCacheKey("cal:1/test"), "cal_1_test", "キャッシュキーサニタイズ");
+
+    string ics1 = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:会議\r\nDTSTART:20261220T140000\r\nDTEND:20261220T150000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    string ics2 = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:観測会\r\nDTSTART:20261220T090000\r\nDTEND:20261220T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    var merged = IcalParser.Parse(ics1, "仕事").Concat(IcalParser.Parse(ics2, "天文")).ToList();
+    var occ = IcalParser.GetEventsOnDay(merged, new DateOnly(2026, 12, 20), true);
+    AssertEqual(occ.Count, 2, "統合件数");
+    AssertEqual(occ[0].Title, "観測会", "時刻順ソート1件目");
+    AssertEqual(occ[0].CalendarLabel, "天文", "ラベル保持1件目");
+    AssertEqual(occ[1].Title, "会議", "時刻順ソート2件目");
+    AssertEqual(occ[1].CalendarLabel, "仕事", "ラベル保持2件目");
+});
+
+RunTest("PDFエクスポート: 最小PDF 1.4バイナリ生成", () =>
+{
+    byte[] bgra = new byte[4 * 2 * 4]; // 4x2 BGRA
+    for (int i = 0; i < bgra.Length; i += 4)
+    {
+        bgra[i] = 255;     // B
+        bgra[i + 1] = 128; // G
+        bgra[i + 2] = 64;  // R
+        bgra[i + 3] = 255; // A
+    }
+    byte[] pdf = MinimalPdfWriter.CreateFromBgra(bgra, 4, 2);
+    string ascii = Encoding.ASCII.GetString(pdf);
+    Assert(ascii.StartsWith("%PDF-1.4\n"), "PDFヘッダー");
+    Assert(ascii.Contains("/Subtype /Image"), "Image XObject");
+    Assert(ascii.Contains("xref\n"), "xrefテーブル");
+    Assert(ascii.EndsWith("%%EOF\n"), "EOFマーカー");
 });
 
 // 9. TLE 軌道近似と人工衛星フィルタ

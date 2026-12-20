@@ -19,10 +19,18 @@
             <Grid Grid.Row="0" Margin="0,0,0,14">
                 <Button x:Name="PrevMonthBtn" Content="◀" FontSize="20" HorizontalAlignment="Left"
                         Background="Transparent" BorderThickness="0" Click="OnPrevMonthClick" />
-                <TextBlock x:Name="MonthTitleText" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock x:Name="MonthTitleText" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" IsTextSelectionEnabled="True" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" VerticalAlignment="Center">
                     <Button x:Name="TodayBtn" Content="今日" FontSize="15" Background="Transparent" BorderThickness="0" Click="OnTodayClick" />
                     <Button x:Name="NextMonthBtn" Content="▶" FontSize="20" Background="Transparent" BorderThickness="0" Click="OnNextMonthClick" />
+                    <Button x:Name="MonthExportBtn" Click="OnMonthExportClick" Margin="4,0,0,0"
+                            ToolTipService.ToolTip="エクスポート" AutomationProperties.Name="カレンダーをエクスポート">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <SymbolIcon Symbol="Save" />
+                            <TextBlock Text="エクスポート" FontSize="13" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -63,10 +71,18 @@
             <Grid Grid.Row="0" Margin="0,0,0,10">
                 <Button x:Name="BackToMonthBtn" Content="◀ カレンダー" FontSize="15" HorizontalAlignment="Left"
                         Background="Transparent" BorderThickness="0" Click="OnBackToMonthClick" />
-                <TextBlock x:Name="DetailDateText" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock x:Name="DetailDateText" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" IsTextSelectionEnabled="True" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4" VerticalAlignment="Center">
                     <Button x:Name="PrevDayBtn" Content="◀ 前日" FontSize="14" Background="Transparent" BorderThickness="0" Click="OnPrevDayClick" />
                     <Button x:Name="NextDayBtn" Content="翌日 ▶" FontSize="14" Background="Transparent" BorderThickness="0" Click="OnNextDayClick" />
+                    <Button x:Name="DetailExportBtn" Click="OnDetailExportClick" Margin="4,0,0,0"
+                            ToolTipService.ToolTip="エクスポート" AutomationProperties.Name="カレンダー詳細をエクスポート">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <SymbolIcon Symbol="Save" />
+                            <TextBlock Text="エクスポート" FontSize="13" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -85,22 +101,22 @@
                     <StackPanel Grid.Column="0" Spacing="10">
                         <canvas:CanvasControl x:Name="DetailMoonCanvas" Width="128" Height="128"
                                               HorizontalAlignment="Center" Draw="OnDetailMoonDraw" />
-                        <TextBlock x:Name="DetailMoonAgeText" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="DetailMoonIllumText" FontSize="15" HorizontalAlignment="Center" Margin="0,-6,0,6" />
+                        <TextBlock x:Name="DetailMoonAgeText" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="DetailMoonIllumText" FontSize="15" HorizontalAlignment="Center" Margin="0,-6,0,6" IsTextSelectionEnabled="True" />
 
                         <StackPanel x:Name="DetailLeftRows" Spacing="8" />
 
                         <StackPanel x:Name="DetailEventsSection" Spacing="4" Margin="0,10,0,0" Visibility="Collapsed">
                             <TextBlock x:Name="DetailEventsHeader" Text="予定" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock x:Name="DetailEventsText" FontSize="14" TextWrapping="Wrap" />
+                            <TextBlock x:Name="DetailEventsText" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                         </StackPanel>
                     </StackPanel>
 
                     <!-- 右カラム: おすすめ観望時間・太陽/薄明・惑星・流星群 -->
                     <StackPanel Grid.Column="1" Spacing="10">
                         <TextBlock x:Name="DetailBestHeader" Text="おすすめ観望時間" FontSize="16" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="DetailBestTimeText" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" />
-                        <TextBlock x:Name="DetailBestReasonText" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock x:Name="DetailBestTimeText" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="DetailBestReasonText" FontSize="15" HorizontalAlignment="Center" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
                         <Grid x:Name="DetailHourlyGrid" Margin="0,6,0,8" />
 
@@ -108,11 +124,11 @@
 
                         <StackPanel Spacing="4" Margin="0,8,0,0">
                             <TextBlock x:Name="DetailPlanetsHeader" Text="20:00に見える惑星" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                            <TextBlock x:Name="DetailPlanetsText" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                            <TextBlock x:Name="DetailPlanetsText" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
                         </StackPanel>
 
                         <TextBlock x:Name="DetailShowersText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,6,0,0" Visibility="Collapsed" />
+                                   TextAlignment="Center" HorizontalAlignment="Center" Margin="0,6,0,0" Visibility="Collapsed" IsTextSelectionEnabled="True" />
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
@@ -121,9 +137,9 @@
             <StackPanel Grid.Row="3" Spacing="6" Margin="0,12,0,0">
                 <Border x:Name="DetailWeatherRule" Height="1" />
                 <TextBlock x:Name="DetailWeatherText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
-                           TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                <TextBlock x:Name="DetailFooterNoteText" Text="おすすめ観望時間に天気は含みません" FontSize="12"
-                           HorizontalAlignment="Center" />
+                           TextAlignment="Center" HorizontalAlignment="Center" Margin="0,4,0,0" IsTextSelectionEnabled="True" />
+                <TextBlock x:Name="DetailFooterNoteText" Text="おすすめ観望時間に天気は考慮しておりません。" FontSize="12"
+                           HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
             </StackPanel>
         </Grid>
     </Grid>
