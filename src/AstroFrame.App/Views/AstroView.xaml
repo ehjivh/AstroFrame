@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AstroFrame.App.Views.AstroView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
+
+    <Grid Padding="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <TextBlock x:Name="HeaderText" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                <Button x:Name="Page1Btn" Content="天文情報" Click="OnPage1Click" />
+                <Button x:Name="Page2Btn" Content="季節別チートシート" Click="OnPage2Click" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 1ページ目: 今日の天文情報 -->
+        <ScrollViewer x:Name="Page1Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Grid ColumnSpacing="18" RowSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 月 -->
+                <Border Grid.Row="0" Grid.Column="0" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <canvas:CanvasControl x:Name="MoonCanvas" Width="80" Height="80" Draw="OnMoonCanvasDraw" />
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="月" FontSize="18" FontWeight="Bold" />
+                            <TextBlock x:Name="MoonSummaryText" FontSize="14" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 太陽・暦 -->
+                <Border Grid.Row="0" Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="太陽・薄明・暦" FontSize="18" FontWeight="Bold" />
+                        <TextBlock x:Name="SunCalendarText" FontSize="14" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 惑星7天体 -->
+                <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="惑星（現在位置）" FontSize="18" FontWeight="Bold" />
+                        <TextBlock x:Name="PlanetsTableText" FontSize="14" FontFamily="Consolas" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 流星群 -->
+                <Border Grid.Row="2" Grid.Column="0" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="出現期間中の主な流星群（国立天文台）" FontSize="18" FontWeight="Bold" />
+                        <TextBlock x:Name="MeteorShowersText" FontSize="14" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- ISS 可視通過 -->
+                <Border Grid.Row="2" Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="ISS 次回可視通過（36時間以内・最大高度10°以上）" FontSize="18" FontWeight="Bold" />
+                        <TextBlock x:Name="IssPassText" FontSize="14" TextWrapping="Wrap" />
+                        <TextBlock Text="※Kepler＋J2 永年項による近似計算であり SGP4 ではありません。時刻は数分程度ずれることがあります。" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- 2ページ目: 季節別観望天体チートシート -->
+        <Grid x:Name="Page2Panel" Grid.Row="1" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+                <Button Content="春" Click="OnSeasonClick" Tag="spring" />
+                <Button Content="夏" Click="OnSeasonClick" Tag="summer" />
+                <Button Content="秋" Click="OnSeasonClick" Tag="autumn" />
+                <Button Content="冬" Click="OnSeasonClick" Tag="winter" />
+                <TextBlock x:Name="SeasonTitleText" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Name="CheatSheetText" FontSize="14" TextWrapping="Wrap" />
+                    <TextBlock Text="出典: Kindle astroframe main.lua / 公開カタログの概算値（2026-12-16 確認）。デネブ・ベテルギウス・ガーネットスターおよび銀河の距離には大きな不確かさがあります。" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

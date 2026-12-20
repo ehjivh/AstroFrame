@@ -1,0 +1,470 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using AstroFrame.Core.Aircraft;
+using AstroFrame.Core.Astronomy;
+using AstroFrame.Core.Calendar;
+using AstroFrame.Core.Diagnostics;
+using AstroFrame.Core.Logic;
+using AstroFrame.Core.Models;
+using AstroFrame.Core.SwitchBot;
+using AstroFrame.Core.Weather;
+using Microsoft.UI.Dispatching;
+
+namespace AstroFrame.App.Services;
+
+/// <summary>
+/// アプリ全体の状態・タイマー・外部データ・自動動作（自動切替、警報割り込み、減光、焼き付き防止）を管理する。
+/// 過剰な MVVM フレームワークを入れず、標準の INotifyPropertyChanged で実装する。
+/// </summary>
+public sealed class AppStateController : INotifyPropertyChanged
+{
+    public static AppStateController Instance { get; } = new();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action? StateRefreshed;
+    public event Action<string>? ScreenChanged;
+    public event Action<bool>? FullScreenRequested;
+
+    public AppSettings Settings { get; }
+    public PhotoService Photos { get; } = new();
+
+    private readonly StorageService _storage = StorageService.Instance;
+    private readonly NetworkDataService _network = NetworkDataService.Instance;
+    private readonly HashSet<string> _knownWarningCodes = new(StringComparer.Ordinal);
+    private bool _hasInitialWarningBaseline;
+
+    private DispatcherQueue? _dispatcherQueue;
+    private DispatcherQueueTimer? _tickTimer;
+    private DispatcherQueueTimer? _photoTimer;
+    private DispatcherQueueTimer? _aircraftTimer;
+
+    private DateTimeOffset? _manualHoldUntil;
+    private DateTimeOffset? _lastBatterySampleAt;
+    private DateTimeOffset? _lastSwitchBotFetchAt;
+    private DateTimeOffset? _lastShiftAt;
+    private int _shiftPhase;
+    private bool _isBusy;
+
+    public string CurrentScreen { get; private set; }
+    public bool IsDarkTheme { get; private set; } = true;
+    public double DimOverlayOpacity { get; private set; }
+    public double ShiftOffsetX { get; private set; }
+    public double ShiftOffsetY { get; private set; }
+
+    public PowerStatusInfo PowerStatus { get; private set; } = new(false, null, false, true);
+    public WeatherSnapshot? Weather { get; private set; }
+    public IssPass? NextIssPass { get; private set; }
+    public IReadOnlyList<SatelliteEntry> SatelliteEntries { get; private set; } = Array.Empty<SatelliteEntry>();
+    public IReadOnlyList<AircraftInfo> AircraftList { get; private set; } = Array.Empty<AircraftInfo>();
+    public DateTimeOffset? AircraftFetchedAt { get; private set; }
+    public bool AircraftIsStale { get; private set; }
+
+    public IReadOnlyList<IcalEvent> CalendarEvents { get; private set; } = Array.Empty<IcalEvent>();
+    public DateTimeOffset? CalendarFetchedAt { get; private set; }
+    public string? CalendarError { get; private set; }
+
+    public IReadOnlyList<SwitchBotReading> SwitchBotReadings { get; private set; } = Array.Empty<SwitchBotReading>();
+    public string? StatusMessage { get; private set; }
+
+    public LocationProfile CurrentProfile => LocationProfile.Resolve(Settings);
+
+    private AppStateController()
+    {
+        Settings = AppSettings.FromJson(_storage.ReadText("settings.json"));
+        CurrentScreen = Settings.Screen;
+        Photos.Reload(Settings.PhotoDirectory);
+        UpdateThemeAndDimming(DateTimeOffset.Now);
+    }
+
+    public void Start(DispatcherQueue queue)
+    {
+        _dispatcherQueue = queue;
+        PowerStatus = PowerService.GetStatus();
+        ApplyPowerPolicy();
+        UpdateThemeAndDimming(DateTimeOffset.Now);
+
+        _tickTimer = queue.CreateTimer();
+        _tickTimer.IsRepeating = false;
+        _tickTimer.Tick += (_, _) => _ = OnTickAsync();
+
+        _photoTimer = queue.CreateTimer();
+        _photoTimer.IsRepeating = true;
+        _photoTimer.Tick += (_, _) => OnPhotoTimerTick();
+
+        _aircraftTimer = queue.CreateTimer();
+        _aircraftTimer.IsRepeating = true;
+        _aircraftTimer.Interval = TimeSpan.FromSeconds(AircraftFilter.PollIntervalSeconds);
+        _aircraftTimer.Tick += (_, _) => _ = RefreshAircraftAsync(fromEntry: false);
+
+        RestartPhotoTimer();
+        _aircraftTimer.Start();
+        ScheduleNextTick();
+
+        _ = RefreshAllAsync(force: false);
+    }
+
+    public void Stop()
+    {
+        _tickTimer?.Stop();
+        _photoTimer?.Stop();
+        _aircraftTimer?.Stop();
+        PowerService.ReleaseKeepAwake();
+    }
+
+    public void SaveSettings()
+    {
+        Settings.Normalize();
+        _storage.WriteText("settings.json", Settings.ToJson());
+        ApplyPowerPolicy();
+        UpdateThemeAndDimming(DateTimeOffset.Now);
+        RestartPhotoTimer();
+        NotifyAll();
+    }
+
+    public void NavigateTo(string screenId, bool isManual)
+    {
+        if (!ScheduleLogic.AllScreens.Contains(screenId)) return;
+        CurrentScreen = screenId;
+        Settings.Screen = screenId;
+        if (isManual)
+        {
+            _manualHoldUntil = DateTimeOffset.Now.AddMinutes(30);
+        }
+        _storage.WriteText("settings.json", Settings.ToJson());
+        ScreenChanged?.Invoke(screenId);
+        NotifyChanged(nameof(CurrentScreen));
+        StateRefreshed?.Invoke();
+
+        if (IsStarLayerVisible())
+        {
+            _ = RefreshAircraftAsync(fromEntry: true);
+        }
+    }
+
+    public void CycleScreen(int dir) => NavigateTo(ScheduleLogic.CycleScreen(CurrentScreen, dir), isManual: true);
+
+    public void RequestFullScreen(bool enable)
+    {
+        Settings.IsFullScreen = enable;
+        SaveSettings();
+        FullScreenRequested?.Invoke(enable);
+    }
+
+    public void AdvancePhoto()
+    {
+        Photos.Next(Settings.PhotoDirectory);
+        StateRefreshed?.Invoke();
+    }
+
+    public void TogglePhotoPause()
+    {
+        Settings.PhotoPaused = !Settings.PhotoPaused;
+        SaveSettings();
+        RestartPhotoTimer();
+        StateRefreshed?.Invoke();
+    }
+
+    public bool IsEffectiveBatteryMode() => Settings.PowerMode switch
+    {
+        "battery" => true,
+        "mains" => false,
+        _ => PowerStatus.HasBattery && !PowerStatus.IsOnAcPower,
+    };
+
+    public bool AllowExternalFetch => !Settings.UltraLowPower;
+
+    public bool IsStarLayerVisible() =>
+        CurrentScreen == "starchart"
+        || (CurrentScreen == "home" && Settings.HomeContent == "star");
+
+    public async Task RefreshAllAsync(bool force)
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            var profile = CurrentProfile;
+            bool allowFetch = AllowExternalFetch;
+
+            var weatherTask = _network.LoadWeatherAsync(profile, force, allowFetch);
+            var issTask = _network.LoadIssTleAsync(allowFetch);
+            var satTask = Settings.StarSatellites ? _network.LoadSatellitesAsync(allowFetch) : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
+            var calTask = _network.LoadCalendarsAsync(Settings, force, allowFetch);
+
+            await Task.WhenAll(weatherTask, issTask, satTask, calTask);
+
+            var snapshot = weatherTask.Result;
+            bool hasNewWarning = false;
+            var currentCodes = snapshot.Warnings.Select(w => w.Code).ToList();
+            if (_hasInitialWarningBaseline && currentCodes.Count > 0)
+            {
+                hasNewWarning = ScheduleLogic.HasNewWarning(_knownWarningCodes, currentCodes);
+            }
+            _knownWarningCodes.Clear();
+            foreach (var c in currentCodes) _knownWarningCodes.Add(c);
+            _hasInitialWarningBaseline = true;
+            Weather = snapshot;
+
+            var issTle = issTask.Result;
+            NextIssPass = issTle is not null
+                ? TlePropagator.FindNextIssPass(issTle, DateTimeOffset.Now, profile.Latitude, profile.Longitude)
+                : null;
+            SatelliteEntries = satTask.Result;
+
+            var calResult = calTask.Result;
+            CalendarEvents = calResult.Events;
+            CalendarFetchedAt = calResult.FetchedAt;
+            CalendarError = calResult.Error;
+
+            if (force || !_lastSwitchBotFetchAt.HasValue || (DateTimeOffset.Now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds)
+            {
+                SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch);
+                _lastSwitchBotFetchAt = DateTimeOffset.Now;
+            }
+
+            if (IsStarLayerVisible())
+            {
+                await RefreshAircraftAsync(fromEntry: true);
+            }
+
+            if (hasNewWarning && CurrentScreen != "home")
+            {
+                StatusMessage = "新しい警報・注意報が発表されたためホームへ切り替えました。";
+                NavigateTo("home", isManual: false);
+            }
+            else
+            {
+                StatusMessage = snapshot.IsStale ? $"天気更新失敗（前回値表示）: {snapshot.ErrorMessage}" : null;
+            }
+
+            SampleBatteryIfDue();
+            UpdateThemeAndDimming(DateTimeOffset.Now);
+            NotifyAll();
+        }
+        catch (Exception ex)
+        {
+            _storage.AppendLog($"[更新エラー] {ex}");
+            StatusMessage = $"更新中にエラーが発生しました: {ex.Message}";
+            NotifyAll();
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    public async Task RefreshAircraftAsync(bool fromEntry)
+    {
+        if (!Settings.StarAircraft || !AllowExternalFetch || !IsStarLayerVisible())
+        {
+            if (!Settings.StarAircraft)
+            {
+                AircraftList = Array.Empty<AircraftInfo>();
+                AircraftFetchedAt = null;
+                AircraftIsStale = false;
+            }
+            return;
+        }
+
+        if (!fromEntry && AircraftFetchedAt.HasValue)
+        {
+            double interval = IsEffectiveBatteryMode() ? 900 : AircraftFilter.PollIntervalSeconds;
+            if ((DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds < interval)
+            {
+                return;
+            }
+        }
+
+        var profile = CurrentProfile;
+        var (list, fetchedAt, _) = await _network.FetchAircraftAsync(profile.Latitude, profile.Longitude, AllowExternalFetch);
+        if (list is not null)
+        {
+            AircraftList = list;
+            AircraftFetchedAt = fetchedAt;
+            AircraftIsStale = false;
+        }
+        else if (AircraftFetchedAt.HasValue)
+        {
+            double age = (DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds;
+            if (age <= AircraftFilter.StaleMaxAgeSeconds)
+            {
+                AircraftIsStale = true;
+            }
+            else
+            {
+                AircraftList = Array.Empty<AircraftInfo>();
+                AircraftIsStale = true;
+            }
+        }
+        NotifyChanged(nameof(AircraftList));
+        StateRefreshed?.Invoke();
+    }
+
+    public IReadOnlyList<BatterySample> LoadBatteryHistory() =>
+        BatteryHistoryStore.ParseCsv(_storage.ReadText("battery_history.csv"));
+
+    public IReadOnlyList<TemperatureSample> LoadTemperatureHistory() =>
+        SwitchBotSigner.ParseHistoryCsv(_storage.ReadText("temperature_history.csv"));
+
+    public string GetHomeSwitchBotSummary()
+    {
+        if (!Settings.SwitchBotEnabled || SwitchBotReadings.Count == 0)
+        {
+            return string.Empty;
+        }
+        var target = !string.IsNullOrEmpty(Settings.SwitchBotHomeDeviceId)
+            ? SwitchBotReadings.FirstOrDefault(r => r.DeviceId == Settings.SwitchBotHomeDeviceId) ?? SwitchBotReadings[0]
+            : SwitchBotReadings[0];
+        if (!target.TemperatureC.HasValue)
+        {
+            return $"{target.Label}: 取得不可";
+        }
+        string hum = target.HumidityPercent.HasValue ? $" / {target.HumidityPercent.Value:F0}%" : string.Empty;
+        return $"{target.Label}: {target.TemperatureC.Value:F1}℃{hum}";
+    }
+
+    private async Task OnTickAsync()
+    {
+        try
+        {
+            var now = DateTimeOffset.Now;
+            PowerStatus = PowerService.GetStatus();
+            ApplyPowerPolicy();
+            SampleBatteryIfDue();
+            UpdateThemeAndDimming(now);
+            UpdateBurnInShift(now);
+
+            // 自動切替（超省電力中または手動切替後30分は維持）
+            if (Settings.AutoSwitch && !Settings.UltraLowPower
+                && (!_manualHoldUntil.HasValue || now >= _manualHoldUntil.Value))
+            {
+                var profile = CurrentProfile;
+                var sun = AstronomyCalculator.GetSunEvents(
+                    profile.Latitude,
+                    profile.Longitude,
+                    AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day));
+                DateTimeOffset? dusk = sun.AstronomicalDuskJd.HasValue
+                    ? AstronomyCalculator.JdToDateTimeOffset(sun.AstronomicalDuskJd.Value).ToOffset(now.Offset)
+                    : null;
+                string target = ScheduleLogic.GetAutoScreen(now.Hour, now, dusk);
+                if (target != CurrentScreen)
+                {
+                    NavigateTo(target, isManual: false);
+                }
+            }
+
+            // 定期再取得
+            bool weatherDue = Weather?.ForecastFetchedAt is null
+                || (DateTimeOffset.UtcNow - Weather.ForecastFetchedAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds;
+            bool sbDue = Settings.SwitchBotEnabled
+                && (!_lastSwitchBotFetchAt.HasValue || (now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds);
+            if (AllowExternalFetch && (weatherDue || sbDue))
+            {
+                await RefreshAllAsync(force: false);
+            }
+            else
+            {
+                NotifyAll();
+            }
+        }
+        finally
+        {
+            ScheduleNextTick();
+        }
+    }
+
+    private void OnPhotoTimerTick()
+    {
+        if (Settings.PhotoPaused || Settings.UltraLowPower) return;
+        if (CurrentScreen == "home" && Settings.HomeContent == "photo")
+        {
+            Photos.Next(Settings.PhotoDirectory);
+            StateRefreshed?.Invoke();
+        }
+    }
+
+    private void ScheduleNextTick()
+    {
+        if (_tickTimer is null) return;
+        bool slowMode = Settings.UltraLowPower || IsEffectiveBatteryMode();
+        double seconds = slowMode ? 900.0 : ScheduleLogic.SecondsToNextMinute(DateTimeOffset.Now);
+        _tickTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _tickTimer.Start();
+    }
+
+    private void RestartPhotoTimer()
+    {
+        if (_photoTimer is null) return;
+        _photoTimer.Stop();
+        if (Settings.PhotoPaused || Settings.UltraLowPower) return;
+        _photoTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(Settings.PhotoIntervalSeconds, 30, 7200));
+        _photoTimer.Start();
+    }
+
+    private void ApplyPowerPolicy()
+    {
+        bool keepAwake = !Settings.UltraLowPower && !IsEffectiveBatteryMode();
+        PowerService.SetKeepAwake(keepAwake);
+    }
+
+    private void UpdateThemeAndDimming(DateTimeOffset now)
+    {
+        IsDarkTheme = Settings.Theme switch
+        {
+            "light" => false,
+            "auto" => ComputeAutoIsDark(now),
+            _ => true,
+        };
+        DimOverlayOpacity = ScheduleLogic.CalculateDimOverlayOpacity(
+            Settings.Brightness, Settings.NightDim, now.Hour, Settings.UltraLowPower);
+    }
+
+    private bool ComputeAutoIsDark(DateTimeOffset now)
+    {
+        var profile = CurrentProfile;
+        var sun = AstronomyCalculator.GetSunEvents(
+            profile.Latitude,
+            profile.Longitude,
+            AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day));
+        if (!sun.SunriseJd.HasValue || !sun.SunsetJd.HasValue) return true;
+        double jdNow = AstronomyCalculator.JdFromDateTimeOffset(now);
+        return jdNow < sun.SunriseJd.Value || jdNow >= sun.SunsetJd.Value;
+    }
+
+    private void UpdateBurnInShift(DateTimeOffset now)
+    {
+        if (_lastShiftAt.HasValue && (now - _lastShiftAt.Value).TotalMinutes < 30) return;
+        _lastShiftAt = now;
+        _shiftPhase = (_shiftPhase + 1) % 4;
+        (ShiftOffsetX, ShiftOffsetY) = _shiftPhase switch
+        {
+            1 => (1, 0),
+            2 => (1, 1),
+            3 => (0, 1),
+            _ => (0, 0),
+        };
+    }
+
+    private void SampleBatteryIfDue()
+    {
+        if (!PowerStatus.HasBattery || !PowerStatus.Percent.HasValue) return;
+        var now = DateTimeOffset.UtcNow;
+        if (_lastBatterySampleAt.HasValue && (now - _lastBatterySampleAt.Value).TotalSeconds < BatteryHistoryStore.SampleIntervalSeconds)
+        {
+            return;
+        }
+        _lastBatterySampleAt = now;
+        var list = BatteryHistoryStore.ParseCsv(_storage.ReadText("battery_history.csv")).ToList();
+        list.Add(new BatterySample(now.ToUnixTimeSeconds(), PowerStatus.Percent.Value, PowerStatus.IsCharging, Settings.UltraLowPower));
+        _storage.WriteText("battery_history.csv", BatteryHistoryStore.FormatCsv(list, now.ToUnixTimeSeconds()));
+    }
+
+    private void NotifyAll()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        StateRefreshed?.Invoke();
+    }
+
+    private void NotifyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}

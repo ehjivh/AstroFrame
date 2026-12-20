@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AstroFrame.App.Views.WeatherView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
+
+    <ScrollViewer Padding="18" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="12">
+            <Grid>
+                <TextBlock x:Name="HeaderText" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
+                <TextBlock x:Name="SourceText" FontSize="12" Opacity="0.75" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+
+            <Border x:Name="StaleBanner" Background="#78350F" CornerRadius="8" Padding="12,8" Visibility="Collapsed">
+                <TextBlock x:Name="StaleText" Foreground="#FEF3C7" FontSize="14" TextWrapping="Wrap" />
+            </Border>
+
+            <Border x:Name="WarningBanner" Background="#822020" CornerRadius="8" Padding="12,8" Visibility="Collapsed">
+                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+            </Border>
+
+            <Border x:Name="SwitchBotPanel" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="12" Visibility="Collapsed">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="SwitchBot 実測（全台）" FontSize="16" FontWeight="Bold" />
+                    <TextBlock x:Name="SwitchBotAllText" FontSize="14" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- 今日・明日 -->
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <canvas:CanvasControl x:Name="TodayIconCanvas" Width="80" Height="80" Draw="OnTodayIconDraw" />
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="今日" FontSize="18" FontWeight="Bold" />
+                            <TextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="90" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <canvas:CanvasControl x:Name="TomorrowIconCanvas" Width="80" Height="80" Draw="OnTomorrowIconDraw" />
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="明日" FontSize="18" FontWeight="Bold" />
+                            <TextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 週間予報 -->
+            <Border CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="週間予報" FontSize="18" FontWeight="Bold" />
+                    <TextBlock x:Name="WeeklyText" FontSize="14" FontFamily="Consolas" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

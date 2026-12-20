@@ -1,0 +1,498 @@
+using System.Numerics;
+using AstroFrame.Core.Aircraft;
+using AstroFrame.Core.Astronomy;
+using AstroFrame.Core.Models;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
+using Microsoft.Graphics.Canvas.Text;
+using Windows.UI;
+
+namespace AstroFrame.App.Rendering;
+
+/// <summary>
+/// 星図（今の空）・黄道図・太陽系図を Win2D で描画する。
+/// 今の空: 天頂中心・地平線外周・北上・東左、高度円・方位線は点線、地平線は太い実線。
+/// </summary>
+public static class StarChartRenderer
+{
+    public static void DrawCurrentSky(
+        CanvasDrawingSession ds,
+        float width,
+        float height,
+        LocationProfile profile,
+        DateTimeOffset now,
+        bool showLabels,
+        bool showLines,
+        IssPass? issPass,
+        IReadOnlyList<SatelliteEntry> satelliteEntries,
+        bool showSatellites,
+        IReadOnlyList<AircraftInfo> aircraftList,
+        bool showAircraft,
+        DateTimeOffset? aircraftFetchedAt,
+        bool aircraftStale,
+        ThemePalette palette)
+    {
+        try
+        {
+            float cx = width / 2f;
+            float cy = height / 2f;
+            float radius = Math.Max(40f, Math.Min(width, height) / 2f - 44f);
+            double jd = AstronomyCalculator.JdFromDateTimeOffset(now);
+
+            var dotted = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dot };
+            var labelFormat = new CanvasTextFormat { FontSize = 13f, FontFamily = "Yu Gothic UI" };
+            var boldFormat = new CanvasTextFormat { FontSize = 14f, FontFamily = "Yu Gothic UI", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+            var dirFormat = new CanvasTextFormat { FontSize = 16f, FontFamily = "Yu Gothic UI", FontWeight = Microsoft.UI.Text.FontWeights.Bold };
+
+            // 方位線（30度ごと・点線）
+            for (int az = 0; az < 360; az += 30)
+            {
+                double a = az * Math.PI / 180.0;
+                ds.DrawLine(cx, cy, cx - (float)(radius * Math.Sin(a)), cy - (float)(radius * Math.Cos(a)), palette.Line, 1.0f, dotted);
+            }
+            // 高度円（30度・60度・点線）
+            ds.DrawCircle(cx, cy, radius * 2f / 3f, palette.Line, 1.0f, dotted);
+            ds.DrawCircle(cx, cy, radius / 3f, palette.Line, 1.0f, dotted);
+            // 地平線（太い実線）
+            ds.DrawCircle(cx, cy, radius, palette.Foreground, 2.8f);
+
+            // 方位ラベル（北上・東左・南下・西右）
+            DrawCenteredText(ds, "北", cx, cy - radius - 26f, dirFormat, palette.Foreground);
+            DrawCenteredText(ds, "南", cx, cy + radius + 8f, dirFormat, palette.Foreground);
+            ds.DrawText("東", cx - radius - 26f, cy - 10f, palette.Foreground, dirFormat);
+            ds.DrawText("西", cx + radius + 10f, cy - 10f, palette.Foreground, dirFormat);
+
+            // 恒星投影
+            var catalog = StarCatalog.Default;
+            var projected = new Dictionary<int, (float X, float Y, double Alt, double Mag)>();
+            for (int i = 0; i < catalog.Stars.Count; i++)
+            {
+                var star = catalog.Stars[i];
+                var h = AstronomyCalculator.EquatorialToHorizontal(star.RaDeg, star.DecDeg, jd, profile.Latitude, profile.Longitude);
+                if (h.AltitudeDeg < -2.0) continue;
+                var (x, y) = StarCatalog.ProjectAltAz(h.AltitudeDeg, h.AzimuthDeg, cx, cy, radius);
+                projected[i] = ((float)x, (float)y, h.AltitudeDeg, star.Mag);
+            }
+
+            // 日本式星座線（藤井結び）
+            var centroids = new Dictionary<string, (double X, double Y, double Alt, int N)>(StringComparer.Ordinal);
+            foreach (var seg in catalog.Segments)
+            {
+                if (!projected.TryGetValue(seg.StartIndex, out var a) || !projected.TryGetValue(seg.EndIndex, out var b))
+                {
+                    continue;
+                }
+                if (showLines)
+                {
+                    ds.DrawLine(a.X, a.Y, b.X, b.Y, palette.Faint, 1.0f);
+                }
+                centroids.TryGetValue(seg.Constellation, out var c);
+                centroids[seg.Constellation] = (c.X + a.X + b.X, c.Y + a.Y + b.Y, c.Alt + a.Alt + b.Alt, c.N + 2);
+            }
+
+            // 恒星描画
+            foreach (var p in projected.Values)
+            {
+                float r = p.Mag < 0 ? 3.8f : p.Mag < 1 ? 3.2f : p.Mag < 2 ? 2.5f : p.Mag < 3 ? 2.0f : 1.4f;
+                ds.FillCircle(p.X, p.Y, r, palette.Foreground);
+            }
+
+            if (showLabels)
+            {
+                foreach (var (abbr, c) in centroids)
+                {
+                    if (c.N >= 4 && c.Alt / c.N > 15.0 && catalog.ConstellationNames.TryGetValue(abbr, out var name))
+                    {
+                        DrawCenteredText(ds, name, (float)(c.X / c.N), (float)(c.Y / c.N) - 8f, labelFormat, palette.Subtext);
+                    }
+                }
+                foreach (var bright in catalog.BrightStars)
+                {
+                    if (bright.Mag < 1.5 && projected.TryGetValue(bright.StarIndex, out var p) && p.Alt > 10.0)
+                    {
+                        ds.DrawText(bright.NameJa, p.X + 6f, p.Y - 8f, palette.Foreground, labelFormat);
+                    }
+                }
+            }
+
+            // ISS 次回可視通過経路
+            if (issPass is not null && issPass.Path.Count > 0)
+            {
+                Vector2? prev = null;
+                foreach (var aa in issPass.Path)
+                {
+                    var (px, py) = StarCatalog.ProjectAltAz(aa.AltitudeDeg, aa.AzimuthDeg, cx, cy, radius);
+                    var cur = new Vector2((float)px, (float)py);
+                    if (prev.HasValue)
+                    {
+                        ds.DrawLine(prev.Value, cur, palette.Accent, 2.0f);
+                    }
+                    ds.FillCircle(cur, 2.4f, palette.Accent);
+                    prev = cur;
+                }
+                if (prev.HasValue && showLabels)
+                {
+                    ds.DrawText($"ISS {issPass.StartTime:HH:mm}", prev.Value.X + 8f, prev.Value.Y - 8f, palette.Accent, boldFormat);
+                }
+            }
+
+            // 太陽
+            var sun = AstronomyCalculator.GetSunPosition(jd);
+            var sunH = AstronomyCalculator.EquatorialToHorizontal(sun.RaDeg, sun.DecDeg, jd, profile.Latitude, profile.Longitude);
+            if (sunH.AltitudeDeg >= -2.0)
+            {
+                var (sx, sy) = StarCatalog.ProjectAltAz(sunH.AltitudeDeg, sunH.AzimuthDeg, cx, cy, radius);
+                ds.FillCircle((float)sx, (float)sy, 9f, Color.FromArgb(255, 250, 200, 80));
+                if (showLabels)
+                {
+                    ds.DrawText("太陽", (float)sx + 12f, (float)sy - 8f, palette.Foreground, boldFormat);
+                }
+            }
+
+            // 月
+            var moon = AstronomyCalculator.GetMoonPosition(jd);
+            var moonH = AstronomyCalculator.EquatorialToHorizontal(moon.RaDeg, moon.DecDeg, jd, profile.Latitude, profile.Longitude);
+            if (moonH.AltitudeDeg >= -2.0)
+            {
+                var (mx, my) = StarCatalog.ProjectAltAz(moonH.AltitudeDeg, moonH.AzimuthDeg, cx, cy, radius);
+                var phase = AstronomyCalculator.GetMoonPhase(jd);
+                MoonRenderer.Draw(ds, (float)mx, (float)my, 11f, phase.Illumination, phase.IsWaxing, palette);
+                if (showLabels)
+                {
+                    ds.DrawText("月", (float)mx + 14f, (float)my - 8f, palette.Foreground, boldFormat);
+                }
+            }
+
+            // 惑星
+            var planetColor = Color.FromArgb(255, 255, 210, 130);
+            foreach (var key in AstronomyCalculator.PlanetKeys)
+            {
+                var pos = AstronomyCalculator.GetPlanetPosition(key, jd);
+                var h = AstronomyCalculator.EquatorialToHorizontal(pos.RaDeg, pos.DecDeg, jd, profile.Latitude, profile.Longitude);
+                if (h.AltitudeDeg < -2.0) continue;
+                var (px, py) = StarCatalog.ProjectAltAz(h.AltitudeDeg, h.AzimuthDeg, cx, cy, radius);
+                ds.DrawRectangle((float)px - 4f, (float)py - 4f, 8f, 8f, planetColor, 1.8f);
+                ds.FillRectangle((float)px - 2f, (float)py - 2f, 4f, 4f, palette.Background);
+                if (showLabels)
+                {
+                    ds.DrawText(pos.NameJa, (float)px + 8f, (float)py - 8f, planetColor, boldFormat);
+                }
+            }
+
+            // 人工衛星レイヤー（既定 ON、太陽高度 -6°未満、仰角 10°以上、ISS 除外）
+            if (showSatellites && satelliteEntries.Count > 0)
+            {
+                var satColor = Color.FromArgb(255, 130, 230, 190);
+                var visibleSats = TlePropagator.GetVisibleSatellites(
+                    satelliteEntries, now.ToUnixTimeSeconds(), profile.Latitude, profile.Longitude);
+                foreach (var sat in visibleSats)
+                {
+                    var (sx, sy) = StarCatalog.ProjectAltAz(sat.AltitudeDeg, sat.AzimuthDeg, cx, cy, radius);
+                    float x = (float)sx, y = (float)sy;
+                    const float d = 6.5f;
+                    ds.DrawLine(x, y - d, x + d, y, satColor, 1.6f);
+                    ds.DrawLine(x + d, y, x, y + d, satColor, 1.6f);
+                    ds.DrawLine(x, y + d, x - d, y, satColor, 1.6f);
+                    ds.DrawLine(x - d, y, x, y - d, satColor, 1.6f);
+                    ds.FillCircle(x, y, 1.5f, satColor);
+                    if (showLabels)
+                    {
+                        ds.DrawText(sat.Name, x + d + 5f, y - 8f, satColor, labelFormat);
+                    }
+                }
+            }
+
+            // 飛行機レイヤー（既定 OFF）
+            if (showAircraft)
+            {
+                var acColor = Color.FromArgb(255, 255, 165, 120);
+                foreach (var ac in aircraftList)
+                {
+                    var (ax, ay) = StarCatalog.ProjectAltAz(ac.ElevationDeg, ac.AzimuthDeg, cx, cy, radius);
+                    float x = (float)ax, y = (float)ay;
+                    double trk = (ac.TrackDeg ?? ac.AzimuthDeg) * Math.PI / 180.0;
+                    float vx = (float)(-Math.Sin(trk)), vy = (float)(-Math.Cos(trk));
+                    float px2 = -vy, py2 = vx;
+                    const float len = 10f, wing = 7f;
+                    var tip = new Vector2(x + vx * len, y + vy * len);
+                    var left = new Vector2(x - vx * wing + px2 * wing, y - vy * wing + py2 * wing);
+                    var right = new Vector2(x - vx * wing - px2 * wing, y - vy * wing - py2 * wing);
+                    var tail = new Vector2(x - vx * wing * 0.6f, y - vy * wing * 0.6f);
+                    ds.DrawLine(tip, left, acColor, 1.8f);
+                    ds.DrawLine(tip, right, acColor, 1.8f);
+                    ds.DrawLine(tail, tip, acColor, 1.5f);
+                    if (showLabels)
+                    {
+                        ds.DrawText(AircraftFilter.FormatLabel(ac), x + 11f, y - 8f, acColor, boldFormat);
+                    }
+                }
+                if (aircraftFetchedAt.HasValue)
+                {
+                    string staleText = aircraftStale ? " 前回値" : string.Empty;
+                    ds.DrawText($"AC {aircraftFetchedAt.Value:HH:mm}{staleText}", cx - radius, cy + radius + 10f, palette.Subtext, labelFormat);
+                }
+            }
+        }
+        catch
+        {
+            // 描画例外でアプリ全体を落とさない
+        }
+    }
+
+    public static void DrawEclipticChart(
+        CanvasDrawingSession ds,
+        float width,
+        float height,
+        LocationProfile profile,
+        DateTimeOffset now,
+        bool showLabels,
+        bool showLines,
+        ThemePalette palette)
+    {
+        try
+        {
+            double todayMidnight = AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day);
+            var sunToday = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, todayMidnight);
+            var sunTomorrow = AstronomyCalculator.GetSunEvents(profile.Latitude, profile.Longitude, todayMidnight + 1.0);
+
+            var panels = new List<(string Title, double Jd)>();
+            if (sunToday.SunsetJd.HasValue)
+            {
+                panels.Add(("日の入30分後", sunToday.SunsetJd.Value + 30.0 / 1440.0));
+            }
+            if (sunTomorrow.SunriseJd.HasValue)
+            {
+                panels.Add(("日の出30分前", sunTomorrow.SunriseJd.Value - 30.0 / 1440.0));
+            }
+            if (panels.Count == 0) return;
+
+            float gap = 16f;
+            float panelH = (height - gap * (panels.Count + 1)) / panels.Count;
+            var titleFormat = new CanvasTextFormat { FontSize = 16f, FontFamily = "Yu Gothic UI", FontWeight = Microsoft.UI.Text.FontWeights.Bold };
+            var labelFormat = new CanvasTextFormat { FontSize = 12f, FontFamily = "Yu Gothic UI" };
+
+            for (int pi = 0; pi < panels.Count; pi++)
+            {
+                var (title, jd) = panels[pi];
+                float top = gap + pi * (panelH + gap);
+                float headerH = 34f;
+                float plotX = 48f;
+                float plotW = Math.Max(100f, width - plotX - 24f);
+                float plotY = top + headerH;
+                float plotH = Math.Max(80f, panelH - headerH - 30f);
+
+                var sun = AstronomyCalculator.GetSunPosition(jd);
+                var sunH = AstronomyCalculator.EquatorialToHorizontal(sun.RaDeg, sun.DecDeg, jd, profile.Latitude, profile.Longitude);
+                double centerAz = sunH.AzimuthDeg;
+                var localTime = AstronomyCalculator.JdToDateTimeOffset(jd).ToOffset(now.Offset);
+
+                ds.DrawText($"{title}　{localTime:MM/dd HH:mm}（中心方位 {centerAz:F0}°・{profile.Label}）", 12f, top + 6f, palette.Foreground, titleFormat);
+                ds.DrawLine(plotX, plotY + plotH, plotX + plotW, plotY + plotH, palette.Foreground, 2.0f);
+
+                for (int alt = 10; alt <= 50; alt += 10)
+                {
+                    float y = plotY + plotH - alt / 50f * plotH;
+                    ds.DrawLine(plotX, y, plotX + plotW, y, palette.Line, 1.0f);
+                    ds.DrawText($"{alt}°", 8f, y - 8f, palette.Subtext, labelFormat);
+                }
+                for (int d = -60; d <= 60; d += 15)
+                {
+                    float x = plotX + (d + 60) / 120f * plotW;
+                    ds.DrawLine(x, plotY, x, plotY + plotH, palette.Line, 1.0f);
+                }
+                for (double az = Math.Ceiling((centerAz - 60) / 22.5) * 22.5; az <= centerAz + 60; az += 22.5)
+                {
+                    double d = ((az - centerAz + 540.0) % 360.0) - 180.0;
+                    float x = plotX + (float)((d + 60.0) / 120.0 * plotW);
+                    DrawCenteredText(ds, AstronomyCalculator.AzimuthNameJa((az + 360) % 360), x, plotY + plotH + 6f, labelFormat, palette.Subtext);
+                }
+
+                bool TryProject(double ra, double dec, out float x, out float y, out double alt)
+                {
+                    var h = AstronomyCalculator.EquatorialToHorizontal(ra, dec, jd, profile.Latitude, profile.Longitude);
+                    double d = ((h.AzimuthDeg - centerAz + 540.0) % 360.0) - 180.0;
+                    alt = h.AltitudeDeg;
+                    if (d < -62 || d > 62 || alt < -3 || alt > 52)
+                    {
+                        x = y = 0;
+                        return false;
+                    }
+                    x = plotX + (float)((d + 60.0) / 120.0 * plotW);
+                    y = plotY + plotH - (float)(Math.Max(alt, 0.0) / 50.0 * plotH);
+                    return true;
+                }
+
+                // 黄道線
+                Vector2? prevEcl = null;
+                for (int lam = 0; lam <= 360; lam += 2)
+                {
+                    var pt = AstronomyCalculator.GetEclipticPoint(lam, jd);
+                    if (TryProject(pt.RaDeg, pt.DecDeg, out float x, out float y, out _))
+                    {
+                        var cur = new Vector2(x, y);
+                        if (prevEcl.HasValue)
+                        {
+                            ds.DrawLine(prevEcl.Value, cur, palette.Subtext, 2.0f);
+                        }
+                        prevEcl = cur;
+                    }
+                    else
+                    {
+                        prevEcl = null;
+                    }
+                }
+
+                // 恒星と星座線
+                var catalog = StarCatalog.Default;
+                var proj = new Dictionary<int, (float X, float Y)>();
+                for (int i = 0; i < catalog.Stars.Count; i++)
+                {
+                    var st = catalog.Stars[i];
+                    if (TryProject(st.RaDeg, st.DecDeg, out float x, out float y, out _))
+                    {
+                        proj[i] = (x, y);
+                    }
+                }
+                if (showLines)
+                {
+                    foreach (var seg in catalog.Segments)
+                    {
+                        if (proj.TryGetValue(seg.StartIndex, out var a) && proj.TryGetValue(seg.EndIndex, out var b))
+                        {
+                            ds.DrawLine(a.X, a.Y, b.X, b.Y, palette.Faint, 1.0f);
+                        }
+                    }
+                }
+                foreach (var (idx, p) in proj)
+                {
+                    float r = catalog.Stars[idx].Mag < 2 ? 2.5f : 1.5f;
+                    ds.FillCircle(p.X, p.Y, r, palette.Foreground);
+                }
+
+                // 月
+                var moon = AstronomyCalculator.GetMoonPosition(jd);
+                if (TryProject(moon.RaDeg, moon.DecDeg, out float mx, out float my, out _))
+                {
+                    var phase = AstronomyCalculator.GetMoonPhase(jd);
+                    MoonRenderer.Draw(ds, mx, my, 10f, phase.Illumination, phase.IsWaxing, palette);
+                    ds.DrawText("月", mx + 12f, my - 8f, palette.Foreground, labelFormat);
+                }
+
+                // 惑星
+                var planetColor = Color.FromArgb(255, 255, 210, 130);
+                foreach (var key in AstronomyCalculator.PlanetKeys)
+                {
+                    var pos = AstronomyCalculator.GetPlanetPosition(key, jd);
+                    if (TryProject(pos.RaDeg, pos.DecDeg, out float x, out float y, out double alt) && alt > -1.0)
+                    {
+                        ds.FillCircle(x, y, 5f, planetColor);
+                        if (showLabels)
+                        {
+                            ds.DrawText(pos.NameJa, x + 7f, y - 16f, planetColor, labelFormat);
+                        }
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // 無視
+        }
+    }
+
+    public static void DrawSolarSystem(
+        CanvasDrawingSession ds,
+        float width,
+        float height,
+        DateTimeOffset now,
+        bool showLabels,
+        bool embedded,
+        ThemePalette palette)
+    {
+        try
+        {
+            double jd = AstronomyCalculator.JdFromDateTimeOffset(now);
+            float cx = embedded ? width / 2f : width * 0.40f;
+            float cy = height / 2f;
+            float maxR = Math.Max(40f, Math.Min(height, embedded ? width : width * 0.72f) / 2f - 28f);
+            float OrbitRadius(double au) => maxR * (float)Math.Sqrt(au / 30.1);
+
+            var specs = new (string Key, float Size, Color Color, bool Ring)[]
+            {
+                ("mercury", 4f, Color.FromArgb(255, 190, 190, 190), false),
+                ("venus", 6f, Color.FromArgb(255, 240, 215, 160), false),
+                ("earth", 6.5f, Color.FromArgb(255, 100, 175, 255), false),
+                ("mars", 5.5f, Color.FromArgb(255, 235, 120, 95), false),
+                ("jupiter", 11f, Color.FromArgb(255, 220, 185, 145), false),
+                ("saturn", 9.5f, Color.FromArgb(255, 235, 215, 160), true),
+                ("uranus", 7.5f, Color.FromArgb(255, 150, 220, 230), false),
+                ("neptune", 7.5f, Color.FromArgb(255, 110, 145, 240), false),
+            };
+
+            var labelFormat = new CanvasTextFormat { FontSize = 13f, FontFamily = "Yu Gothic UI" };
+            var titleFormat = new CanvasTextFormat { FontSize = 14f, FontFamily = "Yu Gothic UI", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+
+            var positions = new List<(string Name, double R, double Lon, float Size, Color Color, bool Ring)>();
+            foreach (var sp in specs)
+            {
+                var pos = AstronomyCalculator.GetHeliocentric(sp.Key, jd);
+                ds.DrawCircle(cx, cy, OrbitRadius(pos.SemiMajorAxisAu), palette.Line, 1.0f);
+                positions.Add((pos.NameJa, pos.R, pos.LonDeg, sp.Size, sp.Color, sp.Ring));
+            }
+
+            // 太陽
+            ds.FillCircle(cx, cy, 12f, Color.FromArgb(255, 250, 200, 75));
+            if (showLabels)
+            {
+                DrawCenteredText(ds, "太陽", cx, cy + 14f, labelFormat, palette.Foreground);
+            }
+
+            float infoX = width * 0.78f;
+            float listY = 30f;
+            if (!embedded)
+            {
+                ds.DrawText($"{now:yyyy/MM/dd}", infoX, listY, palette.Subtext, labelFormat);
+                listY += 28f;
+            }
+
+            foreach (var p in positions)
+            {
+                float rp = OrbitRadius(p.R);
+                double rad = p.Lon * Math.PI / 180.0;
+                float x = cx + rp * (float)Math.Cos(rad);
+                float y = cy - rp * (float)Math.Sin(rad);
+                ds.FillCircle(x, y, p.Size, p.Color);
+                if (p.Ring)
+                {
+                    ds.DrawEllipse(x, y, p.Size * 1.9f, p.Size * 0.55f, p.Color, 1.6f);
+                }
+                if (showLabels)
+                {
+                    ds.DrawText(p.Name, x + p.Size + 5f, y - 8f, palette.Foreground, labelFormat);
+                }
+                if (!embedded)
+                {
+                    ds.DrawText(p.Name, infoX, listY, palette.Foreground, titleFormat);
+                    ds.DrawText($"{p.R:F2} AU", infoX + 74f, listY, palette.Subtext, labelFormat);
+                    listY += 28f;
+                }
+            }
+
+            if (!embedded)
+            {
+                ds.DrawText("軌道半径は √a 比例", infoX, listY + 12f, palette.Faint, labelFormat);
+            }
+        }
+        catch
+        {
+            // 無視
+        }
+    }
+
+    private static void DrawCenteredText(CanvasDrawingSession ds, string text, float cx, float y, CanvasTextFormat format, Color color)
+    {
+        using var layout = new CanvasTextLayout(ds, text, format, 200f, 40f);
+        float w = (float)layout.LayoutBounds.Width;
+        ds.DrawTextLayout(layout, cx - w / 2f, y, color);
+    }
+}

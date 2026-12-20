@@ -1,0 +1,90 @@
+using Windows.Storage;
+
+namespace AstroFrame.App.Services;
+
+/// <summary>
+/// アプリ更新や再インストールで消えにくいデータ領域（LocalState）への読み書きを担当する。
+/// 非パッケージ実行時は %LocalAppData%\AstroFrameWindows へフォールバックする。
+/// </summary>
+public sealed class StorageService
+{
+    public static StorageService Instance { get; } = new();
+
+    public string DataDirectory { get; }
+
+    private StorageService()
+    {
+        string dir;
+        try
+        {
+            dir = ApplicationData.Current.LocalFolder.Path;
+        }
+        catch
+        {
+            dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AstroFrameWindows");
+        }
+        DataDirectory = dir;
+        Directory.CreateDirectory(DataDirectory);
+    }
+
+    public string GetPath(string fileName) => Path.Combine(DataDirectory, fileName);
+
+    public string? ReadText(string fileName)
+    {
+        try
+        {
+            string path = GetPath(fileName);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public bool WriteText(string fileName, string content)
+    {
+        try
+        {
+            Directory.CreateDirectory(DataDirectory);
+            string path = GetPath(fileName);
+            string tmp = path + ".tmp";
+            File.WriteAllText(tmp, content);
+            File.Move(tmp, path, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public DateTimeOffset? GetLastWriteTime(string fileName)
+    {
+        try
+        {
+            string path = GetPath(fileName);
+            return File.Exists(path) ? new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void AppendLog(string message)
+    {
+        try
+        {
+            string path = GetPath("astroframe.log");
+            string line = $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}";
+            File.AppendAllText(path, line);
+        }
+        catch
+        {
+            // ログ書き込み失敗でアプリを落とさない
+        }
+    }
+}

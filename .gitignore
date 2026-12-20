@@ -1,0 +1,34 @@
+# ビルド成果物
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.log
+
+# MSIX / パッケージング成果物
+AppPackages/
+BundleArtifacts/
+dist/
+*.msix
+*.msixbundle
+*.msixupload
+*.appx
+*.appxbundle
+*.appxupload
+*.appinstaller
+
+# 証明書・秘密鍵（リポジトリに含めない）
+*.pfx
+*.cer
+*.p12
+*.key
+
+# ビルド時に自動生成されるプレースホルダ画像
+# 正式アイコンをローカルや別途配置する場合は除外解除せず運用するか個別に管理する
+src/AstroFrame.App/Assets/*.png
+src/AstroFrame.App/Assets/*.ico
+!src/AstroFrame.App/Assets/README.md

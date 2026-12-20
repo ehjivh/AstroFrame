@@ -1,0 +1,107 @@
+﻿<#
+.SYNOPSIS
+    AstroFrame for Windows の自己テスト・Release ビルド・MSIX 生成・署名を行うスクリプト。
+.PARAMETER PfxPath
+    署名に使用する PFX 証明書のパス。省略時、-CreateSelfSignedCert を指定すると一時自己署名証明書を生成する。
+.PARAMETER PfxPassword
+    PFX 証明書のパスワード。
+.PARAMETER CreateSelfSignedCert
+    CN=Tatsuki Yonezawa の自己署名証明書を dist/ に生成して署名する。
+#>
+param(
+    [string]$Configuration = "Release",
+    [string]$Platform = "x64",
+    [string]$PfxPath = "",
+    [string]$PfxPassword = "",
+    [switch]$CreateSelfSignedCert,
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$DistDir = Join-Path $RepoRoot "dist"
+New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
+
+Write-Host "=== 1. プレースホルダ画像の確認・生成 ==="
+& (Join-Path $PSScriptRoot "ensure-assets.ps1")
+
+if (-not $SkipTests) {
+    Write-Host "=== 2. AstroFrame.Core 自己テスト ==="
+    dotnet run --project (Join-Path $RepoRoot "tests\AstroFrame.Core.Tests\AstroFrame.Core.Tests.csproj") -c $Configuration
+    if ($LASTEXITCODE -ne 0) { throw "コア自己テストが失敗しました" }
+}
+
+Write-Host "=== 3. MSIX パッケージのビルド ($Configuration / $Platform) ==="
+$AppProj = Join-Path $RepoRoot "src\AstroFrame.App\AstroFrame.App.csproj"
+dotnet restore $AppProj -r win-x64
+if ($LASTEXITCODE -ne 0) { throw "restore に失敗しました" }
+
+dotnet build $AppProj `
+    -c $Configuration `
+    -p:Platform=$Platform `
+    -r win-x64 `
+    --no-restore `
+    -p:GenerateAppxPackageOnBuild=true `
+    -p:AppxPackageSigningEnabled=false `
+    -p:UapAppxPackageBuildMode=SideloadOnly `
+    -p:AppxPackageDir="$DistDir\AppPackages\"
+if ($LASTEXITCODE -ne 0) { throw "MSIX ビルドに失敗しました" }
+
+$MsixFile = Get-ChildItem -Path $DistDir -Recurse -Filter "*.msix" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $MsixFile) {
+    throw ".msix ファイルが見つかりません"
+}
+
+$OutMsix = Join-Path $DistDir $MsixFile.Name
+if ($MsixFile.FullName -ne $OutMsix) {
+    Copy-Item $MsixFile.FullName $OutMsix -Force
+}
+
+# 証明書の準備
+if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
+    Write-Host "=== 4. 自己署名証明書の生成（CN=Tatsuki Yonezawa） ==="
+    $Subject = "CN=Tatsuki Yonezawa"
+    $CertPassword = if ([string]::IsNullOrEmpty($PfxPassword)) { "AstroFrameTemp!" } else { $PfxPassword }
+    $SecurePass = ConvertTo-SecureString -String $CertPassword -Force -AsPlainText
+    $Cert = New-SelfSignedCertificate `
+        -Type Custom `
+        -Subject $Subject `
+        -KeyUsage DigitalSignature `
+        -FriendlyName "AstroFrame for Windows Self-Signed" `
+        -CertStoreLocation "Cert:\CurrentUser\My" `
+        -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}") `
+        -NotAfter (Get-Date).AddYears(3)
+
+    $PfxPath = Join-Path $DistDir "AstroFrameWindows.pfx"
+    $CerPath = Join-Path $DistDir "AstroFrameWindows.cer"
+    Export-PfxCertificate -Cert $Cert -FilePath $PfxPath -Password $SecurePass | Out-Null
+    Export-Certificate -Cert $Cert -FilePath $CerPath | Out-Null
+    $PfxPassword = $CertPassword
+    Write-Host "公開鍵証明書を出力しました: $CerPath"
+}
+
+if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
+    Write-Host "=== 5. signtool で MSIX へ署名 ==="
+    $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+    if (-not $SignTool) {
+        $KitsRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+        $SignTool = Get-ChildItem -Path $KitsRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $SignTool) {
+        throw "signtool.exe が見つかりません。Windows SDK を確認してください。"
+    }
+    $SignArgs = @("sign", "/fd", "SHA256", "/a", "/f", $PfxPath)
+    if (-not [string]::IsNullOrEmpty($PfxPassword)) {
+        $SignArgs += @("/p", $PfxPassword)
+    }
+    $SignArgs += $OutMsix
+    & $SignTool @SignArgs
+    if ($LASTEXITCODE -ne 0) { throw "signtool 署名に失敗しました" }
+    Write-Host "署名完了: $OutMsix"
+}
+else {
+    Write-Host "証明書が未指定のため未署名 MSIX を出力しました: $OutMsix"
+}

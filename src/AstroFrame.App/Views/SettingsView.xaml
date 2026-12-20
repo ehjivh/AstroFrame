@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AstroFrame.App.Views.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
+
+    <Grid Padding="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 左: 設定タブ -->
+        <Grid Grid.Column="0" Margin="0,0,18,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,10">
+                <Button Content="基本設定 (1)" Click="OnTabClick" Tag="1" />
+                <Button Content="表示・連携 (2)" Click="OnTabClick" Tag="2" />
+                <Button Content="ヘルプ (3)" Click="OnTabClick" Tag="3" />
+                <Button Content="電池履歴" Click="OnTabClick" Tag="4" />
+                <Button Content="気温履歴" Click="OnTabClick" Tag="5" />
+            </StackPanel>
+
+            <!-- 1ページ目: 基本設定 -->
+            <ScrollViewer x:Name="Page1Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="地点" FontWeight="SemiBold" />
+                    <ComboBox x:Name="ProfileCombo" HorizontalAlignment="Stretch" SelectionChanged="OnProfileChanged" />
+                    <StackPanel Margin="20,0,0,0" Spacing="6">
+                        <CheckBox x:Name="ManualCoordCheck" Content="緯度・経度を手動入力する" Click="OnBasicCheckClick" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="ManualLatBox" Header="緯度" Width="140" PlaceholderText="例: 35.68" />
+                            <TextBox x:Name="ManualLonBox" Header="経度" Width="140" PlaceholderText="例: 139.69" />
+                            <Button Content="座標を保存" VerticalAlignment="Bottom" Click="OnSaveManualCoordsClick" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="ホーム表示・写真" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <ComboBox x:Name="HomeContentCombo" HorizontalAlignment="Stretch" SelectionChanged="OnBasicComboChanged">
+                        <ComboBoxItem Content="写真" Tag="photo" />
+                        <ComboBoxItem Content="星図" Tag="star" />
+                        <ComboBoxItem Content="太陽系" Tag="solar" />
+                    </ComboBox>
+                    <StackPanel Margin="20,0,0,0" Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="PhotoDirBox" Header="写真フォルダ" Width="340" PlaceholderText="未指定（空なら星図を表示）" />
+                        <Button Content="保存" VerticalAlignment="Bottom" Click="OnSavePhotoDirClick" />
+                    </StackPanel>
+                    <StackPanel Margin="20,0,0,0" Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="写真送り間隔（分）" VerticalAlignment="Center" />
+                        <ComboBox x:Name="PhotoIntervalCombo" Width="120" SelectionChanged="OnBasicComboChanged">
+                            <ComboBoxItem Content="1分" Tag="60" />
+                            <ComboBoxItem Content="5分" Tag="300" />
+                            <ComboBoxItem Content="10分" Tag="600" />
+                            <ComboBoxItem Content="30分" Tag="1800" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <TextBlock Text="表示モード・電源" FontWeight="SemiBold" Margin="0,6,0,0" />
+                    <ComboBox x:Name="ThemeCombo" Header="表示モード" HorizontalAlignment="Stretch" SelectionChanged="OnBasicComboChanged">
+                        <ComboBoxItem Content="ダーク" Tag="dark" />
+                        <ComboBoxItem Content="ライト" Tag="light" />
+                        <ComboBoxItem Content="自動（日の出後はライト・日没後はダーク）" Tag="auto" />
+                    </ComboBox>
+                    <ComboBox x:Name="PowerModeCombo" Header="電源モード（スリープ抑止と更新間隔）" HorizontalAlignment="Stretch" SelectionChanged="OnBasicComboChanged">
+                        <ComboBoxItem Content="常時給電（毎分更新・スリープ抑止）" Tag="mains" />
+                        <ComboBoxItem Content="電池（15分更新・スリープ抑止解除）" Tag="battery" />
+                        <ComboBoxItem Content="自動（充電状態で切替）" Tag="auto" />
+                    </ComboBox>
+
+                    <CheckBox x:Name="StartFullScreenCheck" Content="起動時にフルスクリーンで開く" Click="OnBasicCheckClick" />
+                    <CheckBox x:Name="AutoSwitchCheck" Content="時間帯による自動切替（手動切替後は30分保持）" Click="OnBasicCheckClick" />
+                    <CheckBox x:Name="NightDimCheck" Content="深夜減光（23〜6時に減光オーバーレイを適用）" Click="OnBasicCheckClick" />
+                    <CheckBox x:Name="UltraLowPowerCheck" Content="超省電力（15分更新・外部取得停止・自動切替停止・減光強め）" Click="OnBasicCheckClick" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <CheckBox x:Name="AutostartCheck" Content="Windows 起動時に自動で開く" Click="OnAutostartClick" />
+                        <TextBlock x:Name="AutostartStatusText" VerticalAlignment="Center" FontSize="12" Opacity="0.75" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                        <Button Content="アップデート確認" Click="OnCheckUpdateClick" />
+                        <Button x:Name="OpenReleaseBtn" Content="リリースページを開く" Click="OnOpenReleaseClick" Visibility="Collapsed" />
+                    </StackPanel>
+                    <TextBlock x:Name="UpdateStatusText" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                    <TextBlock Text="※MSIX の自動更新は行いません。新しい版がある場合はリリースページから手動で導入してください。" FontSize="11" Opacity="0.65" TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 2ページ目: 表示・外部連携 -->
+            <ScrollViewer x:Name="Page2Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="BrightnessLabelText" Text="画面の明るさ（減光オーバーレイ）: 24 / 24" FontWeight="SemiBold" />
+                        <Slider x:Name="BrightnessSlider" Minimum="1" Maximum="24" StepFrequency="1" ValueChanged="OnBrightnessChanged" />
+                        <TextBlock Text="※OS の画面輝度は変更せず、アプリ前面の減光オーバーレイ不透明度を調整します。" FontSize="11" Opacity="0.65" />
+                    </StackPanel>
+
+                    <CheckBox x:Name="ClockAnalogCheck" Content="時計をアナログ表示にする" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="StarLabelsCheck" Content="星図の文字を表示する" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="StarLinesCheck" Content="星図の星座線を表示する" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="StarSatellitesCheck" Content="星図の人工衛星（既定 ON・CelesTrak visual）" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="StarAircraftCheck" Content="星図の飛行機（既定 OFF・adsb.fi / adsbdb）" Click="OnPage2SettingChanged" />
+
+                    <TextBlock Text="SwitchBot 温湿度計" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <CheckBox x:Name="SwitchBotCheck" Content="SwitchBot 連携を有効にする" Click="OnPage2SettingChanged" />
+                    <StackPanel Margin="24,0,0,0" Spacing="6">
+                        <PasswordBox x:Name="SbTokenBox" Header="API トークン（PasswordVault 保存）" />
+                        <PasswordBox x:Name="SbSecretBox" Header="API シークレット（PasswordVault 保存）" />
+                        <TextBox x:Name="SbDevicesBox" Header="デバイス一覧（1行1台: デバイスID,表示名）" AcceptsReturn="True" Height="72" PlaceholderText="例: C1234567890A,リビング" />
+                        <TextBox x:Name="SbHomeDeviceBox" Header="ホームに表示するデバイスID（空欄で先頭）" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="SwitchBot 設定を保存" Click="OnSaveSwitchBotClick" />
+                            <Button Content="気温履歴グラフを開く ›" Click="OnTabClick" Tag="5" />
+                        </StackPanel>
+                        <TextBlock x:Name="SbStatusText" FontSize="12" Opacity="0.8" />
+                    </StackPanel>
+
+                    <TextBlock Text="Google カレンダー" FontWeight="SemiBold" Margin="0,8,0,0" />
+                    <CheckBox x:Name="GcalCheck" Content="Google カレンダー連携を有効にする" Click="OnPage2SettingChanged" />
+                    <StackPanel Margin="24,0,0,0" Spacing="6">
+                        <CheckBox x:Name="GcalRecurringCheck" Content="繰り返し予定を表示する" Click="OnPage2SettingChanged" />
+                        <CheckBox x:Name="GcalDotsCheck" Content="予定のある日に点を表示する" Click="OnPage2SettingChanged" />
+                        <TextBox x:Name="GcalLabelBox" Header="カレンダー表示名" PlaceholderText="例: 個人" />
+                        <PasswordBox x:Name="GcalUrlBox" Header="非公開 iCal URL（PasswordVault 保存）" />
+                        <Button Content="カレンダー URL を保存" Click="OnSaveCalendarClick" />
+                        <TextBlock x:Name="GcalStatusText" FontSize="12" Opacity="0.8" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 3ページ目: ヘルプ -->
+            <ScrollViewer x:Name="Page3Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="画面と操作" FontSize="18" FontWeight="Bold" />
+                    <TextBlock TextWrapping="Wrap" FontSize="14"
+                        Text="下部のボタン、左右矢印キー、または数字キー 1〜7 で7画面を切り替えます。F11 でフルスクリーン切替、Esc で解除、F5 で手動更新です。ホームの写真はクリックで次へ進み、一時停止ボタンで送りを止めます。時計画面はクリックでデジタル／アナログを切り替えます。" />
+                    <TextBlock Text="自動動作と省電力" FontSize="18" FontWeight="Bold" />
+                    <TextBlock TextWrapping="Wrap" FontSize="14"
+                        Text="自動切替 ON 時は朝6〜9時＝天気、昼9〜17時＝ホーム、夕方17時〜天文薄明終了＝ホーム、夜＝星図、深夜23〜6時＝時計です。手動切替後は30分その画面に留まります。警報の新規発表時はホームへ戻します。超省電力時は15分更新となり、外部取得・自動切替・写真送りを停止し、減光オーバーレイを強めます。" />
+                    <TextBlock Text="データ出典・精度" FontSize="18" FontWeight="Bold" />
+                    <TextBlock TextWrapping="Wrap" FontSize="14"
+                        Text="天気・警報は気象庁防災情報 JSON、軌道要素は CelesTrak（12時間キャッシュ・Kepler＋J2 永年項近似であり SGP4 ではありません）、飛行機は ON 時のみ adsb.fi / adsbdb を使用します。星図の星座線は日本式（藤井結び）です。コードは MIT License、データ出典は NOTICE.md を参照してください。" />
+                    <TextBlock Text="認証情報の保存先" FontSize="18" FontWeight="Bold" />
+                    <TextBlock TextWrapping="Wrap" FontSize="14"
+                        Text="設定・キャッシュ・履歴は LocalState に、SwitchBot 認証情報と Google カレンダーの非公開 URL は Windows の PasswordVault に保存します。リポジトリには含めません。" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 4ページ目: 電池履歴 -->
+            <Grid x:Name="Page4Panel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="BatteryHistorySummaryText" Grid.Row="0" FontSize="15" Margin="0,0,0,8" />
+                <Border Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="8">
+                    <canvas:CanvasControl x:Name="BatteryHistoryCanvas" Draw="OnBatteryChartDraw" />
+                </Border>
+            </Grid>
+
+            <!-- 5ページ目: 気温履歴 -->
+            <Grid x:Name="Page5Panel" Grid.Row="1" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="SwitchBot 気温履歴（直近7日間・15分ごとに記録）" Grid.Row="0" FontSize="15" Margin="0,0,0,8" />
+                <Border Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="8">
+                    <canvas:CanvasControl x:Name="TempHistoryCanvas" Draw="OnTempChartDraw" />
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 右: 端末情報 -->
+        <Border Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="端末情報" FontSize="20" FontWeight="Bold" />
+                    <TextBlock x:Name="DeviceInfoText" FontSize="14" TextWrapping="Wrap" />
+                    <Button Content="電池履歴グラフを開く ›" Click="OnTabClick" Tag="4" HorizontalAlignment="Stretch" Margin="0,8,0,0" />
+                    <Button Content="今すぐ外部データを更新" Click="OnRefreshAllClick" HorizontalAlignment="Stretch" />
+                    <TextBlock Text="※取得できない項目は「不明」と表示します。デスクトップ機など電池が無い端末では「電池なし」と表示します。" FontSize="11" Opacity="0.65" TextWrapping="Wrap" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

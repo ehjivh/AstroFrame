@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="AstroFrame.App.Views.CalendarView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Padding="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 左: 月カレンダー -->
+        <Grid Grid.Column="0" Margin="0,0,18,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,10">
+                <Button Content="‹ 前月" HorizontalAlignment="Left" Click="OnPrevMonthClick" />
+                <TextBlock x:Name="MonthTitleText" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                    <Button Content="今日" Click="OnTodayClick" />
+                    <Button Content="翌月 ›" Click="OnNextMonthClick" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" /><ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="日" HorizontalAlignment="Center" Foreground="#F87171" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="月" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="2" Text="火" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="3" Text="水" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="4" Text="木" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="5" Text="金" HorizontalAlignment="Center" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="6" Text="土" HorizontalAlignment="Center" Foreground="#60A5FA" FontWeight="SemiBold" />
+            </Grid>
+
+            <Grid x:Name="DaysGrid" Grid.Row="2" />
+        </Grid>
+
+        <!-- 右: 日別詳細 -->
+        <Border Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="DetailDateText" FontSize="22" FontWeight="Bold" />
+                    <TextBlock x:Name="DetailHolidayText" FontSize="14" Foreground="#F87171" Visibility="Collapsed" />
+                    <TextBlock x:Name="DetailAstroText" FontSize="14" TextWrapping="Wrap" />
+
+                    <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,8,0,0">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="予定（Google カレンダー）" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DetailEventsText" FontSize="13" TextWrapping="Wrap" Opacity="0.88" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,8,0,0">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="おすすめ観望時間（天気は含まない）" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DetailBestWindowText" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,8,0,0">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="20:00 の惑星" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DetailPlanetsText" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,8,0,0">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="1週間の天気" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="DetailWeeklyText" FontSize="13" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>
