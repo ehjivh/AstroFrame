@@ -31,35 +31,9 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw "コア自己テストが失敗しました" }
 }
 
-Write-Host "=== 3. MSIX パッケージのビルド ($Configuration / $Platform) ==="
-$AppProj = Join-Path $RepoRoot "src\AstroFrame.App\AstroFrame.App.csproj"
-dotnet restore $AppProj -r win-x64
-if ($LASTEXITCODE -ne 0) { throw "restore に失敗しました" }
-
-dotnet build $AppProj `
-    -c $Configuration `
-    -p:Platform=$Platform `
-    -r win-x64 `
-    --no-restore `
-    -p:GenerateAppxPackageOnBuild=true `
-    -p:AppxPackageSigningEnabled=false `
-    -p:UapAppxPackageBuildMode=SideloadOnly `
-    -p:AppxPackageDir="$DistDir\AppPackages\"
-if ($LASTEXITCODE -ne 0) { throw "MSIX ビルドに失敗しました" }
-
-$MsixFile = Get-ChildItem -Path $DistDir -Recurse -Filter "*.msix" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $MsixFile) {
-    throw ".msix ファイルが見つかりません"
-}
-
-$OutMsix = Join-Path $DistDir $MsixFile.Name
-if ($MsixFile.FullName -ne $OutMsix) {
-    Copy-Item $MsixFile.FullName $OutMsix -Force
-}
-
-# 証明書の準備
+# 証明書の準備（ビルド時に署名するため、ビルドより先に用意する）
 if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
-    Write-Host "=== 4. 自己署名証明書の生成（CN=Tatsuki Yonezawa） ==="
+    Write-Host "=== 3. 自己署名証明書の生成（CN=Tatsuki Yonezawa） ==="
     $Subject = "CN=Tatsuki Yonezawa"
     $CertPassword = if ([string]::IsNullOrEmpty($PfxPassword)) { "AstroFrameTemp!" } else { $PfxPassword }
     $SecurePass = ConvertTo-SecureString -String $CertPassword -Force -AsPlainText
@@ -80,27 +54,48 @@ if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
     Write-Host "公開鍵証明書を出力しました: $CerPath"
 }
 
+Write-Host "=== 4. MSIX パッケージのビルド ($Configuration / $Platform) ==="
+$AppProj = Join-Path $RepoRoot "src\AstroFrame.App\AstroFrame.App.csproj"
+dotnet restore $AppProj -r win-x64
+if ($LASTEXITCODE -ne 0) { throw "restore に失敗しました" }
+
+$BuildArgs = @(
+    "build", $AppProj,
+    "-c", $Configuration,
+    "-p:Platform=$Platform",
+    "-r", "win-x64",
+    "--no-restore",
+    "-p:GenerateAppxPackageOnBuild=true",
+    "-p:UapAppxPackageBuildMode=SideloadOnly",
+    "-p:AppxPackageDir=$DistDir\AppPackages\"
+)
 if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
-    Write-Host "=== 5. signtool で MSIX へ署名 ==="
-    $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
-    if (-not $SignTool) {
-        $KitsRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
-        $SignTool = Get-ChildItem -Path $KitsRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
-            Sort-Object FullName -Descending |
-            Select-Object -First 1 -ExpandProperty FullName
-    }
-    if (-not $SignTool) {
-        throw "signtool.exe が見つかりません。Windows SDK を確認してください。"
-    }
-    $SignArgs = @("sign", "/fd", "SHA256", "/a", "/f", $PfxPath)
+    # 証明書がある場合はビルド時に署名する（既定の一時キー参照で失敗しないよう明示する）
+    $BuildArgs += "-p:AppxPackageSigningEnabled=true"
+    $BuildArgs += "-p:PackageCertificateKeyFile=$PfxPath"
     if (-not [string]::IsNullOrEmpty($PfxPassword)) {
-        $SignArgs += @("/p", $PfxPassword)
+        $BuildArgs += "-p:PackageCertificatePassword=$PfxPassword"
     }
-    $SignArgs += $OutMsix
-    & $SignTool @SignArgs
-    if ($LASTEXITCODE -ne 0) { throw "signtool 署名に失敗しました" }
-    Write-Host "署名完了: $OutMsix"
+}
+else {
+    $BuildArgs += "-p:AppxPackageSigningEnabled=false"
+    $BuildArgs += "-p:PackageCertificateKeyFile="
+}
+& dotnet @BuildArgs
+if ($LASTEXITCODE -ne 0) { throw "MSIX ビルドに失敗しました" }
+
+$MsixFile = Get-ChildItem -Path $DistDir -Recurse -Filter "*.msix" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $MsixFile) {
+    throw ".msix ファイルが見つかりません"
+}
+
+$OutMsix = Join-Path $DistDir $MsixFile.Name
+if ($MsixFile.FullName -ne $OutMsix) {
+    Copy-Item $MsixFile.FullName $OutMsix -Force
+}
+
+if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
+    Write-Host "署名済み MSIX を出力しました: $OutMsix"
 }
 else {
     Write-Host "証明書が未指定のため未署名 MSIX を出力しました: $OutMsix"

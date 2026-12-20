@@ -12,6 +12,8 @@
     <PublishProfile>win-x64.pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- 既定は未署名ビルド。署名する場合は build-msix.ps1 が証明書を明示して上書きする -->
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <WindowsPackageType>MSIX</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
