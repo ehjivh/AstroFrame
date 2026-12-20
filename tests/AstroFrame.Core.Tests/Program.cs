@@ -472,7 +472,7 @@ RunTest("バージョン比較とGitHubリリースJSON解釈", () =>
     var rel = ScheduleLogic.ParseReleaseJson("""
         {
           "tag_name": "v0.2.0",
-          "html_url": "https://github.com/ehjivh/Windows-Kindle-Astroframe/releases/tag/v0.2.0",
+          "html_url": "https://github.com/ehjivh/Windows-Astroframe/releases/tag/v0.2.0",
           "assets": [
             { "name": "AstroFrame_0.2.0_x64.msix", "browser_download_url": "https://example.invalid/AstroFrame.msix" }
           ]
@@ -733,43 +733,172 @@ RunTest("航空機フィルタ: 地上機除外・仰角フィルタ・キャッ
 
     var cache = new Dictionary<string, AircraftCacheEntry>();
     string key = AircraftFilter.BuildCacheKey(acs[0])!;
-    AircraftFilter.StoreCache(cache, key, new AircraftMeta("B738", "RJTT", "RJBB", null, "KIX"), "ok", 1000);
+    AircraftFilter.StoreCache(cache, key, new AircraftMeta("B738", "RJTT", "RJBB", null, "KIX", "HND"), "ok", 1000);
     var roundTrip = AircraftFilter.ParseCache(AircraftFilter.SerializeCache(cache));
     var (metaFresh, refreshFresh) = AircraftFilter.LookupCache(roundTrip, key, 1000 + 60);
-    Assert(metaFresh is not null && !refreshFresh && metaFresh.Origin == "RJTT" && metaFresh.DestinationIata == "KIX", "キャッシュ有効（IATA含む）");
+    Assert(metaFresh is not null && !refreshFresh && metaFresh.Origin == "RJTT" && metaFresh.OriginIata == "HND" && metaFresh.DestinationIata == "KIX", "8列キャッシュ有効（出発/到着IATA含む）");
     var (metaRouteOld, refreshRouteOld) = AircraftFilter.LookupCache(roundTrip, key, 1000 + AircraftFilter.RouteTtlSeconds + 1);
-    Assert(metaRouteOld is not null && metaRouteOld.TypeCode == "B738" && metaRouteOld.Origin is null && metaRouteOld.DestinationIata is null && refreshRouteOld, "路線のみ期限切れ");
+    Assert(metaRouteOld is not null && metaRouteOld.TypeCode == "B738" && metaRouteOld.Origin is null && metaRouteOld.OriginIata is null && metaRouteOld.DestinationIata is null && refreshRouteOld, "路線のみ期限切れ");
 
-    // 旧 6 列 TSV 行の後方互換読み込み
-    var legacyCache = AircraftFilter.ParseCache("84ab12|JAL100\t1000\tok\tB738\tRJTT\tRJBB\n");
-    var (legacyMeta, legacyRefresh) = AircraftFilter.LookupCache(legacyCache, "84ab12|JAL100", 1060);
-    Assert(legacyMeta is not null && !legacyRefresh && legacyMeta.Origin == "RJTT" && legacyMeta.DestinationIata is null, "旧6列TSV互換");
+    // 旧 6 列 TSV 行の後方互換読み込み（出発IATA欠損時は再取得対象）
+    var legacyCache6 = AircraftFilter.ParseCache("84ab12|JAL100\t1000\tok\tB738\tRJTT\tRJBB\n");
+    var (legacyMeta6, legacyRefresh6) = AircraftFilter.LookupCache(legacyCache6, "84ab12|JAL100", 1060);
+    Assert(legacyMeta6 is not null && legacyRefresh6 && legacyMeta6.Origin == "RJTT" && legacyMeta6.OriginIata is null && legacyMeta6.DestinationIata is null, "旧6列TSV互換と再取得トリガ");
 
-    // adsbdb 行先 IATA 抽出と表示ラベル / フォールバック
+    // 旧 7 列 TSV 行の後方互換読み込み（出発IATA欠損時は再取得対象）
+    var legacyCache7 = AircraftFilter.ParseCache("84ab12|JAL100\t1000\tok\tB738\tRJTT\tRJBB\tKIX\n");
+    var (legacyMeta7, legacyRefresh7) = AircraftFilter.LookupCache(legacyCache7, "84ab12|JAL100", 1060);
+    Assert(legacyMeta7 is not null && legacyRefresh7 && legacyMeta7.Origin == "RJTT" && legacyMeta7.OriginIata is null && legacyMeta7.DestinationIata == "KIX", "旧7列TSV互換と再取得トリガ");
+
+    // adsbdb 出発・到着 IATA 抽出と2段表示ラベル / 経路不明時フォールバック
     var parsedMeta = AircraftFilter.ParseAdsbdbResponse("""
         {
           "response": {
             "aircraft": { "icao_type": "B738", "registration": "JA301J" },
             "flightroute": {
-              "origin": { "icao_code": "RJTT", "iata_code": "HND" },
-              "destination": { "icao_code": "RJBB", "iata_code": "kix" }
+              "origin": { "icao_code": "RJBB", "iata_code": "kix" },
+              "destination": { "icao_code": "RJTT", "iata_code": "hnd" }
             }
           }
         }
         """);
-    Assert(parsedMeta is not null && parsedMeta.DestinationIata == "KIX", "destination.iata_code大文字抽出");
+    Assert(parsedMeta is not null && parsedMeta.OriginIata == "KIX" && parsedMeta.DestinationIata == "HND", "origin/destination.iata_code大文字抽出");
 
     var acWithIata = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = parsedMeta };
-    AssertEqual(AircraftFilter.FormatLabel(acWithIata), "JAL100 →KIX", "便名＋行先IATA表示");
+    var (p1, r1) = AircraftFilter.FormatLabelLines(acWithIata);
+    AssertEqual(p1, "JAL100", "2段ラベル1段目（コールサイン）");
+    AssertEqual(r1, "KIX→HND", "2段ラベル2段目（出発→到着IATA）");
+    AssertEqual(AircraftFilter.FormatLabel(acWithIata), "JAL100\nKIX→HND", "2段ラベル改行結合");
 
-    var acFallbackRoute = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", "RJTT", "RJBB") };
-    AssertEqual(AircraftFilter.FormatLabel(acFallbackRoute), "B738 RJTT→RJBB", "IATA欠損時は従来ルート表示へフォールバック");
+    var acMissingOrigin = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", null, "RJTT", null, "HND", null) };
+    AssertEqual(AircraftFilter.FormatLabel(acMissingOrigin), "JAL100", "出発地不明時は2段目なし");
 
-    var acFallbackType = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", null, null) };
-    AssertEqual(AircraftFilter.FormatLabel(acFallbackType), "JAL100 B738", "IATA・ルート欠損時は機種表示");
+    var acMissingDest = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", "RJBB", null, null, null, "KIX") };
+    AssertEqual(AircraftFilter.FormatLabel(acMissingDest), "JAL100", "到着地不明時は2段目なし");
+
+    var acIcaoOnly = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100", Meta = new AircraftMeta("B738", "RJBB", "RJTT") };
+    AssertEqual(AircraftFilter.FormatLabel(acIcaoOnly), "JAL100", "ICAO4桁のみは2段目なし");
 
     var acFallbackCallsign = new AircraftInfo { Hex = "84ab12", Callsign = "JAL100" };
-    AssertEqual(AircraftFilter.FormatLabel(acFallbackCallsign), "JAL100", "メタ欠損時は便名のみ");
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackCallsign), "JAL100", "メタ欠損時はコールサインのみ");
+
+    var acFallbackHex = new AircraftInfo { Hex = "84ab12" };
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackHex), "84ab12", "コールサイン欠損時はhex表示");
+
+    var acFallbackUnknown = new AircraftInfo();
+    AssertEqual(AircraftFilter.FormatLabel(acFallbackUnknown), "?", "識別名欠損時は?");
+});
+
+RunTest("星図ラベル衝突回避: 近接ラベル非重複・アイコン回避・境界クランプ", () =>
+{
+    var bounds = new LabelRect(4f, 4f, 300f, 200f);
+    var occupied = new List<LabelRect>
+    {
+        new(100f - 11f, 100f - 11f, 22f, 22f), // 1機目アイコン
+        new(105f - 11f, 105f - 11f, 22f, 22f), // 2機目アイコン
+    };
+
+    var first = StarLabelPlacer.PlaceNearPoint(100f, 100f, 70f, 30f, 13f, occupied, bounds, padding: 3f);
+    Assert(!first.Intersects(occupied[0], 1f), "1機目ラベルが自アイコンと重ならないこと");
+    occupied.Add(first);
+
+    var second = StarLabelPlacer.PlaceNearPoint(105f, 105f, 70f, 30f, 13f, occupied, bounds, padding: 3f);
+    Assert(!second.Intersects(first, 1f), "2機目ラベルが1機目ラベルと重ならないこと");
+    Assert(!second.Intersects(occupied[1], 1f), "2機目ラベルが自アイコンと重ならないこと");
+
+    var clamped = StarLabelPlacer.PlaceNearPoint(295f, 195f, 80f, 32f, 13f, Array.Empty<LabelRect>(), bounds, padding: 2f);
+    Assert(clamped.X >= bounds.X && clamped.Right <= bounds.Right, "X方向が境界内にクランプされること");
+    Assert(clamped.Y >= bounds.Y && clamped.Bottom <= bounds.Bottom, "Y方向が境界内にクランプされること");
+});
+
+RunTest("バックアップ往復・検証: 設定と履歴のJSONエクスポート/インポート・不正形式拒否", () =>
+{
+    var original = new AppSettings
+    {
+        ProfileId = "custom_obs",
+        Theme = "dark",
+        FontFamily = "Meiryo UI",
+        RedMode = true,
+        StarAircraft = true,
+        SwitchBotEnabled = true,
+        SwitchBotHomeDeviceId = "MTR1",
+        SwitchBotDevices = new List<SwitchBotDeviceEntry>
+        {
+            new() { Id = "MTR1", Label = "観測室" },
+        },
+        GoogleCalendarEnabled = true,
+        GoogleCalendars = new List<CalendarEntry>
+        {
+            new() { Key = "cal_1", Label = "天文予定" },
+        },
+        CustomLocations = new List<CustomLocationEntry>
+        {
+            new()
+            {
+                Id = "custom_obs",
+                Label = "観測地サンプル",
+                Latitude = 35.1234,
+                Longitude = 135.5678,
+                WeatherPresetId = "osaka",
+            },
+        },
+        WeatherRefreshIntervalMinutes = 30,
+        AircraftRefreshIntervalMinutes = 5,
+    };
+    original.Normalize();
+
+    const string tempCsv = "1800000000,MTR1,21.5,48\n1800000900,MTR1,21.0,50\n";
+    const string batCsv = "1800000000,85,0,0\n1800000300,84,0,0\n";
+    var exportedAt = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+
+    string backupJson = AppDataBackup.Serialize(original, tempCsv, batCsv, exportedAt);
+    Assert(backupJson.Contains("\"includesSecrets\": false"), "認証情報を含まないフラグ");
+    Assert(!backupJson.Contains("switchBotToken", StringComparison.OrdinalIgnoreCase), "トークン項目が含まれない");
+    Assert(!backupJson.Contains("switchBotSecret", StringComparison.OrdinalIgnoreCase), "シークレット項目が含まれない");
+    Assert(!backupJson.Contains("icalUrl", StringComparison.OrdinalIgnoreCase), "非公開URL項目が含まれない");
+
+    Assert(AppDataBackup.TryDeserialize(backupJson, out var restored, out var err) && restored is not null && err is null,
+        $"正常バックアップの復元に成功すること: {err}");
+    AssertEqual(restored!.Settings.ProfileId, "custom_obs", "復元後の地点ID");
+    AssertEqual(restored.Settings.FontFamily, "Meiryo UI", "復元後のフォント");
+    AssertEqual(restored.Settings.RedMode, true, "復元後の赤色モード");
+    AssertEqual(restored.Settings.CustomLocations.Count, 1, "復元後のカスタム地点数");
+    AssertEqual(restored.Settings.SwitchBotDevices.Count, 1, "復元後のSwitchBotデバイス数");
+    AssertEqual(restored.Settings.GoogleCalendars.Count, 1, "復元後のカレンダー数");
+    AssertEqual(restored.Settings.WeatherRefreshIntervalMinutes, 30, "復元後の天気更新頻度");
+    AssertEqual(restored.Settings.AircraftRefreshIntervalMinutes, 5, "復元後の飛行機更新頻度");
+    AssertEqual(restored.TemperatureHistoryCsv, tempCsv, "復元後の気温履歴CSV");
+    AssertEqual(restored.BatteryHistoryCsv, batCsv, "復元後の電池履歴CSV");
+    AssertEqual(restored.TemperatureSampleCount, 2, "気温履歴サンプル数");
+    AssertEqual(restored.BatterySampleCount, 2, "電池履歴サンプル数");
+
+    // CopyFrom のディープコピー分離確認
+    var target = new AppSettings();
+    target.CopyFrom(restored.Settings);
+    restored.Settings.CustomLocations[0].Label = "変更後";
+    AssertEqual(target.CustomLocations[0].Label, "観測地サンプル", "CopyFromがカスタム地点をディープコピー");
+
+    // 不正形式はすべてエラーを返して拒否すること
+    var invalidCases = new (string Name, string? Json)[]
+    {
+        ("空文字", ""),
+        ("破損JSON", "{broken"),
+        ("ルートが配列", "[]"),
+        ("format不一致", """{"format":"other","schemaVersion":1,"settings":{},"histories":{}}"""),
+        ("未対応schemaVersion", """{"format":"astroframe-windows-backup","schemaVersion":99,"settings":{},"histories":{}}"""),
+        ("settings欠損", """{"format":"astroframe-windows-backup","schemaVersion":1,"histories":{}}"""),
+        ("settings型不正", """{"format":"astroframe-windows-backup","schemaVersion":1,"settings":{"photoIntervalSeconds":"abc"},"histories":{}}"""),
+        ("histories欠損", """{"format":"astroframe-windows-backup","schemaVersion":1,"settings":{}}"""),
+        ("気温CSV不正", """{"format":"astroframe-windows-backup","schemaVersion":1,"settings":{},"histories":{"temperatureCsv":"bad,row","batteryCsv":""}}"""),
+        ("電池CSV不正", """{"format":"astroframe-windows-backup","schemaVersion":1,"settings":{},"histories":{"temperatureCsv":"","batteryCsv":"1800000000,150,0,0"}}"""),
+    };
+    foreach (var (name, json) in invalidCases)
+    {
+        Assert(!AppDataBackup.TryDeserialize(json, out var badData, out var badErr)
+            && badData is null
+            && !string.IsNullOrWhiteSpace(badErr),
+            $"不正バックアップ拒否: {name}");
+    }
 });
 
 // 11. SwitchBot 署名・電池履歴

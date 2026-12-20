@@ -5,6 +5,7 @@ using AstroFrame.Core.Aircraft;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Diagnostics;
+using AstroFrame.Core.Export;
 using AstroFrame.Core.Logic;
 using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
@@ -150,6 +151,116 @@ public sealed class AppStateController : INotifyPropertyChanged
         RestartPhotoTimer();
         RestartAircraftTimer();
         NotifyAll();
+    }
+
+    /// <summary>
+    /// バックアップデータから設定と履歴（気温・電池）を復元する。
+    /// 書き込みに失敗した場合は既存ファイルをロールバックし、認証情報（PasswordVault）は変更しない。
+    /// </summary>
+    public (bool Success, string? Error) ImportBackup(AppDataBackupData backup)
+    {
+        ArgumentNullException.ThrowIfNull(backup);
+
+        string? prevSettings = _storage.ReadText("settings.json");
+        string? prevTemp = _storage.ReadText("temperature_history.csv");
+        string? prevBattery = _storage.ReadText("battery_history.csv");
+
+        var cloned = AppSettings.FromJson(backup.Settings.ToJson());
+        cloned.Screen = CurrentScreen;
+        cloned.Normalize();
+
+        var previousProfile = CurrentProfile;
+        bool wroteSettings = false;
+        bool wroteTemp = false;
+        bool wroteBattery = false;
+
+        try
+        {
+            if (!_storage.WriteText("settings.json", cloned.ToJson()))
+            {
+                return (false, "設定データの保存に失敗しました。既存データは変更されていません。");
+            }
+            wroteSettings = true;
+
+            if (!_storage.WriteText("temperature_history.csv", backup.TemperatureHistoryCsv ?? string.Empty))
+            {
+                RollbackBackupFiles(wroteSettings, prevSettings, wroteTemp, prevTemp, wroteBattery, prevBattery);
+                return (false, "気温履歴の保存に失敗しました。既存データは変更されていません。");
+            }
+            wroteTemp = true;
+
+            if (!_storage.WriteText("battery_history.csv", backup.BatteryHistoryCsv ?? string.Empty))
+            {
+                RollbackBackupFiles(wroteSettings, prevSettings, wroteTemp, prevTemp, wroteBattery, prevBattery);
+                return (false, "電池履歴の保存に失敗しました。既存データは変更されていません。");
+            }
+            wroteBattery = true;
+        }
+        catch
+        {
+            RollbackBackupFiles(wroteSettings, prevSettings, wroteTemp, prevTemp, wroteBattery, prevBattery);
+            return (false, "データの保存に失敗しました。既存データは変更されていません。");
+        }
+
+        Settings.CopyFrom(cloned);
+        var nextProfile = CurrentProfile;
+
+        if (ScheduleLogic.ShouldResetWarningBaseline(previousProfile, nextProfile))
+        {
+            _knownWarningCodes.Clear();
+            _hasInitialWarningBaseline = false;
+        }
+        if (ScheduleLogic.ShouldResetWeatherState(previousProfile, nextProfile))
+        {
+            Weather = null;
+        }
+
+        _lastWeatherCheckAt = null;
+        _lastSatelliteCheckAt = null;
+        _lastCalendarCheckAt = null;
+        _lastSwitchBotFetchAt = null;
+        NextIssPass = null;
+        AircraftList = Array.Empty<AircraftInfo>();
+        AircraftFetchedAt = null;
+        AircraftIsStale = false;
+        SwitchBotReadings = Array.Empty<SwitchBotReading>();
+        CalendarEvents = Array.Empty<IcalEvent>();
+        CalendarFetchedAt = null;
+        CalendarError = null;
+        StatusMessage = null;
+        _refreshGeneration++;
+
+        Photos.Reload(Settings.PhotoDirectory);
+        ApplyPowerPolicy();
+        UpdateTheme(DateTimeOffset.Now);
+        RestartPhotoTimer();
+        RestartAircraftTimer();
+        NotifyAll();
+
+        _ = RefreshAllAsync(force: true);
+        return (true, null);
+    }
+
+    private void RollbackBackupFiles(
+        bool wroteSettings, string? prevSettings,
+        bool wroteTemp, string? prevTemp,
+        bool wroteBattery, string? prevBattery)
+    {
+        if (wroteSettings)
+        {
+            if (prevSettings is not null) _storage.WriteText("settings.json", prevSettings);
+            else _storage.DeleteFile("settings.json");
+        }
+        if (wroteTemp)
+        {
+            if (prevTemp is not null) _storage.WriteText("temperature_history.csv", prevTemp);
+            else _storage.DeleteFile("temperature_history.csv");
+        }
+        if (wroteBattery)
+        {
+            if (prevBattery is not null) _storage.WriteText("battery_history.csv", prevBattery);
+            else _storage.DeleteFile("battery_history.csv");
+        }
     }
 
     /// <summary>

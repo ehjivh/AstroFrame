@@ -43,7 +43,11 @@ public static class StarChartRenderer
             var dashed = new CanvasStrokeStyle { DashStyle = CanvasDashStyle.Dash };
             var labelFormat = new CanvasTextFormat { FontSize = 13f, FontFamily = font };
             var boldFormat = new CanvasTextFormat { FontSize = 14f, FontFamily = font, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+            var routeFormat = new CanvasTextFormat { FontSize = 12f, FontFamily = font, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
             var dirFormat = new CanvasTextFormat { FontSize = 16f, FontFamily = font, FontWeight = Microsoft.UI.Text.FontWeights.Bold };
+            var occupiedLabels = new List<LabelRect>();
+            var chartBounds = new LabelRect(4f, 4f, Math.Max(1f, width - 8f), Math.Max(1f, height - 8f));
+            var outlineColor = GetLabelOutlineColor(palette);
 
             // グリッド（方位線30°ごと・高度円30°/60°・点線）
             if (options.ShowGrid)
@@ -131,7 +135,11 @@ public static class StarChartRenderer
                 {
                     if (c.N >= 4 && c.Alt / c.N > 15.0 && catalog.ConstellationNames.TryGetValue(abbr, out var name))
                     {
-                        DrawCenteredText(ds, name, (float)(c.X / c.N), (float)(c.Y / c.N) - 8f, labelFormat, palette.Subtext);
+                        float lx = (float)(c.X / c.N);
+                        float ly = (float)(c.Y / c.N) - 8f;
+                        DrawCenteredText(ds, name, lx, ly, labelFormat, palette.Subtext);
+                        float estW = Math.Max(20f, name.Length * 13f);
+                        occupiedLabels.Add(new LabelRect(lx - estW / 2f, ly, estW, 16f));
                     }
                 }
             }
@@ -142,7 +150,11 @@ public static class StarChartRenderer
                 {
                     if (bright.Mag < 1.5 && projected.TryGetValue(bright.StarIndex, out var p) && p.Alt > 10.0)
                     {
-                        ds.DrawText(bright.NameJa, p.X + 6f, p.Y - 8f, palette.Foreground, labelFormat);
+                        float lx = p.X + 6f;
+                        float ly = p.Y - 8f;
+                        ds.DrawText(bright.NameJa, lx, ly, palette.Foreground, labelFormat);
+                        float estW = Math.Max(20f, bright.NameJa.Length * 13f);
+                        occupiedLabels.Add(new LabelRect(lx, ly, estW, 16f));
                     }
                 }
             }
@@ -164,7 +176,11 @@ public static class StarChartRenderer
                 }
                 if (prev.HasValue && (options.ShowSatelliteNames || options.ShowStarNames))
                 {
-                    ds.DrawText($"ISS {issPass.StartTime:HH:mm}", prev.Value.X + 8f, prev.Value.Y - 8f, palette.Accent, boldFormat);
+                    string issText = $"ISS {issPass.StartTime:HH:mm}";
+                    float lx = prev.Value.X + 8f;
+                    float ly = prev.Value.Y - 8f;
+                    ds.DrawText(issText, lx, ly, palette.Accent, boldFormat);
+                    occupiedLabels.Add(new LabelRect(lx, ly, issText.Length * 8.5f + 4f, 18f));
                 }
             }
 
@@ -179,7 +195,10 @@ public static class StarChartRenderer
                 ds.FillCircle((float)sx, (float)sy, 9f, palette.SunColor);
                 if (showSunMoonLabel)
                 {
-                    ds.DrawText("太陽", (float)sx + 12f, (float)sy - 8f, palette.Foreground, boldFormat);
+                    float lx = (float)sx + 12f;
+                    float ly = (float)sy - 8f;
+                    ds.DrawText("太陽", lx, ly, palette.Foreground, boldFormat);
+                    occupiedLabels.Add(new LabelRect(lx, ly, 30f, 18f));
                 }
             }
 
@@ -193,7 +212,10 @@ public static class StarChartRenderer
                 MoonRenderer.Draw(ds, (float)mx, (float)my, 11f, phase.Illumination, phase.IsWaxing, palette);
                 if (showSunMoonLabel)
                 {
-                    ds.DrawText("月", (float)mx + 14f, (float)my - 8f, palette.Foreground, boldFormat);
+                    float lx = (float)mx + 14f;
+                    float ly = (float)my - 8f;
+                    ds.DrawText("月", lx, ly, palette.Foreground, boldFormat);
+                    occupiedLabels.Add(new LabelRect(lx, ly, 16f, 18f));
                 }
             }
 
@@ -211,7 +233,10 @@ public static class StarChartRenderer
                     ds.FillRectangle((float)px - 2f, (float)py - 2f, 4f, 4f, palette.Background);
                     if (options.ShowPlanetNames)
                     {
-                        ds.DrawText(pos.NameJa, (float)px + 8f, (float)py - 8f, planetColor, boldFormat);
+                        float lx = (float)px + 8f;
+                        float ly = (float)py - 8f;
+                        ds.DrawText(pos.NameJa, lx, ly, planetColor, boldFormat);
+                        occupiedLabels.Add(new LabelRect(lx, ly, Math.Max(24f, pos.NameJa.Length * 14f), 18f));
                     }
                 }
             }
@@ -234,7 +259,10 @@ public static class StarChartRenderer
                     ds.FillCircle(x, y, 1.5f, satColor);
                     if (options.ShowSatelliteNames)
                     {
-                        ds.DrawText(sat.Name, x + d + 5f, y - 8f, satColor, labelFormat);
+                        float lx = x + d + 5f;
+                        float ly = y - 8f;
+                        ds.DrawText(sat.Name, lx, ly, satColor, labelFormat);
+                        occupiedLabels.Add(new LabelRect(lx, ly, Math.Max(24f, sat.Name.Length * 8f), 16f));
                     }
                 }
             }
@@ -243,14 +271,57 @@ public static class StarChartRenderer
             if (options.ShowAircraft)
             {
                 var acColor = palette.AircraftColor;
+                var projectedAircraft = new List<(AircraftInfo Info, float X, float Y)>(aircraftList.Count);
                 foreach (var ac in aircraftList)
                 {
                     var (ax, ay) = StarCatalog.ProjectAltAz(ac.ElevationDeg, ac.AzimuthDeg, cx, cy, radius);
                     float x = (float)ax, y = (float)ay;
+                    projectedAircraft.Add((ac, x, y));
+                    occupiedLabels.Add(new LabelRect(x - 11f, y - 11f, 22f, 22f));
+                }
+
+                foreach (var (ac, x, y) in projectedAircraft)
+                {
                     DrawAircraftIcon(ds, x, y, ac.TrackDeg ?? ac.AzimuthDeg, acColor);
-                    if (options.ShowAircraftNames)
+                }
+
+                if (options.ShowAircraftNames)
+                {
+                    const float lineGap = 1.5f;
+                    foreach (var (ac, x, y) in projectedAircraft)
                     {
-                        ds.DrawText(AircraftFilter.FormatLabel(ac), x + 13f, y - 8f, acColor, boldFormat);
+                        var (primary, route) = AircraftFilter.FormatLabelLines(ac);
+                        using var primaryLayout = new CanvasTextLayout(ds, primary, boldFormat, 240f, 40f);
+                        float pW = (float)primaryLayout.LayoutBounds.Width;
+                        float pH = (float)primaryLayout.LayoutBounds.Height;
+                        float pLeft = (float)primaryLayout.LayoutBounds.X;
+                        float pTop = (float)primaryLayout.LayoutBounds.Y;
+
+                        if (route is not null)
+                        {
+                            using var routeLayout = new CanvasTextLayout(ds, route, routeFormat, 240f, 32f);
+                            float rW = (float)routeLayout.LayoutBounds.Width;
+                            float rH = (float)routeLayout.LayoutBounds.Height;
+                            float rLeft = (float)routeLayout.LayoutBounds.X;
+                            float rTop = (float)routeLayout.LayoutBounds.Y;
+
+                            float totalW = Math.Max(pW, rW);
+                            float totalH = pH + lineGap + rH;
+                            var placed = StarLabelPlacer.PlaceNearPoint(
+                                x, y, totalW, totalH, 13f, occupiedLabels, chartBounds, padding: 3f);
+                            occupiedLabels.Add(placed);
+
+                            DrawOutlinedTextLayout(ds, primaryLayout, placed.X - pLeft, placed.Y - pTop, acColor, outlineColor);
+                            DrawOutlinedTextLayout(ds, routeLayout, placed.X - rLeft, placed.Y + pH + lineGap - rTop, acColor, outlineColor);
+                        }
+                        else
+                        {
+                            var placed = StarLabelPlacer.PlaceNearPoint(
+                                x, y, pW, pH, 13f, occupiedLabels, chartBounds, padding: 3f);
+                            occupiedLabels.Add(placed);
+
+                            DrawOutlinedTextLayout(ds, primaryLayout, placed.X - pLeft, placed.Y - pTop, acColor, outlineColor);
+                        }
                     }
                 }
                 if (aircraftFetchedAt.HasValue)
@@ -588,6 +659,46 @@ public static class StarChartRenderer
 
         using var geometry = CanvasGeometry.CreatePolygon(ds, points);
         ds.FillGeometry(geometry, color);
+    }
+
+    private static Color GetLabelOutlineColor(ThemePalette palette)
+    {
+        if (!palette.IsRedMode && palette.Background.R > 128)
+        {
+            return Color.FromArgb(245, 255, 255, 255);
+        }
+        return Color.FromArgb(245, palette.Background.R, palette.Background.G, palette.Background.B);
+    }
+
+    private static void DrawOutlinedTextLayout(
+        CanvasDrawingSession ds,
+        CanvasTextLayout layout,
+        float x,
+        float y,
+        Color fillColor,
+        Color outlineColor,
+        float outlineRadius = 1.6f)
+    {
+        try
+        {
+            using var geometry = CanvasGeometry.CreateText(layout);
+            using var strokeStyle = new CanvasStrokeStyle { LineJoin = CanvasLineJoin.Round };
+            ds.DrawGeometry(geometry, x, y, outlineColor, outlineRadius * 2f, strokeStyle);
+            ds.FillGeometry(geometry, x, y, fillColor);
+        }
+        catch
+        {
+            float r = outlineRadius;
+            ds.DrawTextLayout(layout, x - r, y, outlineColor);
+            ds.DrawTextLayout(layout, x + r, y, outlineColor);
+            ds.DrawTextLayout(layout, x, y - r, outlineColor);
+            ds.DrawTextLayout(layout, x, y + r, outlineColor);
+            ds.DrawTextLayout(layout, x - r, y - r, outlineColor);
+            ds.DrawTextLayout(layout, x + r, y - r, outlineColor);
+            ds.DrawTextLayout(layout, x - r, y + r, outlineColor);
+            ds.DrawTextLayout(layout, x + r, y + r, outlineColor);
+            ds.DrawTextLayout(layout, x, y, fillColor);
+        }
     }
 
     private static void DrawCenteredText(CanvasDrawingSession ds, string text, float cx, float y, CanvasTextFormat format, Color color)

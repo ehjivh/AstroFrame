@@ -2,6 +2,7 @@ using System.Globalization;
 using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using AstroFrame.Core.Calendar;
+using AstroFrame.Core.Export;
 using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
 using Microsoft.Graphics.Canvas.UI.Xaml;
@@ -9,7 +10,10 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 using Windows.System;
+using WinRT.Interop;
 
 namespace AstroFrame.App.Views;
 
@@ -280,8 +284,6 @@ public sealed partial class SettingsView : UserControl
         var lineBrush = new SolidColorBrush(palette.Line);
 
         DeviceInfoDivider.Background = lineBrush;
-        TempChartBorder.BorderBrush = lineBrush;
-        TempChartBorder.Background = surfaceBrush;
 
         foreach (var rule in new[] { HelpRule1, HelpRule2, HelpRule3, HelpRule4, HelpRule5, HelpRule6, HelpRule7 })
         {
@@ -305,9 +307,9 @@ public sealed partial class SettingsView : UserControl
         var controlsToTint = new Control[]
         {
             ProfileCombo, DeleteCustomLocationBtn, CustomNameBox, CustomLatBox, CustomLonBox,
-            CustomWeatherAreaCombo, AddCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
+            CustomWeatherAreaCombo, GetCurrentLocationBtn, AddCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
             PhotoIntervalCombo, ThemeCombo, FontCombo, RedModeCheck, StartFullScreenCheck, AutoSwitchCheck,
-            AutostartCheck, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, ShowExportButtonsCheck,
+            AutostartCheck, ExportBackupBtn, ImportBackupBtn, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, ShowExportButtonsCheck,
             ExportFormatCombo, StarLinesCheck, StarConstellationNamesCheck, StarNamesCheck,
             StarShowPlanetsCheck, StarPlanetNamesCheck, StarSatellitesCheck, StarSatelliteNamesCheck,
             StarAircraftCheck, StarAircraftNamesCheck, StarShowIssCheck, StarShowEclipticCheck,
@@ -396,6 +398,39 @@ public sealed partial class SettingsView : UserControl
 
         _state.SwitchProfile(id);
         UpdateSelectedLocationInfo();
+    }
+
+    private async void OnGetCurrentLocationClick(object sender, RoutedEventArgs e)
+    {
+        GetCurrentLocationBtn.IsEnabled = false;
+        CustomLocationStatusText.Text = "現在地を取得中…";
+        try
+        {
+            var result = await GeolocationService.GetCurrentLocationAsync();
+            if (!result.Success)
+            {
+                CustomLocationStatusText.Text = result.ErrorMessage ?? "現在地の取得に失敗しました。";
+                return;
+            }
+
+            CustomLatBox.Text = result.Latitude.ToString("F4", CultureInfo.InvariantCulture);
+            CustomLonBox.Text = result.Longitude.ToString("F4", CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(CustomNameBox.Text))
+            {
+                CustomNameBox.Text = "現在地";
+            }
+
+            var nearest = LocationProfile.FindNearestPreset(result.Latitude, result.Longitude);
+            string accuracyNote = result.AccuracyMeters.HasValue
+                ? $" / 誤差目安 約{result.AccuracyMeters.Value:F0}m"
+                : string.Empty;
+            CustomLocationStatusText.Text =
+                $"現在地を取得しました（北緯 {result.Latitude:F4}° / 東経 {result.Longitude:F4}°{accuracyNote}、最寄り予報区: {nearest.AreaLabel}）。必要に応じて地点名を編集し、「地点を追加して選択」を押してください。";
+        }
+        finally
+        {
+            GetCurrentLocationBtn.IsEnabled = true;
+        }
     }
 
     private void OnAddCustomLocationClick(object sender, RoutedEventArgs e)
@@ -545,6 +580,113 @@ public sealed partial class SettingsView : UserControl
         AutostartStatusText.Text = msg;
         _state.Settings.Autostart = isEnabled;
         _state.SaveSettings();
+    }
+
+    private async void OnExportBackupClick(object sender, RoutedEventArgs e)
+    {
+        ExportBackupBtn.IsEnabled = false;
+        try
+        {
+            var storage = StorageService.Instance;
+            string json = AppDataBackup.Serialize(
+                _state.Settings,
+                storage.ReadText("temperature_history.csv"),
+                storage.ReadText("battery_history.csv"));
+
+            var picker = new FileSavePicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+                SuggestedFileName = $"astroframe_backup_{DateTimeOffset.Now:yyyyMMdd_HHmm}",
+            };
+            picker.FileTypeChoices.Add("JSON ファイル", new List<string> { ".json" });
+
+            if (MainWindow.MainWindowHandle != nint.Zero)
+            {
+                InitializeWithWindow.Initialize(picker, MainWindow.MainWindowHandle);
+            }
+
+            StorageFile? file = await picker.PickSaveFileAsync();
+            if (file is null)
+            {
+                BackupStatusText.Text = "エクスポートをキャンセルしました。";
+                return;
+            }
+
+            await FileIO.WriteTextAsync(file, json, Windows.Storage.Streams.UnicodeEncoding.Utf8);
+            BackupStatusText.Text = $"設定と履歴を「{file.Name}」へエクスポートしました（認証情報は含まれていません）。";
+        }
+        catch (Exception ex)
+        {
+            StorageService.Instance.AppendLog($"[バックアップエクスポート失敗] {ex}");
+            BackupStatusText.Text = "エクスポートに失敗しました。保存先の権限や空き容量を確認してください。";
+        }
+        finally
+        {
+            ExportBackupBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnImportBackupClick(object sender, RoutedEventArgs e)
+    {
+        ImportBackupBtn.IsEnabled = false;
+        try
+        {
+            var picker = new FileOpenPicker
+            {
+                SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            };
+            picker.FileTypeFilter.Add(".json");
+
+            if (MainWindow.MainWindowHandle != nint.Zero)
+            {
+                InitializeWithWindow.Initialize(picker, MainWindow.MainWindowHandle);
+            }
+
+            StorageFile? file = await picker.PickSingleFileAsync();
+            if (file is null)
+            {
+                BackupStatusText.Text = "インポートをキャンセルしました。";
+                return;
+            }
+
+            string json = await FileIO.ReadTextAsync(file, Windows.Storage.Streams.UnicodeEncoding.Utf8);
+            if (!AppDataBackup.TryDeserialize(json, out var backup, out string? error) || backup is null)
+            {
+                BackupStatusText.Text = $"インポートできませんでした（既存データは保持）: {error ?? "形式が不正です。"}";
+                return;
+            }
+
+            var (success, importError) = _state.ImportBackup(backup);
+            if (!success)
+            {
+                BackupStatusText.Text = importError ?? "インポートに失敗しました。既存データは変更されていません。";
+                return;
+            }
+
+            _loading = true;
+            try
+            {
+                PopulateProfilesIfChanged(force: true);
+                LoadValuesCore();
+            }
+            finally
+            {
+                _loading = false;
+            }
+            ApplyPalette();
+            TempHistoryCanvas.Invalidate();
+            BackupStatusText.Text =
+                $"「{file.Name}」から設定と履歴を復元しました（気温履歴 {backup.TemperatureSampleCount}件／電池履歴 {backup.BatterySampleCount}件）。※認証情報・非公開URLはバックアップ対象外です。";
+        }
+        catch (Exception ex)
+        {
+            StorageService.Instance.AppendLog($"[バックアップインポート失敗] {ex}");
+            BackupStatusText.Text = "インポートに失敗しました（既存データは保持）。ファイル形式を確認してください。";
+        }
+        finally
+        {
+            ImportBackupBtn.IsEnabled = true;
+        }
     }
 
     private async void OnCheckUpdateClick(object sender, RoutedEventArgs e)

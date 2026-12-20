@@ -59,7 +59,7 @@ public sealed record StarChartDisplayOptions(
 public sealed class AppSettings
 {
     public const string CurrentVersion = "0.1.0";
-    public const string GitHubRepo = "ehjivh/Windows-Kindle-Astroframe";
+    public const string GitHubRepo = "ehjivh/Windows-Astroframe";
     public const string DefaultFontFamily = "Yu Gothic UI";
 
     public const int DefaultRefreshIntervalMinutes = 15;
@@ -174,6 +174,96 @@ public sealed class AppSettings
     };
 
     public string ToJson() => JsonSerializer.Serialize(this, JsonOptions);
+
+    /// <summary>
+    /// 別の AppSettings の内容をディープコピーして反映し、正規化する。
+    /// </summary>
+    public void CopyFrom(AppSettings source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        ProfileId = source.ProfileId;
+        CustomLocations = (source.CustomLocations ?? new List<CustomLocationEntry>())
+            .Where(c => c is not null)
+            .Select(c => new CustomLocationEntry
+            {
+                Id = c.Id,
+                Label = c.Label,
+                Latitude = c.Latitude,
+                Longitude = c.Longitude,
+                WeatherPresetId = c.WeatherPresetId,
+            })
+            .ToList();
+
+        UseManualCoordinates = source.UseManualCoordinates;
+        ManualLatitude = source.ManualLatitude;
+        ManualLongitude = source.ManualLongitude;
+
+        Screen = source.Screen;
+        HomeContent = source.HomeContent;
+        Theme = source.Theme;
+        RedMode = source.RedMode;
+
+        StartFullScreen = source.StartFullScreen;
+        IsFullScreen = source.IsFullScreen;
+        Autostart = source.Autostart;
+
+        PhotoDirectory = source.PhotoDirectory;
+        PhotoIntervalSeconds = source.PhotoIntervalSeconds;
+        PhotoPaused = source.PhotoPaused;
+
+        FontFamily = source.FontFamily;
+        ShowExportButtons = source.ShowExportButtons;
+        ExportFormat = source.ExportFormat;
+
+        AutoSwitch = source.AutoSwitch;
+        ClockAnalog = source.ClockAnalog;
+        StarLabels = source.StarLabels;
+
+        StarLines = source.StarLines;
+        StarConstellationNames = source.StarConstellationNames;
+        StarNames = source.StarNames;
+        StarShowPlanets = source.StarShowPlanets;
+        StarPlanetNames = source.StarPlanetNames;
+        StarSatellites = source.StarSatellites;
+        StarSatelliteNames = source.StarSatelliteNames;
+        StarAircraft = source.StarAircraft;
+        StarAircraftNames = source.StarAircraftNames;
+        StarShowIss = source.StarShowIss;
+        StarShowGrid = source.StarShowGrid;
+        StarShowEcliptic = source.StarShowEcliptic;
+
+        SwitchBotEnabled = source.SwitchBotEnabled;
+        SwitchBotHomeDeviceId = source.SwitchBotHomeDeviceId;
+        SwitchBotDevices = (source.SwitchBotDevices ?? new List<SwitchBotDeviceEntry>())
+            .Where(d => d is not null)
+            .Select(d => new SwitchBotDeviceEntry
+            {
+                Id = d.Id,
+                Label = d.Label,
+            })
+            .ToList();
+
+        GoogleCalendarEnabled = source.GoogleCalendarEnabled;
+        GoogleCalendarRecurring = source.GoogleCalendarRecurring;
+        GoogleCalendarDots = source.GoogleCalendarDots;
+        GoogleCalendars = (source.GoogleCalendars ?? new List<CalendarEntry>())
+            .Where(c => c is not null)
+            .Select(c => new CalendarEntry
+            {
+                Key = c.Key,
+                Label = c.Label,
+            })
+            .ToList();
+
+        WeatherRefreshIntervalMinutes = source.WeatherRefreshIntervalMinutes;
+        SatelliteRefreshIntervalMinutes = source.SatelliteRefreshIntervalMinutes;
+        AircraftRefreshIntervalMinutes = source.AircraftRefreshIntervalMinutes;
+        SwitchBotRefreshIntervalMinutes = source.SwitchBotRefreshIntervalMinutes;
+        CalendarRefreshIntervalMinutes = source.CalendarRefreshIntervalMinutes;
+
+        Normalize();
+    }
 
     public static AppSettings FromJson(string? json)
     {
