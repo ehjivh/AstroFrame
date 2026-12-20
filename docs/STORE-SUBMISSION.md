@@ -23,7 +23,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 ## 2. アプリ名の予約とパッケージ ID
 
 - [x] Partner Center で「新しい製品」→「MSIX または PWA アプリ」を選び、アプリ名「AstroFrame for Windows」を予約する
-- [x] 発行される Identity 値（Package/Identity/Name、Package/Identity/Publisher、Package/Properties/PublisherDisplayName）を控える（未受領）
+- [x] 発行される Identity 値（Package/Identity/Name、Package/Identity/Publisher、Package/Properties/PublisherDisplayName）を控える（受領済み・マニフェスト反映済み）
 - [x] `src/AstroFrame.App/Package.appxmanifest` の Identity / Publisher / PublisherDisplayName を Store 発行値へ差し替える
   - Store 発行値（受領済み）: Name `Tatsuki.AstroFrameforWindows` / Publisher `CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D` / PublisherDisplayName `Tatsuki` / Store ID `9NL695MW2M41`
   - 自己署名版の証明書 Subject も同じ Publisher 値に合わせ、パッケージ ID を一致させる
@@ -43,19 +43,19 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 
 マニフェストで宣言している機能と、その用途説明を用意する。
 
-- [ ] `internetClient`: 気象庁の天気・警報、CelesTrak の TLE、航空機情報、SwitchBot、Google カレンダー、更新確認の取得
-- [ ] `picturesLibrary`: ホーム画面の写真表示（利用者が指定したフォルダ）
-- [ ] `runFullTrust`（制限付き）: WinUI 3 デスクトップアプリとして動作するため。提出メモに用途を明記する
-- [ ] スタートアップタスク（既定 OFF）: 利用者が設定で有効化した場合のみ、サインイン時に起動する
-- [ ] 位置情報は OS の位置情報 API を使わず、利用者が選ぶ地点（市町村水準の概略座標）または利用者が任意入力したカスタム地点のみであることを明記する
-- [ ] 認証情報（SwitchBot トークン／シークレット、Google カレンダー非公開 URL）は OS の資格情報ストア（PasswordVault、UI 上は「このPCに保存」と表記）に保存し、外部へ送信するのは各サービスの API 通信時のみであることを明記する
+- [x] `internetClient`: 気象庁の天気・警報、CelesTrak の TLE、航空機情報、SwitchBot、Google カレンダー、更新確認の取得
+- [x] `picturesLibrary`: ホーム画面の写真表示（利用者が指定したフォルダ）
+- [x] `runFullTrust`（制限付き）: WinUI 3 デスクトップアプリとして動作するため。提出メモに用途を明記する
+- [x] スタートアップタスク（既定 OFF）: 利用者が設定で有効化した場合のみ、サインイン時に起動する
+- [x] 位置情報は OS の位置情報 API を使わず、利用者が選ぶ地点（市町村水準の概略座標）または利用者が任意入力したカスタム地点のみであることを明記する
+- [x] 認証情報（SwitchBot トークン／シークレット、Google カレンダー非公開 URL）は OS の資格情報ストア（PasswordVault、UI 上は「このPCに保存」と表記）に保存し、外部へ送信するのは各サービスの API 通信時のみであることを明記する
 
 ## 5. プライバシーポリシー
 
 外部通信があるため、公開 URL でのプライバシーポリシー提示が必要になる見込みである。
 
 - [x] プライバシーポリシーを作成し、公開 URL（GitHub Pages）へ置く: https://ehjivh.github.io/Windows-Astroframe/PRIVACY.html
-- [ ] 記載項目:
+- [x] 記載項目:
   - 取得する情報（地点設定、カスタム地点、写真フォルダのパス、SwitchBot 認証情報、Google カレンダー URL、電池・気温履歴）
   - 保存場所（端末内 LocalState と PasswordVault。開発者のサーバーへは送信しない）
   - 通信先の一覧（気象庁、CelesTrak、adsb.fi、adsbdb.com、SwitchBot、Google、GitHub）と各通信の目的
@@ -66,7 +66,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 
 ## 6. ストア掲載情報
 
-- [ ] 説明文（日本語）: 概要、主な画面（ホーム／カレンダー／時計／天文／天気／星図／設定）、対象利用者、注意点
+- [x] 説明文（日本語）: 概要、主な画面（ホーム／カレンダー／時計／天文／天気／星図／設定）、対象利用者、注意点
 - [ ] 説明文（英語）: 必要なら用意する
 - [ ] スクリーンショット: 実機で各画面を撮影する（最低 1 枚、推奨は主要画面分）。個人情報・認証情報が写らない状態で撮る
 - [ ] ストア用アイコン・ロゴ画像（正式素材）。現在のプレースホルダ画像を差し替える
@@ -100,4 +100,13 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 - arm64 対応の要否
 - 自己完結型同梱の継続可否（容量とインストール容易さの兼ね合い）
 - 正式アイコン素材
-- Identity 値（Partner Center から未受領）
+- Identity 値（受領済み）
+
+## 初回提出の方針
+
+- パッケージバージョンは `1.0.0.0` とする（1桁目は0不可、4桁目はStore予約で0）。以後は3桁目までで増やす。
+- 対応言語は日本語のみで初回提出する。英語化は画面の多言語化とセットで後段とする。
+- arm64は初回提出に含めず、x64単一パッケージとする。
+- 自己完結型同梱（約89MB）は初回提出では現行構成のまま維持する。
+- カテゴリは「天気」を第一候補とする。
+- スクリーンショットはPNG・1366×768以上を4枚以上、1:1タイルアイコンは300×300 PNGを用意する。
