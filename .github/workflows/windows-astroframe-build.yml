@@ -1,0 +1,58 @@
+name: Build AstroFrame for Windows
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Generate placeholder assets if missing
+        shell: pwsh
+        run: ./packaging/ensure-assets.ps1
+
+      - name: Run AstroFrame.Core self-tests
+        shell: pwsh
+        run: dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
+
+      - name: Build and sign MSIX (self-signed cert)
+        shell: pwsh
+        run: |
+          ./packaging/build-msix.ps1 -Configuration Release -Platform x64 -CreateSelfSignedCert -SkipTests
+          Copy-Item docs/INSTALL.md dist/INSTALL.md -Force
+          Remove-Item dist/*.pfx -Force -ErrorAction SilentlyContinue
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstroFrame-Windows-x64
+          path: |
+            dist/*.msix
+            dist/*.cer
+            dist/INSTALL.md
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.msix
+            dist/*.cer
+            dist/INSTALL.md
