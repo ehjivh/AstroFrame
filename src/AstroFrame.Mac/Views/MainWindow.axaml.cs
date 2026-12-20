@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using AstroFrame.Mac.Services;
 using AstroFrame.Mac.Theme;
 
@@ -39,7 +40,7 @@ public partial class MainWindow : Window
         Opened += OnWindowOpened;
         Closed += OnWindowClosed;
 
-        _state.AttachPlatformSettings(PlatformSettings);
+        _state.AttachPlatformSettings(this.GetPlatformSettings());
         _state.Start();
 
         ShowScreen(_state.CurrentScreen);
@@ -64,7 +65,7 @@ public partial class MainWindow : Window
 
     private void OnWindowOpened(object? sender, EventArgs e)
     {
-        _state.AttachPlatformSettings(PlatformSettings);
+        _state.AttachPlatformSettings(this.GetPlatformSettings());
         if (_state.Settings.StartFullScreen)
         {
             ApplyFullScreen(true);
