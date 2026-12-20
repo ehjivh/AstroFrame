@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AstroFrame.Mac.Views.WeatherView"
+             Padding="36,18,36,12">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <SelectableTextBlock x:Name="HeaderText"
+                             Grid.Row="0"
+                             FontSize="28"
+                             FontWeight="Bold"
+                             HorizontalAlignment="Center"
+                             Margin="0,0,0,10" />
+
+        <Border x:Name="HeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,18" />
+
+        <StackPanel Grid.Row="2"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="12">
+            <SelectableTextBlock x:Name="PlaceholderTitleText"
+                                 Text="フェーズ2で気象庁予報を表示"
+                                 FontSize="24"
+                                 FontWeight="Bold"
+                                 HorizontalAlignment="Center"
+                                 TextAlignment="Center" />
+            <SelectableTextBlock x:Name="PlaceholderBodyText"
+                                 FontSize="15"
+                                 HorizontalAlignment="Center"
+                                 TextAlignment="Center"
+                                 TextWrapping="Wrap" />
+            <Border x:Name="InfoRule" Height="1" Width="360" Margin="0,6" />
+            <SelectableTextBlock x:Name="AreaInfoText"
+                                 FontSize="14"
+                                 HorizontalAlignment="Center"
+                                 TextAlignment="Center"
+                                 TextWrapping="Wrap" />
+        </StackPanel>
+    </Grid>
+</UserControl>

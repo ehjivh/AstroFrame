@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AstroFrame.Mac.Views.SettingsView"
+             Padding="28,18,28,12">
+    <Grid ColumnDefinitions="3*,Auto,2*">
+        <!-- 左カラム: フェーズ1設定項目 -->
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="14" Margin="0,0,10,16">
+                <TextBlock x:Name="TitleText" Text="設定" FontSize="24" FontWeight="Bold" />
+                <Border x:Name="TitleRule" Height="2" />
+
+                <!-- 地点プリセット9件 -->
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="LocationSectionText" Text="地点（既定9プリセット）" FontSize="16" FontWeight="Bold" />
+                    <ComboBox x:Name="ProfileCombo"
+                              HorizontalAlignment="Stretch"
+                              SelectionChanged="OnProfileChanged" />
+                    <SelectableTextBlock x:Name="LocationDetailText"
+                                         FontSize="12"
+                                         TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border x:Name="Rule1" Height="1" />
+
+                <!-- テーマ -->
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="ThemeSectionText" Text="表示テーマ" FontSize="16" FontWeight="Bold" />
+                    <ComboBox x:Name="ThemeCombo"
+                              HorizontalAlignment="Stretch"
+                              SelectionChanged="OnThemeChanged">
+                        <ComboBoxItem Content="ダーク" Tag="dark" />
+                        <ComboBoxItem Content="ライト" Tag="light" />
+                        <ComboBoxItem Content="自動（日の出後はライト・日没後はダーク）" Tag="auto" />
+                        <ComboBoxItem Content="システムに合わせる" Tag="system" />
+                    </ComboBox>
+                    <CheckBox x:Name="RedModeCheck"
+                              Content="赤色表示モード（暗順応用）"
+                              Click="OnRedModeClick" />
+                </StackPanel>
+
+                <Border x:Name="Rule2" Height="1" />
+
+                <!-- 起動・ウィンドウ -->
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="WindowSectionText" Text="表示動作" FontSize="16" FontWeight="Bold" />
+                    <CheckBox x:Name="StartFullScreenCheck"
+                              Content="起動時にフルスクリーンで開く"
+                              Click="OnStartFullScreenClick" />
+                </StackPanel>
+
+                <Border x:Name="Rule3" Height="1" />
+
+                <!-- フェーズ2以降の未実装項目 -->
+                <StackPanel Spacing="6">
+                    <TextBlock x:Name="Phase2SectionText" Text="フェーズ2以降で実装予定の項目" FontSize="16" FontWeight="Bold" />
+                    <SelectableTextBlock x:Name="Phase2ListText"
+                                         FontSize="13"
+                                         TextWrapping="Wrap"
+                                         Text="• カスタム地点・気象庁予報区カタログ検索・現在地取得（CoreLocation）&#x0a;• ホーム表示切替（写真フォルダ指定・送り間隔・太陽系）&#x0a;• 日本語フォント選択・星図12項目レイヤー個別設定&#x0a;• Google カレンダー連携・SwitchBot 連携・気温履歴グラフ&#x0a;• 外部データ取得頻度・時間帯自動切替・新規警報割り込み&#x0a;• バックアップ JSON エクスポート／インポート・PNG/PDF エクスポート&#x0a;• ログイン時起動（SMAppService）・スリープ抑止・アップデート確認" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 縦罫線 -->
+        <Border x:Name="DividerRule" Grid.Column="1" Width="1" Margin="20,4" />
+
+        <!-- 右カラム: 端末情報 -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="10" Margin="0,4,0,16">
+                <TextBlock x:Name="DeviceHeaderText" Text="端末情報" FontSize="20" FontWeight="Bold" />
+                <Border x:Name="DeviceRule" Height="1" />
+                <SelectableTextBlock x:Name="DeviceInfoText"
+                                     FontSize="14"
+                                     TextWrapping="Wrap"
+                                     LineHeight="24" />
+                <Button x:Name="RefreshAllBtn"
+                        Content="今すぐ再計算・更新"
+                        HorizontalAlignment="Stretch"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="12,8"
+                        Margin="0,8,0,0"
+                        Click="OnRefreshAllClick" />
+                <SelectableTextBlock x:Name="ShortcutHintText"
+                                     FontSize="12"
+                                     TextWrapping="Wrap"
+                                     LineHeight="20"
+                                     Margin="0,8,0,0"
+                                     Text="ショートカット:&#x0a;• ⌘1〜⌘7: 画面切替&#x0a;• ⌘R: 更新&#x0a;• ⌃⌘F: フルスクリーン切替&#x0a;• Esc: フルスクリーン解除&#x0a;• ← / →: 画面切替" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

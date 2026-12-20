@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
+             x:Class="AstroFrame.Mac.Views.HomeView"
+             Padding="16,12,20,12">
+    <Grid ColumnDefinitions="62*,38*" ColumnSpacing="16">
+        <!-- 左ペイン: フェーズ1は星図の簡易表示 -->
+        <Border x:Name="LeftPaneBorder"
+                Grid.Column="0"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="4">
+            <controls:StarChartControl x:Name="HomeStarChart" />
+        </Border>
+
+        <!-- 右ペイン: Windows 版 / Kindle 版ホーム意匠（中央揃え・罫線・余白） -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="10"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Stretch"
+                        Margin="16,12">
+                <SelectableTextBlock x:Name="ClockText"
+                                     FontSize="72"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     TextAlignment="Center" />
+                <SelectableTextBlock x:Name="DateLocationText"
+                                     FontSize="18"
+                                     HorizontalAlignment="Center"
+                                     TextAlignment="Center"
+                                     TextWrapping="Wrap" />
+
+                <Border x:Name="MoonDivider" Height="1" Margin="20,10,20,8" />
+
+                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                    <controls:MoonPhaseControl x:Name="MoonCanvas"
+                                               Width="84"
+                                               Height="84"
+                                               HorizontalAlignment="Center" />
+                    <SelectableTextBlock x:Name="MoonPhaseText"
+                                         FontSize="19"
+                                         FontWeight="Bold"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                    <SelectableTextBlock x:Name="MoonIllumText"
+                                         FontSize="14"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                    <SelectableTextBlock x:Name="MoonTimesText"
+                                         FontSize="14"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border x:Name="SunDivider" Height="1" Margin="20,10,20,8" />
+
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                    <SelectableTextBlock x:Name="SunTimesText"
+                                         FontSize="16"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                    <SelectableTextBlock x:Name="TwilightText"
+                                         FontSize="14"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                </StackPanel>
+
+                <Border x:Name="WeatherDivider" Height="1" Margin="20,10,20,6" />
+
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                    <SelectableTextBlock x:Name="WeatherNoteTitleText"
+                                         Text="天気: フェーズ2で気象庁予報を表示"
+                                         FontSize="15"
+                                         FontWeight="SemiBold"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                    <SelectableTextBlock x:Name="LocationAreaText"
+                                         FontSize="13"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

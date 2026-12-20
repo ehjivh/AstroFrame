@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
+             x:Class="AstroFrame.Mac.Views.StarChartView"
+             Padding="16,12,16,10">
+    <Grid RowDefinitions="Auto,*" RowSpacing="8">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="SkyPageBtn"
+                        Content="今の空"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnSkyPageClick" />
+                <Button x:Name="EclipticPageBtn"
+                        Content="黄道図"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnEclipticPageClick" />
+                <Button x:Name="SolarPageBtn"
+                        Content="太陽系"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnSolarPageClick" />
+                <SelectableTextBlock x:Name="DaytimeNoteText"
+                                     FontSize="12"
+                                     VerticalAlignment="Center"
+                                     Margin="8,0,0,0"
+                                     IsVisible="False" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <CheckBox x:Name="LabelsCheck" Content="文字" Click="OnLabelsToggle" />
+                <CheckBox x:Name="LinesCheck" Content="星座線" Click="OnLinesToggle" />
+                <CheckBox x:Name="PlanetsCheck" Content="惑星" Click="OnPlanetsToggle" />
+                <Button x:Name="SatLayerBtn"
+                        Content="人工衛星（フェーズ2）"
+                        Background="Transparent"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="8,4"
+                        FontSize="12"
+                        Click="OnPhase2LayerClick" />
+                <Button x:Name="AircraftLayerBtn"
+                        Content="飛行機（フェーズ2）"
+                        Background="Transparent"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="8,4"
+                        FontSize="12"
+                        Click="OnPhase2LayerClick" />
+                <Button x:Name="RedrawBtn"
+                        Content="再描画"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,4"
+                        Click="OnRedrawClick" />
+            </StackPanel>
+        </Grid>
+
+        <Border x:Name="ChartBorder"
+                Grid.Row="1"
+                CornerRadius="6"
+                BorderThickness="1"
+                Padding="4">
+            <Grid>
+                <controls:StarChartControl x:Name="SkyChart" IsVisible="True" />
+                <StackPanel x:Name="PlaceholderPanel"
+                            IsVisible="False"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="8">
+                    <SelectableTextBlock x:Name="PlaceholderTitleText"
+                                         FontSize="22"
+                                         FontWeight="Bold"
+                                         HorizontalAlignment="Center" />
+                    <SelectableTextBlock x:Name="PlaceholderBodyText"
+                                         FontSize="15"
+                                         HorizontalAlignment="Center"
+                                         TextAlignment="Center"
+                                         TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

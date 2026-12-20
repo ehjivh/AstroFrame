@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
+             x:Class="AstroFrame.Mac.Views.ClockView"
+             Padding="24">
+    <Grid RowDefinitions="*,Auto">
+        <Border x:Name="ClockSurface"
+                Grid.Row="0"
+                Background="Transparent"
+                Tapped="OnClockSurfaceTapped">
+            <Grid>
+                <SelectableTextBlock x:Name="DigitalClockText"
+                                     FontSize="136"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                <controls:AnalogClockControl x:Name="AnalogClock"
+                                             IsVisible="False" />
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="1"
+                    HorizontalAlignment="Center"
+                    Spacing="6"
+                    Margin="0,12,0,0">
+            <SelectableTextBlock x:Name="DateInfoText"
+                                 FontSize="26"
+                                 HorizontalAlignment="Center"
+                                 TextAlignment="Center" />
+            <SelectableTextBlock x:Name="SubInfoText"
+                                 FontSize="20"
+                                 HorizontalAlignment="Center"
+                                 TextAlignment="Center" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Spacing="12"
+                        Margin="0,6,0,0">
+                <Button x:Name="ToggleModeBtn"
+                        Content="アナログ時計へ切替"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="14,6"
+                        Click="OnToggleModeClick" />
+                <TextBlock x:Name="HintText"
+                           Text="画面クリックでも切替可能"
+                           FontSize="12"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

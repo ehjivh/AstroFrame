@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AstroFrame.Mac.Views.CalendarView"
+             Padding="36,18,36,10">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+        <!-- 月タイトル・前後月切替 -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+            <Button x:Name="PrevMonthBtn"
+                    Grid.Column="0"
+                    Content="◀"
+                    FontSize="20"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnPrevMonthClick" />
+            <SelectableTextBlock x:Name="MonthTitleText"
+                                 Grid.Column="1"
+                                 FontSize="28"
+                                 FontWeight="Bold"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="TodayBtn"
+                        Content="今日"
+                        FontSize="15"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnTodayClick" />
+                <Button x:Name="NextMonthBtn"
+                        Content="▶"
+                        FontSize="20"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnNextMonthClick" />
+            </StackPanel>
+        </Grid>
+
+        <!-- 曜日見出し -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,0,0,8">
+            <TextBlock x:Name="DowSunText" Grid.Column="0" Text="日" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowMonText" Grid.Column="1" Text="月" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowTueText" Grid.Column="2" Text="火" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowWedText" Grid.Column="3" Text="水" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowThuText" Grid.Column="4" Text="木" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowFriText" Grid.Column="5" Text="金" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            <TextBlock x:Name="DowSatText" Grid.Column="6" Text="土" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+        </Grid>
+
+        <!-- 2px 水平区切り線 -->
+        <Border x:Name="MonthHeaderRule" Grid.Row="2" Height="2" Margin="0,0,0,8" />
+
+        <!-- 日付グリッド -->
+        <Grid x:Name="DaysGrid" Grid.Row="3" />
+
+        <!-- フェーズ2案内 -->
+        <SelectableTextBlock x:Name="Phase2NoteText"
+                             Grid.Row="4"
+                             Text="※日別詳細・Google カレンダー予定・エクスポートはフェーズ2以降で実装予定です。"
+                             FontSize="12"
+                             HorizontalAlignment="Center"
+                             Margin="0,8,0,0" />
+    </Grid>
+</UserControl>

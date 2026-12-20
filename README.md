@@ -69,6 +69,15 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
+### Mac 版（開発中・フェーズ1）
+
+`src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md) を参照）。
+Mac 環境（.NET SDK）での起動例（未検証）：
+
+```bash
+dotnet run --project src/AstroFrame.Mac
+```
+
 ## ドキュメント
 
 - [docs/INSTALL.md](docs/INSTALL.md)：MSIX の導入・削除と証明書の信頼登録
