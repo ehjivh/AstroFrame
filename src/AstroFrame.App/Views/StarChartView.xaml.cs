@@ -2,8 +2,10 @@ using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using AstroFrame.Core.Astronomy;
 using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace AstroFrame.App.Views;
 
@@ -19,6 +21,40 @@ public sealed partial class StarChartView : UserControl
 
     public void Refresh()
     {
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        ChartBorder.Background = new SolidColorBrush(palette.Background);
+        ChartBorder.BorderBrush = lineBrush;
+        DaytimeNoteText.Foreground = new SolidColorBrush(palette.StaleFg);
+
+        SetPageButtonStyle(SkyPageBtn, _page == 1, fgBrush, subBrush);
+        SetPageButtonStyle(EclipticPageBtn, _page == 2, fgBrush, subBrush);
+        SetPageButtonStyle(SolarPageBtn, _page == 3, fgBrush, subBrush);
+
+        if (_state.IsRedMode)
+        {
+            LabelsCheck.Foreground = fgBrush;
+            LinesCheck.Foreground = fgBrush;
+            SatellitesCheck.Foreground = fgBrush;
+            AircraftCheck.Foreground = fgBrush;
+            RedrawBtn.Foreground = fgBrush;
+            RedrawBtn.Background = new SolidColorBrush(palette.Surface);
+            RedrawBtn.BorderBrush = lineBrush;
+        }
+        else
+        {
+            LabelsCheck.ClearValue(ForegroundProperty);
+            LinesCheck.ClearValue(ForegroundProperty);
+            SatellitesCheck.ClearValue(ForegroundProperty);
+            AircraftCheck.ClearValue(ForegroundProperty);
+            RedrawBtn.ClearValue(ForegroundProperty);
+            RedrawBtn.ClearValue(BackgroundProperty);
+            RedrawBtn.ClearValue(BorderBrushProperty);
+        }
+
         LabelsCheck.IsChecked = _state.Settings.StarLabels;
         LinesCheck.IsChecked = _state.Settings.StarLines;
         SatellitesCheck.IsChecked = _state.Settings.StarSatellites;
@@ -42,9 +78,15 @@ public sealed partial class StarChartView : UserControl
         ChartCanvas.Invalidate();
     }
 
+    private static void SetPageButtonStyle(Button btn, bool active, SolidColorBrush fgBrush, SolidColorBrush subBrush)
+    {
+        btn.Foreground = active ? fgBrush : subBrush;
+        btn.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+    }
+
     private void OnChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
         var now = DateTimeOffset.Now;
         float w = (float)sender.ActualWidth;
         float h = (float)sender.ActualHeight;

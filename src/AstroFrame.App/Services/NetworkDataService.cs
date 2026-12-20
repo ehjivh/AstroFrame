@@ -10,7 +10,7 @@ namespace AstroFrame.App.Services;
 
 /// <summary>
 /// 外部データの取得とローカルキャッシュを担当する。
-/// 設定が OFF の連携や超省電力中は通信しない。取得失敗時は前回値と stale フラグを返し、古い値を新しく見せない。
+/// 設定が OFF の連携は通信しない。取得失敗時は前回値と stale フラグを返し、古い値を新しく見せない。
 /// </summary>
 public sealed class NetworkDataService
 {

@@ -16,9 +16,9 @@ public static class WeatherIconRenderer
         {
             string kind = JmaWeatherParser.GetIconKind(weatherCode);
             float r = size * 0.28f;
-            var sunColor = Color.FromArgb(255, 250, 195, 72);
-            var cloudColor = palette.Subtext;
-            var rainColor = palette.Accent;
+            var sunColor = palette.SunColor;
+            var cloudColor = palette.Foreground;
+            var rainColor = palette.IsRedMode ? palette.Subtext : palette.Accent;
 
             switch (kind)
             {

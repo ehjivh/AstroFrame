@@ -142,7 +142,7 @@ public static class StarChartRenderer
             if (sunH.AltitudeDeg >= -2.0)
             {
                 var (sx, sy) = StarCatalog.ProjectAltAz(sunH.AltitudeDeg, sunH.AzimuthDeg, cx, cy, radius);
-                ds.FillCircle((float)sx, (float)sy, 9f, Color.FromArgb(255, 250, 200, 80));
+                ds.FillCircle((float)sx, (float)sy, 9f, palette.SunColor);
                 if (showLabels)
                 {
                     ds.DrawText("太陽", (float)sx + 12f, (float)sy - 8f, palette.Foreground, boldFormat);
@@ -164,7 +164,7 @@ public static class StarChartRenderer
             }
 
             // 惑星
-            var planetColor = Color.FromArgb(255, 255, 210, 130);
+            var planetColor = palette.PlanetColor;
             foreach (var key in AstronomyCalculator.PlanetKeys)
             {
                 var pos = AstronomyCalculator.GetPlanetPosition(key, jd);
@@ -182,7 +182,7 @@ public static class StarChartRenderer
             // 人工衛星レイヤー（既定 ON、太陽高度 -6°未満、仰角 10°以上、ISS 除外）
             if (showSatellites && satelliteEntries.Count > 0)
             {
-                var satColor = Color.FromArgb(255, 130, 230, 190);
+                var satColor = palette.SatelliteColor;
                 var visibleSats = TlePropagator.GetVisibleSatellites(
                     satelliteEntries, now.ToUnixTimeSeconds(), profile.Latitude, profile.Longitude);
                 foreach (var sat in visibleSats)
@@ -205,7 +205,7 @@ public static class StarChartRenderer
             // 飛行機レイヤー（既定 OFF）
             if (showAircraft)
             {
-                var acColor = Color.FromArgb(255, 255, 165, 120);
+                var acColor = palette.AircraftColor;
                 foreach (var ac in aircraftList)
                 {
                     var (ax, ay) = StarCatalog.ProjectAltAz(ac.ElevationDeg, ac.AzimuthDeg, cx, cy, radius);
@@ -379,7 +379,7 @@ public static class StarChartRenderer
                 }
 
                 // 惑星
-                var planetColor = Color.FromArgb(255, 255, 210, 130);
+                var planetColor = palette.PlanetColor;
                 foreach (var key in AstronomyCalculator.PlanetKeys)
                 {
                     var pos = AstronomyCalculator.GetPlanetPosition(key, jd);
@@ -417,17 +417,29 @@ public static class StarChartRenderer
             float maxR = Math.Max(40f, Math.Min(height, embedded ? width : width * 0.72f) / 2f - 28f);
             float OrbitRadius(double au) => maxR * (float)Math.Sqrt(au / 30.1);
 
-            var specs = new (string Key, float Size, Color Color, bool Ring)[]
-            {
-                ("mercury", 4f, Color.FromArgb(255, 190, 190, 190), false),
-                ("venus", 6f, Color.FromArgb(255, 240, 215, 160), false),
-                ("earth", 6.5f, Color.FromArgb(255, 100, 175, 255), false),
-                ("mars", 5.5f, Color.FromArgb(255, 235, 120, 95), false),
-                ("jupiter", 11f, Color.FromArgb(255, 220, 185, 145), false),
-                ("saturn", 9.5f, Color.FromArgb(255, 235, 215, 160), true),
-                ("uranus", 7.5f, Color.FromArgb(255, 150, 220, 230), false),
-                ("neptune", 7.5f, Color.FromArgb(255, 110, 145, 240), false),
-            };
+            var specs = palette.IsRedMode
+                ? new (string Key, float Size, Color Color, bool Ring)[]
+                {
+                    ("mercury", 4f, Color.FromArgb(255, 175, 48, 38), false),
+                    ("venus", 6f, Color.FromArgb(255, 225, 70, 56), false),
+                    ("earth", 6.5f, Color.FromArgb(255, 245, 86, 70), false),
+                    ("mars", 5.5f, Color.FromArgb(255, 210, 56, 44), false),
+                    ("jupiter", 11f, Color.FromArgb(255, 235, 76, 60), false),
+                    ("saturn", 9.5f, Color.FromArgb(255, 200, 62, 50), true),
+                    ("uranus", 7.5f, Color.FromArgb(255, 165, 46, 36), false),
+                    ("neptune", 7.5f, Color.FromArgb(255, 145, 40, 32), false),
+                }
+                : new (string Key, float Size, Color Color, bool Ring)[]
+                {
+                    ("mercury", 4f, Color.FromArgb(255, 190, 190, 190), false),
+                    ("venus", 6f, Color.FromArgb(255, 240, 215, 160), false),
+                    ("earth", 6.5f, Color.FromArgb(255, 100, 175, 255), false),
+                    ("mars", 5.5f, Color.FromArgb(255, 235, 120, 95), false),
+                    ("jupiter", 11f, Color.FromArgb(255, 220, 185, 145), false),
+                    ("saturn", 9.5f, Color.FromArgb(255, 235, 215, 160), true),
+                    ("uranus", 7.5f, Color.FromArgb(255, 150, 220, 230), false),
+                    ("neptune", 7.5f, Color.FromArgb(255, 110, 145, 240), false),
+                };
 
             var labelFormat = new CanvasTextFormat { FontSize = 13f, FontFamily = "Yu Gothic UI" };
             var titleFormat = new CanvasTextFormat { FontSize = 14f, FontFamily = "Yu Gothic UI", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -441,7 +453,7 @@ public static class StarChartRenderer
             }
 
             // 太陽
-            ds.FillCircle(cx, cy, 12f, Color.FromArgb(255, 250, 200, 75));
+            ds.FillCircle(cx, cy, 12f, palette.SunColor);
             if (showLabels)
             {
                 DrawCenteredText(ds, "太陽", cx, cy + 14f, labelFormat, palette.Foreground);

@@ -1,20 +1,29 @@
+using System.Runtime.InteropServices;
 using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using Microsoft.UI;
+using Microsoft.UI.Text;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.System;
+using Windows.UI;
 using WinRT.Interop;
 
 namespace AstroFrame.App.Views;
 
 public sealed partial class MainWindow : Window
 {
+    private const int DwmwaUseImmersiveDarkMode = 20;
+
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int attrValue, int attrSize);
+
     private readonly AppStateController _state = AppStateController.Instance;
     private AppWindow? _appWindow;
+    private nint _hwnd;
     private bool _closingConfirmed;
 
     public MainWindow()
@@ -39,17 +48,18 @@ public sealed partial class MainWindow : Window
         }
 
         ShowScreen(_state.CurrentScreen);
-        ApplyThemeAndOverlay();
+        ApplyTheme();
     }
 
     private void SetupAppWindow()
     {
         try
         {
-            nint hwnd = WindowNative.GetWindowHandle(this);
-            var id = Win32Interop.GetWindowIdFromWindow(hwnd);
+            _hwnd = WindowNative.GetWindowHandle(this);
+            var id = Win32Interop.GetWindowIdFromWindow(_hwnd);
             _appWindow = AppWindow.GetFromWindowId(id);
             _appWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
+            _appWindow.Title = "AstroFrame for Windows";
             _appWindow.Closing += async (_, args) =>
             {
                 if (_closingConfirmed) return;
@@ -67,7 +77,7 @@ public sealed partial class MainWindow : Window
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            ApplyThemeAndOverlay();
+            ApplyTheme();
             BurnInShift.X = _state.ShiftOffsetX;
             BurnInShift.Y = _state.ShiftOffsetY;
             RefreshActiveScreen();
@@ -109,36 +119,142 @@ public sealed partial class MainWindow : Window
 
     private void HighlightNavButton(string activeId)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
-        var accentBrush = new SolidColorBrush(palette.Accent);
-        var normalBrush = new SolidColorBrush(palette.Surface);
-        var buttons = new (Button Btn, string Id)[]
+        var palette = _state.GetPalette();
+        var activeBrush = new SolidColorBrush(palette.Foreground);
+        var inactiveBrush = new SolidColorBrush(palette.Subtext);
+
+        var items = new (Border Indicator, TextBlock Label, string Id)[]
         {
-            (NavHomeBtn, "home"),
-            (NavCalendarBtn, "calendar"),
-            (NavClockBtn, "clock"),
-            (NavAstroBtn, "astro"),
-            (NavWeatherBtn, "weather"),
-            (NavStarBtn, "starchart"),
-            (NavSettingsBtn, "settings"),
+            (NavHomeIndicator, NavHomeLabel, "home"),
+            (NavCalendarIndicator, NavCalendarLabel, "calendar"),
+            (NavClockIndicator, NavClockLabel, "clock"),
+            (NavAstroIndicator, NavAstroLabel, "astro"),
+            (NavWeatherIndicator, NavWeatherLabel, "weather"),
+            (NavStarIndicator, NavStarLabel, "starchart"),
+            (NavSettingsIndicator, NavSettingsLabel, "settings"),
         };
-        foreach (var (btn, id) in buttons)
+
+        foreach (var (indicator, label, id) in items)
         {
-            btn.BorderBrush = id == activeId ? accentBrush : new SolidColorBrush(palette.Line);
-            btn.BorderThickness = new Thickness(id == activeId ? 2 : 1);
-            btn.Background = normalBrush;
+            bool active = id == activeId;
+            indicator.Background = activeBrush;
+            indicator.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            label.Foreground = active ? activeBrush : inactiveBrush;
+            label.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
         }
+
+        RefreshBtn.Foreground = inactiveBrush;
+        FullScreenBtn.Foreground = inactiveBrush;
+        CloseBtn.Foreground = inactiveBrush;
     }
 
-    private void ApplyThemeAndOverlay()
+    private void ApplyTheme()
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
-        RootGrid.RequestedTheme = _state.IsDarkTheme ? ElementTheme.Dark : ElementTheme.Light;
+        var palette = _state.GetPalette();
+        bool useDarkElementTheme = _state.IsDarkTheme || _state.IsRedMode;
+        RootGrid.RequestedTheme = useDarkElementTheme ? ElementTheme.Dark : ElementTheme.Light;
         RootGrid.Background = new SolidColorBrush(palette.Background);
-        NavBar.Background = new SolidColorBrush(palette.Surface);
-        NavBar.BorderBrush = new SolidColorBrush(palette.Line);
-        DimOverlay.Opacity = _state.DimOverlayOpacity;
+        NavBar.Background = new SolidColorBrush(palette.Background);
+
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        HomeScreen.Foreground = fgBrush;
+        CalendarScreen.Foreground = fgBrush;
+        ClockScreen.Foreground = fgBrush;
+        AstroScreen.Foreground = fgBrush;
+        WeatherScreen.Foreground = fgBrush;
+        StarChartScreen.Foreground = fgBrush;
+        SettingsScreen.Foreground = fgBrush;
+
+        ApplyTitleBarColors(palette);
         HighlightNavButton(_state.CurrentScreen);
+    }
+
+    private void ApplyTitleBarColors(ThemePalette palette)
+    {
+        bool isDarkFrame = _state.IsDarkTheme || _state.IsRedMode;
+        try
+        {
+            if (_hwnd != nint.Zero)
+            {
+                int useDark = isDarkFrame ? 1 : 0;
+                DwmSetWindowAttribute(_hwnd, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
+            }
+        }
+        catch
+        {
+            // 非対応 OS では無視
+        }
+
+        try
+        {
+            if (_appWindow is null || !AppWindowTitleBar.IsCustomizationSupported()) return;
+            var tb = _appWindow.TitleBar;
+
+            if (_state.IsRedMode)
+            {
+                var bg = palette.Background;
+                var fg = palette.Foreground;
+                var inactiveFg = palette.Subtext;
+                var hoverBg = Color.FromArgb(255, 42, 8, 8);
+                var pressedBg = Color.FromArgb(255, 64, 14, 14);
+                tb.BackgroundColor = bg;
+                tb.InactiveBackgroundColor = bg;
+                tb.ForegroundColor = fg;
+                tb.InactiveForegroundColor = inactiveFg;
+                tb.ButtonBackgroundColor = bg;
+                tb.ButtonInactiveBackgroundColor = bg;
+                tb.ButtonForegroundColor = fg;
+                tb.ButtonInactiveForegroundColor = inactiveFg;
+                tb.ButtonHoverBackgroundColor = hoverBg;
+                tb.ButtonHoverForegroundColor = fg;
+                tb.ButtonPressedBackgroundColor = pressedBg;
+                tb.ButtonPressedForegroundColor = fg;
+            }
+            else if (_state.IsDarkTheme)
+            {
+                var bg = Colors.Black;
+                var fg = Colors.White;
+                var inactiveFg = Color.FromArgb(255, 160, 160, 160);
+                var hoverBg = Color.FromArgb(255, 38, 38, 38);
+                var pressedBg = Color.FromArgb(255, 64, 64, 64);
+                tb.BackgroundColor = bg;
+                tb.InactiveBackgroundColor = bg;
+                tb.ForegroundColor = fg;
+                tb.InactiveForegroundColor = inactiveFg;
+                tb.ButtonBackgroundColor = bg;
+                tb.ButtonInactiveBackgroundColor = bg;
+                tb.ButtonForegroundColor = fg;
+                tb.ButtonInactiveForegroundColor = inactiveFg;
+                tb.ButtonHoverBackgroundColor = hoverBg;
+                tb.ButtonHoverForegroundColor = fg;
+                tb.ButtonPressedBackgroundColor = pressedBg;
+                tb.ButtonPressedForegroundColor = fg;
+            }
+            else
+            {
+                var bg = Colors.White;
+                var fg = Colors.Black;
+                var inactiveFg = Color.FromArgb(255, 110, 110, 110);
+                var hoverBg = Color.FromArgb(255, 232, 232, 232);
+                var pressedBg = Color.FromArgb(255, 210, 210, 210);
+                tb.BackgroundColor = bg;
+                tb.InactiveBackgroundColor = bg;
+                tb.ForegroundColor = fg;
+                tb.InactiveForegroundColor = inactiveFg;
+                tb.ButtonBackgroundColor = bg;
+                tb.ButtonInactiveBackgroundColor = bg;
+                tb.ButtonForegroundColor = fg;
+                tb.ButtonInactiveForegroundColor = inactiveFg;
+                tb.ButtonHoverBackgroundColor = hoverBg;
+                tb.ButtonHoverForegroundColor = fg;
+                tb.ButtonPressedBackgroundColor = pressedBg;
+                tb.ButtonPressedForegroundColor = fg;
+            }
+        }
+        catch
+        {
+            // 非対応環境では既定タイトルバー色に委ねる
+        }
     }
 
     private void ApplyFullScreen(bool enable)
@@ -184,6 +300,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
+            var palette = _state.GetPalette();
             var dialog = new ContentDialog
             {
                 Title = "終了の確認",
@@ -192,7 +309,13 @@ public sealed partial class MainWindow : Window
                 CloseButtonText = "キャンセル",
                 DefaultButton = ContentDialogButton.Close,
                 XamlRoot = RootGrid.XamlRoot,
+                RequestedTheme = (_state.IsDarkTheme || _state.IsRedMode) ? ElementTheme.Dark : ElementTheme.Light,
             };
+            if (_state.IsRedMode)
+            {
+                dialog.Background = new SolidColorBrush(palette.Surface);
+                dialog.Foreground = new SolidColorBrush(palette.Foreground);
+            }
             var result = await dialog.ShowAsync();
             if (result == ContentDialogResult.Primary)
             {

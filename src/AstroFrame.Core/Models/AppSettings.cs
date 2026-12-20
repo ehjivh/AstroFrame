@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace AstroFrame.Core.Models;
 
 /// <summary>
-/// SwitchBot 温湿度計の登録情報（トークン・シークレット等の認証情報はここには置かず PasswordVault に保存する）。
+/// SwitchBot 温湿度計の登録情報（トークン・シークレット等の認証情報はここには置かずこのPCの安全な領域へ保存する）。
 /// </summary>
 public sealed class SwitchBotDeviceEntry
 {
@@ -13,12 +13,26 @@ public sealed class SwitchBotDeviceEntry
 }
 
 /// <summary>
-/// Google カレンダーの登録名（非公開 iCal URL はここには置かず PasswordVault に保存する）。
+/// Google カレンダーの登録名（非公開 iCal URL はここには置かずこのPCの安全な領域へ保存する）。
 /// </summary>
 public sealed class CalendarEntry
 {
     public string Key { get; set; } = string.Empty;
     public string Label { get; set; } = "カレンダー";
+}
+
+/// <summary>
+/// 利用者が追加したカスタム地点。
+/// WeatherPresetId が未指定のときは緯度・経度から最も近い既定プリセットの予報区を流用する。
+/// </summary>
+public sealed class CustomLocationEntry
+{
+    public string Id { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public double Latitude { get; set; }
+    public double Longitude { get; set; }
+    /// <summary>天気取得に流用するプリセット ID。null/空文字のときは緯度・経度から最寄りプリセットを自動選択する。</summary>
+    public string? WeatherPresetId { get; set; }
 }
 
 /// <summary>
@@ -30,15 +44,21 @@ public sealed class AppSettings
     public const string CurrentVersion = "0.1.0";
     public const string GitHubRepo = "ehjivh/Windows-Kindle-Astroframe";
 
-    public string ProfileId { get; set; } = "home";
+    public string ProfileId { get; set; } = "wakayama";
+    public List<CustomLocationEntry> CustomLocations { get; set; } = new();
+
+    // 旧 settings.json 移行用（読み込み互換のみ維持し、保存時は書き出さない）
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseManualCoordinates { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ManualLatitude { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? ManualLongitude { get; set; }
 
     public string Screen { get; set; } = "home";
     public string HomeContent { get; set; } = "photo"; // "photo" | "star" | "solar"
-    public string Theme { get; set; } = "dark"; // "dark" | "light" | "auto"
-    public string PowerMode { get; set; } = "auto"; // "mains" | "battery" | "auto"
+    public string Theme { get; set; } = "auto"; // "dark" | "light" | "auto" | "system"
+    public bool RedMode { get; set; }
 
     public bool StartFullScreen { get; set; }
     public bool IsFullScreen { get; set; }
@@ -49,11 +69,6 @@ public sealed class AppSettings
     public bool PhotoPaused { get; set; }
 
     public bool AutoSwitch { get; set; } = true;
-    public bool NightDim { get; set; } = true;
-    public bool UltraLowPower { get; set; }
-
-    /// <summary>画面の明るさ（1〜24、24が最も明るい。Windowsでは減光オーバーレイの不透明度で表現する）。</summary>
-    public int Brightness { get; set; } = 24;
     public bool ClockAnalog { get; set; }
 
     public bool StarLabels { get; set; } = true;
@@ -99,25 +114,115 @@ public sealed class AppSettings
 
     public void Normalize()
     {
-        Brightness = Math.Clamp(Brightness, 1, 24);
+        CustomLocations ??= new();
+        SwitchBotDevices ??= new();
+        GoogleCalendars ??= new();
+
+        // 旧プリセット ID（home / work）を wakayama へ移行
+        bool isLegacyWakayama = string.IsNullOrWhiteSpace(ProfileId)
+            || string.Equals(ProfileId, "home", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ProfileId, "work", StringComparison.OrdinalIgnoreCase);
+        if (isLegacyWakayama)
+        {
+            ProfileId = "wakayama";
+        }
+
+        // 旧手動座標設定をカスタム地点へ移行
+        if (UseManualCoordinates
+            && ManualLatitude is >= -90 and <= 90
+            && ManualLongitude is >= -180 and <= 180)
+        {
+            double lat = ManualLatitude.Value;
+            double lon = ManualLongitude.Value;
+            var basePreset = LocationProfile.GetById(ProfileId);
+            var existing = CustomLocations.FirstOrDefault(c =>
+                Math.Abs(c.Latitude - lat) < 1e-6 && Math.Abs(c.Longitude - lon) < 1e-6);
+            if (existing is null)
+            {
+                string migratedId = "custom_migrated";
+                int suffix = 1;
+                while (CustomLocations.Any(c => string.Equals(c.Id, migratedId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    suffix++;
+                    migratedId = $"custom_migrated_{suffix}";
+                }
+                existing = new CustomLocationEntry
+                {
+                    Id = migratedId,
+                    Label = $"{basePreset.Label}（手動座標）",
+                    Latitude = lat,
+                    Longitude = lon,
+                    WeatherPresetId = basePreset.Id,
+                };
+                CustomLocations.Add(existing);
+            }
+            ProfileId = existing.Id;
+        }
+        UseManualCoordinates = false;
+        ManualLatitude = null;
+        ManualLongitude = null;
+
+        // 無効なカスタム地点を除外し、ID の重複・欠落を整える
+        var cleaned = new List<CustomLocationEntry>();
+        var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in LocationProfile.Defaults)
+        {
+            usedIds.Add(p.Id);
+        }
+        int autoSeq = 1;
+        foreach (var entry in CustomLocations)
+        {
+            if (entry is null) continue;
+            string label = entry.Label?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(label)) continue;
+            if (double.IsNaN(entry.Latitude) || double.IsInfinity(entry.Latitude) || entry.Latitude is < -90 or > 90) continue;
+            if (double.IsNaN(entry.Longitude) || double.IsInfinity(entry.Longitude) || entry.Longitude is < -180 or > 180) continue;
+
+            string id = entry.Id?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(id) || usedIds.Contains(id))
+            {
+                do
+                {
+                    id = $"custom_{autoSeq++}";
+                }
+                while (usedIds.Contains(id));
+            }
+            usedIds.Add(id);
+
+            string? weatherPreset = string.IsNullOrWhiteSpace(entry.WeatherPresetId)
+                ? null
+                : LocationProfile.IsPresetId(entry.WeatherPresetId) ? entry.WeatherPresetId.Trim() : null;
+
+            cleaned.Add(new CustomLocationEntry
+            {
+                Id = id,
+                Label = label,
+                Latitude = entry.Latitude,
+                Longitude = entry.Longitude,
+                WeatherPresetId = weatherPreset,
+            });
+        }
+        CustomLocations = cleaned;
+
+        // 選択中地点が既定プリセットにもカスタム地点にも無ければ和歌山県へ戻す
+        if (!LocationProfile.IsPresetId(ProfileId)
+            && !CustomLocations.Any(c => string.Equals(c.Id, ProfileId, StringComparison.OrdinalIgnoreCase)))
+        {
+            ProfileId = "wakayama";
+        }
+
         PhotoIntervalSeconds = Math.Clamp(PhotoIntervalSeconds, 30, 7200);
         if (HomeContent is not ("photo" or "star" or "solar"))
         {
             HomeContent = "photo";
         }
-        if (Theme is not ("dark" or "light" or "auto"))
+        if (Theme is not ("dark" or "light" or "auto" or "system"))
         {
-            Theme = "dark";
-        }
-        if (PowerMode is not ("mains" or "battery" or "auto"))
-        {
-            PowerMode = "auto";
+            Theme = "auto";
         }
         if (Screen is not ("home" or "calendar" or "clock" or "astro" or "weather" or "starchart" or "settings"))
         {
             Screen = "home";
         }
-        SwitchBotDevices ??= new();
-        GoogleCalendars ??= new();
     }
 }

@@ -3,8 +3,10 @@ using AstroFrame.App.Services;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Logic;
 using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace AstroFrame.App.Views;
 
@@ -24,7 +26,39 @@ public sealed partial class AstroView : UserControl
     {
         var now = DateTimeOffset.Now;
         var profile = _state.CurrentProfile;
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var lineBrush = new SolidColorBrush(palette.Line);
+        var faintBrush = new SolidColorBrush(palette.Faint);
+
         HeaderText.Text = $"{ScheduleLogic.FormatDateJa(now)}　天文情報（{profile.Label}）";
+        HeaderText.Foreground = fgBrush;
+        ToCheatSheetBtn.Foreground = fgBrush;
+        Page1HeaderRule.Background = fgBrush;
+        MoonAgeText.Foreground = fgBrush;
+        MoonPhaseDetailText.Foreground = subBrush;
+        PlanetsHeaderText.Foreground = fgBrush;
+        ColPlanetHead.Foreground = subBrush;
+        ColMagHead.Foreground = subBrush;
+        ColAltHead.Foreground = subBrush;
+        ColAzHead.Foreground = subBrush;
+        PlanetsHeaderRule.Background = lineBrush;
+        PlanetsNoteText.Foreground = subBrush;
+        IssDividerRule.Background = lineBrush;
+        IssPassText.Foreground = fgBrush;
+        IssNoteText.Foreground = faintBrush;
+        MeteorDividerRule.Background = lineBrush;
+        MeteorHeaderText.Foreground = fgBrush;
+
+        BackToAstroBtn.Foreground = fgBrush;
+        SeasonTitleText.Foreground = fgBrush;
+        Page2HeaderRule.Background = fgBrush;
+        CsHeadName.Foreground = subBrush;
+        CsHeadKind.Foreground = subBrush;
+        CsHeadDist.Foreground = subBrush;
+        CsHeadNote.Foreground = subBrush;
+        CheatSheetSourceText.Foreground = faintBrush;
 
         Page1Panel.Visibility = _page == 1 ? Visibility.Visible : Visibility.Collapsed;
         Page2Panel.Visibility = _page == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -37,12 +71,8 @@ public sealed partial class AstroView : UserControl
         var moonPos = AstronomyCalculator.GetMoonPosition(jdNow);
         var moonH = AstronomyCalculator.EquatorialToHorizontal(moonPos.RaDeg, moonPos.DecDeg, jdNow, profile.Latitude, profile.Longitude);
         var moonEv = AstronomyCalculator.GetMoonEvents(profile.Latitude, profile.Longitude, midnightJd);
-        MoonSummaryText.Text = string.Join("\n", new[]
-        {
-            $"月相: {_moonPhase.PhaseNameJa}　月齢 {_moonPhase.AgeDays:F1}　輝面比 {_moonPhase.Illumination * 100:F0}%",
-            $"現在: 高度 {moonH.AltitudeDeg:F1}° ／ 方位 {moonH.AzimuthDeg:F0}°（{AstronomyCalculator.AzimuthNameJa(moonH.AzimuthDeg)}）",
-            $"出 {FmtJd(moonEv.MoonriseJd, now.Offset)} ／ 南中 {FmtJd(moonEv.Transit.Jd, now.Offset)}（{moonEv.Transit.AltitudeDeg:F0}°）／ 入 {FmtJd(moonEv.MoonsetJd, now.Offset)}",
-        });
+        MoonAgeText.Text = $"月齢 {_moonPhase.AgeDays:F1}日";
+        MoonPhaseDetailText.Text = $"{_moonPhase.PhaseNameJa}　輝面比 {_moonPhase.Illumination * 100:F0}%";
         MoonCanvas.Invalidate();
 
         // 太陽・暦
@@ -52,62 +82,175 @@ public sealed partial class AstroView : UserControl
         string nextTermDate = term.NextJd.HasValue
             ? AstronomyCalculator.JdToDateTimeOffset(term.NextJd.Value).ToOffset(now.Offset).ToString("MM/dd")
             : "—";
-        SunCalendarText.Text = string.Join("\n", new[]
-        {
-            $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)} ／ 南中 {FmtJd(sunEv.Transit.Jd, now.Offset)} ／ 日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}",
-            $"市民薄明: {FmtJd(sunEv.CivilDawnJd, now.Offset)} 〜 {FmtJd(sunEv.CivilDuskJd, now.Offset)}",
-            $"航海薄明: {FmtJd(sunEv.NauticalDawnJd, now.Offset)} 〜 {FmtJd(sunEv.NauticalDuskJd, now.Offset)}",
-            $"天文薄明: {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} 〜 {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}",
-            $"二十四節気: {term.Current}（次: {term.NextName} {nextTermDate}）",
-            $"旧暦: {(kyureki is not null ? kyureki.FormatJa() : "不明")}（天文計算による概算・閏月対応）",
-        });
 
-        // 惑星7天体
-        var pLines = new List<string> { "天体      等級     高度     方位" };
+        MoonSunRows.Children.Clear();
+        MoonSunRows.Children.Add(CreateKeyValueRow("月の出", FmtJd(moonEv.MoonriseJd, now.Offset), subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("月の入", FmtJd(moonEv.MoonsetJd, now.Offset), subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("南中", $"{FmtJd(moonEv.Transit.Jd, now.Offset)}（高度{moonEv.Transit.AltitudeDeg:F0}°）", subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("現在の月", $"高度{moonH.AltitudeDeg:F0}° {AstronomyCalculator.AzimuthNameJa(moonH.AzimuthDeg)}", subBrush, fgBrush));
+        MoonSunRows.Children.Add(new Border { Height = 8 });
+        MoonSunRows.Children.Add(CreateKeyValueRow("日の出", FmtJd(sunEv.SunriseJd, now.Offset), subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("日の入", FmtJd(sunEv.SunsetJd, now.Offset), subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("市民薄明", $"{FmtJd(sunEv.CivilDawnJd, now.Offset)} - {FmtJd(sunEv.CivilDuskJd, now.Offset)}", subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("航海薄明", $"{FmtJd(sunEv.NauticalDawnJd, now.Offset)} - {FmtJd(sunEv.NauticalDuskJd, now.Offset)}", subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("天文薄明", $"{FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} - {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}", subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("二十四節気", $"{term.Current}（次 {term.NextName} {nextTermDate}）", subBrush, fgBrush));
+        MoonSunRows.Children.Add(CreateKeyValueRow("旧暦", kyureki is not null ? kyureki.FormatJa() : "不明", subBrush, fgBrush));
+
+        // 惑星7天体（4列揃え）
+        PlanetsRowsPanel.Children.Clear();
         foreach (var key in AstronomyCalculator.PlanetKeys)
         {
             var pos = AstronomyCalculator.GetPlanetPosition(key, jdNow);
             var h = AstronomyCalculator.EquatorialToHorizontal(pos.RaDeg, pos.DecDeg, jdNow, profile.Latitude, profile.Longitude);
-            string state = h.AltitudeDeg >= 0 ? "○" : " ";
-            pLines.Add($"{state} {pos.NameJa,-5}  {pos.Magnitude,5:F1}等  {h.AltitudeDeg,5:F1}°  {AstronomyCalculator.AzimuthNameJa(h.AzimuthDeg)}（{h.AzimuthDeg:F0}°）");
-        }
-        PlanetsTableText.Text = string.Join("\n", pLines);
+            bool up = h.AltitudeDeg >= 0;
+            var brush = up ? fgBrush : subBrush;
+            var weight = up ? FontWeights.Bold : FontWeights.Normal;
 
-        // 流星群
-        var activeShowers = MeteorShowers.GetActiveShowers(now.Month, now.Day);
-        if (activeShowers.Count == 0)
-        {
-            MeteorShowersText.Text = "本日、出現期間中の主な流星群はありません。";
-        }
-        else
-        {
-            MeteorShowersText.Text = string.Join("\n", activeShowers.Select(s =>
-            {
-                string peakTag = s.NearPeak ? "【極大期】" : string.Empty;
-                return $"・{s.Name}{peakTag}\n　期間 {s.PeriodText} ／ 極大 {s.PeakText} ／ ZHR {s.Zhr} ／ 予想 {s.ExpectedHourlyJapan}個/時";
-            }));
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var c0 = new TextBlock { Text = pos.NameJa, FontSize = 17, FontWeight = weight, Foreground = brush };
+            var c1 = new TextBlock { Text = $"{pos.Magnitude:F1}等", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
+            var c2 = new TextBlock { Text = $"{h.AltitudeDeg:F0}°", FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
+            var c3 = new TextBlock { Text = AstronomyCalculator.AzimuthNameJa(h.AzimuthDeg), FontSize = 17, Foreground = brush, HorizontalAlignment = HorizontalAlignment.Right };
+            Grid.SetColumn(c0, 0);
+            Grid.SetColumn(c1, 1);
+            Grid.SetColumn(c2, 2);
+            Grid.SetColumn(c3, 3);
+            row.Children.Add(c0);
+            row.Children.Add(c1);
+            row.Children.Add(c2);
+            row.Children.Add(c3);
+            PlanetsRowsPanel.Children.Add(row);
         }
 
         // ISS 次回可視通過
         var pass = _state.NextIssPass;
         if (pass is null)
         {
-            IssPassText.Text = "36時間以内に最大高度10°以上の可視通過は見つからないか、TLE 未取得です。";
+            IssPassText.Text = "ISS 36時間以内に見える通過なし";
+            IssPassText.Foreground = subBrush;
         }
         else
         {
-            IssPassText.Text = $"開始: {pass.StartTime:MM/dd HH:mm}\n終了: {pass.EndTime:HH:mm}\n最大高度: {pass.MaxAltitudeDeg:F0}°\n経路は「星図 → 今の空」に重ねて表示します。";
+            IssPassText.Text = $"ISS {pass.StartTime:MM/dd HH:mm}〜{pass.EndTime:HH:mm}　最大高度{pass.MaxAltitudeDeg:F0}°";
+            IssPassText.Foreground = fgBrush;
+        }
+
+        // 流星群
+        MeteorGrid.Children.Clear();
+        MeteorGrid.RowDefinitions.Clear();
+        MeteorGrid.ColumnDefinitions.Clear();
+        MeteorGrid.ColumnDefinitions.Add(new ColumnDefinition());
+        MeteorGrid.ColumnDefinitions.Add(new ColumnDefinition());
+
+        var activeShowers = MeteorShowers.GetActiveShowers(now.Month, now.Day);
+        if (activeShowers.Count == 0)
+        {
+            MeteorGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var none = new TextBlock
+            {
+                Text = "本日、出現期間中の主な流星群はありません。",
+                FontSize = 15,
+                Foreground = subBrush,
+            };
+            Grid.SetColumnSpan(none, 2);
+            MeteorGrid.Children.Add(none);
+        }
+        else
+        {
+            int rows = (activeShowers.Count + 1) / 2;
+            for (int r = 0; r < rows; r++) MeteorGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int i = 0; i < activeShowers.Count; i++)
+            {
+                var s = activeShowers[i];
+                string peakTag = s.NearPeak ? "（極大期）" : string.Empty;
+                var tb = new TextBlock
+                {
+                    Text = $"{s.Name}{peakTag}　{s.PeriodText}・極大{s.PeakText}頃・ZHR {s.Zhr}・約{s.ExpectedHourlyJapan}個/時",
+                    FontSize = 15,
+                    FontWeight = s.NearPeak ? FontWeights.Bold : FontWeights.Normal,
+                    Foreground = s.NearPeak ? fgBrush : subBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                };
+                Grid.SetRow(tb, i / 2);
+                Grid.SetColumn(tb, i % 2);
+                MeteorGrid.Children.Add(tb);
+            }
         }
 
         // チートシート
         var season = ObservingCheatSheet.Seasons.First(s => s.Key == _seasonKey);
-        SeasonTitleText.Text = $"{season.Label}の観望天体（距離は光年の概算）";
-        CheatSheetText.Text = string.Join("\n", season.Items.Select(i => $"・{i.Name}（{i.Kind}・{i.DistanceLightYears}光年）— {i.Note}"));
+        SeasonTitleText.Text = $"{season.Label}の観望天体";
+        SetSeasonButtonStyle(SeasonSpringBtn, _seasonKey == "spring", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonSummerBtn, _seasonKey == "summer", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonAutumnBtn, _seasonKey == "autumn", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonWinterBtn, _seasonKey == "winter", fgBrush, subBrush);
+
+        CheatSheetRowsPanel.Children.Clear();
+        CheatSheetRowsPanel.Children.Add(new Border { Height = 1, Background = lineBrush });
+        foreach (var item in season.Items)
+        {
+            var row = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 10, 0, 10) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(4, GridUnitType.Star) });
+
+            var c0 = new TextBlock { Text = item.Name, FontSize = 16, FontWeight = FontWeights.Bold, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
+            var c1 = new TextBlock { Text = item.Kind, FontSize = 15, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
+            var c2 = new TextBlock { Text = item.DistanceLightYears, FontSize = 15, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
+            var c3 = new TextBlock { Text = item.Note, FontSize = 14, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumn(c0, 0);
+            Grid.SetColumn(c1, 1);
+            Grid.SetColumn(c2, 2);
+            Grid.SetColumn(c3, 3);
+            row.Children.Add(c0);
+            row.Children.Add(c1);
+            row.Children.Add(c2);
+            row.Children.Add(c3);
+
+            CheatSheetRowsPanel.Children.Add(row);
+            CheatSheetRowsPanel.Children.Add(new Border { Height = 1, Background = lineBrush });
+        }
+    }
+
+    private static void SetSeasonButtonStyle(Button btn, bool active, SolidColorBrush fgBrush, SolidColorBrush subBrush)
+    {
+        btn.Foreground = active ? fgBrush : subBrush;
+        btn.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+    }
+
+    private static Grid CreateKeyValueRow(string label, string value, SolidColorBrush labelBrush, SolidColorBrush valueBrush)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Auto) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var l = new TextBlock { Text = label, FontSize = 16, Foreground = labelBrush, VerticalAlignment = VerticalAlignment.Center };
+        var v = new TextBlock
+        {
+            Text = value,
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Foreground = valueBrush,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(l, 0);
+        Grid.SetColumn(v, 1);
+        grid.Children.Add(l);
+        grid.Children.Add(v);
+        return grid;
     }
 
     private void OnMoonCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
         var phase = _moonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
         MoonRenderer.Draw(args.DrawingSession, 40f, 40f, 34f, phase.Illumination, phase.IsWaxing, palette);
     }

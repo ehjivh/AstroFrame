@@ -39,7 +39,7 @@ public sealed partial class ClockView : UserControl
 
     private void OnAnalogDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
         ClockRenderer.DrawAnalogClock(args.DrawingSession, (float)sender.ActualWidth, (float)sender.ActualHeight, DateTimeOffset.Now, palette);
     }
 

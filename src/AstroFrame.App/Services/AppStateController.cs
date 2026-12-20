@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using AstroFrame.App.Rendering;
 using AstroFrame.Core.Aircraft;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Calendar;
@@ -9,11 +10,12 @@ using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
 using AstroFrame.Core.Weather;
 using Microsoft.UI.Dispatching;
+using Windows.UI.ViewManagement;
 
 namespace AstroFrame.App.Services;
 
 /// <summary>
-/// アプリ全体の状態・タイマー・外部データ・自動動作（自動切替、警報割り込み、減光、焼き付き防止）を管理する。
+/// アプリ全体の状態・タイマー・外部データ・自動動作（自動切替、警報割り込み、焼き付き防止、テーマ追従）を管理する。
 /// 過剰な MVVM フレームワークを入れず、標準の INotifyPropertyChanged で実装する。
 /// </summary>
 public sealed class AppStateController : INotifyPropertyChanged
@@ -37,6 +39,7 @@ public sealed class AppStateController : INotifyPropertyChanged
     private DispatcherQueueTimer? _tickTimer;
     private DispatcherQueueTimer? _photoTimer;
     private DispatcherQueueTimer? _aircraftTimer;
+    private UISettings? _uiSettings;
 
     private DateTimeOffset? _manualHoldUntil;
     private DateTimeOffset? _lastBatterySampleAt;
@@ -47,7 +50,7 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     public string CurrentScreen { get; private set; }
     public bool IsDarkTheme { get; private set; } = true;
-    public double DimOverlayOpacity { get; private set; }
+    public bool IsRedMode => Settings.RedMode;
     public double ShiftOffsetX { get; private set; }
     public double ShiftOffsetY { get; private set; }
 
@@ -68,12 +71,22 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     public LocationProfile CurrentProfile => LocationProfile.Resolve(Settings);
 
+    public ThemePalette GetPalette() => ThemePalette.Get(IsDarkTheme, IsRedMode);
+
     private AppStateController()
     {
         Settings = AppSettings.FromJson(_storage.ReadText("settings.json"));
         CurrentScreen = Settings.Screen;
         Photos.Reload(Settings.PhotoDirectory);
-        UpdateThemeAndDimming(DateTimeOffset.Now);
+        try
+        {
+            _uiSettings = new UISettings();
+        }
+        catch
+        {
+            _uiSettings = null;
+        }
+        UpdateTheme(DateTimeOffset.Now);
     }
 
     public void Start(DispatcherQueue queue)
@@ -81,7 +94,12 @@ public sealed class AppStateController : INotifyPropertyChanged
         _dispatcherQueue = queue;
         PowerStatus = PowerService.GetStatus();
         ApplyPowerPolicy();
-        UpdateThemeAndDimming(DateTimeOffset.Now);
+        UpdateTheme(DateTimeOffset.Now);
+
+        if (_uiSettings is not null)
+        {
+            _uiSettings.ColorValuesChanged += OnSystemColorValuesChanged;
+        }
 
         _tickTimer = queue.CreateTimer();
         _tickTimer.IsRepeating = false;
@@ -105,6 +123,10 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     public void Stop()
     {
+        if (_uiSettings is not null)
+        {
+            _uiSettings.ColorValuesChanged -= OnSystemColorValuesChanged;
+        }
         _tickTimer?.Stop();
         _photoTimer?.Stop();
         _aircraftTimer?.Stop();
@@ -116,7 +138,7 @@ public sealed class AppStateController : INotifyPropertyChanged
         Settings.Normalize();
         _storage.WriteText("settings.json", Settings.ToJson());
         ApplyPowerPolicy();
-        UpdateThemeAndDimming(DateTimeOffset.Now);
+        UpdateTheme(DateTimeOffset.Now);
         RestartPhotoTimer();
         NotifyAll();
     }
@@ -164,15 +186,6 @@ public sealed class AppStateController : INotifyPropertyChanged
         StateRefreshed?.Invoke();
     }
 
-    public bool IsEffectiveBatteryMode() => Settings.PowerMode switch
-    {
-        "battery" => true,
-        "mains" => false,
-        _ => PowerStatus.HasBattery && !PowerStatus.IsOnAcPower,
-    };
-
-    public bool AllowExternalFetch => !Settings.UltraLowPower;
-
     public bool IsStarLayerVisible() =>
         CurrentScreen == "starchart"
         || (CurrentScreen == "home" && Settings.HomeContent == "star");
@@ -184,12 +197,13 @@ public sealed class AppStateController : INotifyPropertyChanged
         try
         {
             var profile = CurrentProfile;
-            bool allowFetch = AllowExternalFetch;
 
-            var weatherTask = _network.LoadWeatherAsync(profile, force, allowFetch);
-            var issTask = _network.LoadIssTleAsync(allowFetch);
-            var satTask = Settings.StarSatellites ? _network.LoadSatellitesAsync(allowFetch) : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
-            var calTask = _network.LoadCalendarsAsync(Settings, force, allowFetch);
+            var weatherTask = _network.LoadWeatherAsync(profile, force, allowFetch: true);
+            var issTask = _network.LoadIssTleAsync(allowFetch: true);
+            var satTask = Settings.StarSatellites
+                ? _network.LoadSatellitesAsync(allowFetch: true)
+                : Task.FromResult<IReadOnlyList<SatelliteEntry>>(Array.Empty<SatelliteEntry>());
+            var calTask = _network.LoadCalendarsAsync(Settings, force, allowFetch: true);
 
             await Task.WhenAll(weatherTask, issTask, satTask, calTask);
 
@@ -218,7 +232,7 @@ public sealed class AppStateController : INotifyPropertyChanged
 
             if (force || !_lastSwitchBotFetchAt.HasValue || (DateTimeOffset.Now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds)
             {
-                SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch);
+                SwitchBotReadings = await _network.FetchSwitchBotAsync(Settings, allowFetch: true);
                 _lastSwitchBotFetchAt = DateTimeOffset.Now;
             }
 
@@ -238,7 +252,7 @@ public sealed class AppStateController : INotifyPropertyChanged
             }
 
             SampleBatteryIfDue();
-            UpdateThemeAndDimming(DateTimeOffset.Now);
+            UpdateTheme(DateTimeOffset.Now);
             NotifyAll();
         }
         catch (Exception ex)
@@ -255,7 +269,7 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     public async Task RefreshAircraftAsync(bool fromEntry)
     {
-        if (!Settings.StarAircraft || !AllowExternalFetch || !IsStarLayerVisible())
+        if (!Settings.StarAircraft || !IsStarLayerVisible())
         {
             if (!Settings.StarAircraft)
             {
@@ -268,15 +282,14 @@ public sealed class AppStateController : INotifyPropertyChanged
 
         if (!fromEntry && AircraftFetchedAt.HasValue)
         {
-            double interval = IsEffectiveBatteryMode() ? 900 : AircraftFilter.PollIntervalSeconds;
-            if ((DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds < interval)
+            if ((DateTimeOffset.Now - AircraftFetchedAt.Value).TotalSeconds < AircraftFilter.PollIntervalSeconds)
             {
                 return;
             }
         }
 
         var profile = CurrentProfile;
-        var (list, fetchedAt, _) = await _network.FetchAircraftAsync(profile.Latitude, profile.Longitude, AllowExternalFetch);
+        var (list, fetchedAt, _) = await _network.FetchAircraftAsync(profile.Latitude, profile.Longitude, allowFetch: true);
         if (list is not null)
         {
             AircraftList = list;
@@ -323,6 +336,16 @@ public sealed class AppStateController : INotifyPropertyChanged
         return $"{target.Label}: {target.TemperatureC.Value:F1}℃{hum}";
     }
 
+    private void OnSystemColorValuesChanged(UISettings sender, object args)
+    {
+        if (Settings.Theme != "system") return;
+        _dispatcherQueue?.TryEnqueue(() =>
+        {
+            UpdateTheme(DateTimeOffset.Now);
+            NotifyAll();
+        });
+    }
+
     private async Task OnTickAsync()
     {
         try
@@ -331,11 +354,11 @@ public sealed class AppStateController : INotifyPropertyChanged
             PowerStatus = PowerService.GetStatus();
             ApplyPowerPolicy();
             SampleBatteryIfDue();
-            UpdateThemeAndDimming(now);
+            UpdateTheme(now);
             UpdateBurnInShift(now);
 
-            // 自動切替（超省電力中または手動切替後30分は維持）
-            if (Settings.AutoSwitch && !Settings.UltraLowPower
+            // 自動切替（手動切替後30分は維持）
+            if (Settings.AutoSwitch
                 && (!_manualHoldUntil.HasValue || now >= _manualHoldUntil.Value))
             {
                 var profile = CurrentProfile;
@@ -358,7 +381,7 @@ public sealed class AppStateController : INotifyPropertyChanged
                 || (DateTimeOffset.UtcNow - Weather.ForecastFetchedAt.Value).TotalSeconds >= JmaWeatherParser.WarningIntervalSeconds;
             bool sbDue = Settings.SwitchBotEnabled
                 && (!_lastSwitchBotFetchAt.HasValue || (now - _lastSwitchBotFetchAt.Value).TotalSeconds >= SwitchBotSigner.SampleIntervalSeconds);
-            if (AllowExternalFetch && (weatherDue || sbDue))
+            if (weatherDue || sbDue)
             {
                 await RefreshAllAsync(force: false);
             }
@@ -375,7 +398,7 @@ public sealed class AppStateController : INotifyPropertyChanged
 
     private void OnPhotoTimerTick()
     {
-        if (Settings.PhotoPaused || Settings.UltraLowPower) return;
+        if (Settings.PhotoPaused) return;
         if (CurrentScreen == "home" && Settings.HomeContent == "photo")
         {
             Photos.Next(Settings.PhotoDirectory);
@@ -386,9 +409,7 @@ public sealed class AppStateController : INotifyPropertyChanged
     private void ScheduleNextTick()
     {
         if (_tickTimer is null) return;
-        bool slowMode = Settings.UltraLowPower || IsEffectiveBatteryMode();
-        double seconds = slowMode ? 900.0 : ScheduleLogic.SecondsToNextMinute(DateTimeOffset.Now);
-        _tickTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _tickTimer.Interval = TimeSpan.FromSeconds(ScheduleLogic.SecondsToNextMinute(DateTimeOffset.Now));
         _tickTimer.Start();
     }
 
@@ -396,27 +417,39 @@ public sealed class AppStateController : INotifyPropertyChanged
     {
         if (_photoTimer is null) return;
         _photoTimer.Stop();
-        if (Settings.PhotoPaused || Settings.UltraLowPower) return;
+        if (Settings.PhotoPaused) return;
         _photoTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(Settings.PhotoIntervalSeconds, 30, 7200));
         _photoTimer.Start();
     }
 
-    private void ApplyPowerPolicy()
+    private static void ApplyPowerPolicy()
     {
-        bool keepAwake = !Settings.UltraLowPower && !IsEffectiveBatteryMode();
-        PowerService.SetKeepAwake(keepAwake);
+        PowerService.SetKeepAwake(true);
     }
 
-    private void UpdateThemeAndDimming(DateTimeOffset now)
+    private void UpdateTheme(DateTimeOffset now)
     {
         IsDarkTheme = Settings.Theme switch
         {
             "light" => false,
-            "auto" => ComputeAutoIsDark(now),
-            _ => true,
+            "dark" => true,
+            "system" => ComputeSystemIsDark(),
+            _ => ComputeAutoIsDark(now),
         };
-        DimOverlayOpacity = ScheduleLogic.CalculateDimOverlayOpacity(
-            Settings.Brightness, Settings.NightDim, now.Hour, Settings.UltraLowPower);
+    }
+
+    private bool ComputeSystemIsDark()
+    {
+        if (_uiSettings is null) return true;
+        try
+        {
+            var bg = _uiSettings.GetColorValue(UIColorType.Background);
+            return ((5 * bg.G) + (2 * bg.R) + bg.B) <= (8 * 128);
+        }
+        catch
+        {
+            return true;
+        }
     }
 
     private bool ComputeAutoIsDark(DateTimeOffset now)
@@ -455,7 +488,7 @@ public sealed class AppStateController : INotifyPropertyChanged
         }
         _lastBatterySampleAt = now;
         var list = BatteryHistoryStore.ParseCsv(_storage.ReadText("battery_history.csv")).ToList();
-        list.Add(new BatterySample(now.ToUnixTimeSeconds(), PowerStatus.Percent.Value, PowerStatus.IsCharging, Settings.UltraLowPower));
+        list.Add(new BatterySample(now.ToUnixTimeSeconds(), PowerStatus.Percent.Value, PowerStatus.IsCharging, false));
         _storage.WriteText("battery_history.csv", BatteryHistoryStore.FormatCsv(list, now.ToUnixTimeSeconds()));
     }
 

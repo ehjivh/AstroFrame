@@ -5,71 +5,142 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:canvas="using:Microsoft.Graphics.Canvas.UI.Xaml">
 
-    <ScrollViewer Padding="18" VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12">
-            <Grid>
-                <TextBlock x:Name="HeaderText" FontSize="24" FontWeight="Bold" VerticalAlignment="Center" />
-                <TextBlock x:Name="SourceText" FontSize="12" Opacity="0.75" HorizontalAlignment="Right" VerticalAlignment="Center" />
-            </Grid>
+    <ScrollViewer Padding="36,20,36,12" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14">
+            <!-- ヘッダー（Kindle 版風：中央見出し＋2px 罫線） -->
+            <StackPanel Spacing="10">
+                <TextBlock x:Name="HeaderText" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" />
+                <Border x:Name="HeaderDividerRule" Height="2" Background="#EBEDF0" />
+            </StackPanel>
 
-            <Border x:Name="StaleBanner" Background="#78350F" CornerRadius="8" Padding="12,8" Visibility="Collapsed">
+            <Border x:Name="StaleBanner" Background="#78350F" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
                 <TextBlock x:Name="StaleText" Foreground="#FEF3C7" FontSize="14" TextWrapping="Wrap" />
             </Border>
 
-            <Border x:Name="WarningBanner" Background="#822020" CornerRadius="8" Padding="12,8" Visibility="Collapsed">
-                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+            <Border x:Name="WarningBanner" Background="#822020" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
+                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" HorizontalAlignment="Center" />
             </Border>
 
-            <Border x:Name="SwitchBotPanel" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="12" Visibility="Collapsed">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="SwitchBot 実測（全台）" FontSize="16" FontWeight="Bold" />
-                    <TextBlock x:Name="SwitchBotAllText" FontSize="14" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            <!-- SwitchBot 実測（枠・塗りなし） -->
+            <TextBlock x:Name="SwitchBotAllText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" HorizontalAlignment="Center" Visibility="Collapsed" />
 
-            <!-- 今日・明日 -->
-            <Grid ColumnSpacing="14">
+            <!-- 今日・明日（左右配置維持、枠線・塗りなし） -->
+            <Grid ColumnSpacing="28" Margin="0,4,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <canvas:CanvasControl x:Name="TodayIconCanvas" Width="80" Height="80" Draw="OnTodayIconDraw" />
-                        <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="今日" FontSize="18" FontWeight="Bold" />
-                            <TextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                <Grid Grid.Column="0" Padding="4,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <canvas:CanvasControl x:Name="TodayIconCanvas" Width="80" Height="80" Draw="OnTodayIconDraw" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock x:Name="TodayTitleText" Text="今日" FontSize="20" FontWeight="Bold" />
+                        <TextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
 
-                <Border Grid.Column="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="90" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <canvas:CanvasControl x:Name="TomorrowIconCanvas" Width="80" Height="80" Draw="OnTomorrowIconDraw" />
-                        <StackPanel Grid.Column="1" Spacing="4">
-                            <TextBlock Text="明日" FontSize="18" FontWeight="Bold" />
-                            <TextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
+                <Grid Grid.Column="1" Padding="4,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="90" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <canvas:CanvasControl x:Name="TomorrowIconCanvas" Width="80" Height="80" Draw="OnTomorrowIconDraw" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <TextBlock x:Name="TomorrowTitleText" Text="明日" FontSize="20" FontWeight="Bold" />
+                        <TextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
             </Grid>
 
-            <!-- 週間予報 -->
-            <Border CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="14">
-                <StackPanel Spacing="6">
-                    <TextBlock Text="週間予報" FontSize="18" FontWeight="Bold" />
-                    <TextBlock x:Name="WeeklyText" FontSize="14" FontFamily="Consolas" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            <!-- 週間予報（Kindle 版スクリーンショット準拠：上に区切り線、7列縦並び） -->
+            <StackPanel Spacing="12" Margin="0,6,0,0">
+                <Border x:Name="WeeklyDividerRule" Height="2" Background="#9BA5B4" />
+                <TextBlock x:Name="WeeklyHeaderText" Text="週間予報" FontSize="19" FontWeight="Bold" />
+
+                <Grid x:Name="WeeklyGrid" ColumnSpacing="6" Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel x:Name="WeeklyCol0" Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow0" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon0" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="0" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel0" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop0" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp0" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol1" Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate1" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow1" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon1" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="1" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel1" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop1" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp1" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol2" Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate2" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow2" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon2" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="2" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel2" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop2" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp2" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol3" Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate3" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow3" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon3" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="3" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel3" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop3" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp3" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol4" Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate4" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow4" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon4" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="4" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel4" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop4" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp4" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol5" Grid.Column="5" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate5" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow5" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon5" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="5" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel5" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop5" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp5" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="WeeklyCol6" Grid.Column="6" HorizontalAlignment="Center" Spacing="4">
+                        <TextBlock x:Name="WeeklyDate6" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyDow6" FontSize="14" HorizontalAlignment="Center" />
+                        <canvas:CanvasControl x:Name="WeeklyIcon6" Width="56" Height="48" Draw="OnWeeklyIconDraw" Tag="6" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyLabel6" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyPop6" FontSize="14" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="WeeklyTemp6" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock x:Name="WeeklyEmptyText" Text="週間予報データがありません。" FontSize="14" Visibility="Collapsed" />
+            </StackPanel>
+
+            <!-- 出典 -->
+            <TextBlock x:Name="SourceText" FontSize="13" HorizontalAlignment="Center" Margin="0,12,0,4" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

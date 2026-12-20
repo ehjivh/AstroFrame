@@ -32,6 +32,14 @@ public sealed record WeatherForecast(
 
 public sealed record WeatherWarning(string Code, string Name);
 
+public sealed record DateWeatherSummary(
+    string Date,
+    string? WeatherCode,
+    string WeatherLabel,
+    int? Pop,
+    int? TempMin,
+    int? TempMax);
+
 public sealed record WeatherSnapshot(
     WeatherForecast? Forecast,
     IReadOnlyList<WeatherWarning> Warnings,
@@ -115,6 +123,7 @@ public static class JmaWeatherParser
     public static string GetIconKind(string? code)
     {
         if (string.IsNullOrEmpty(code)) return "unknown";
+        if (code is "201" or "210" or "211") return "partly_cloudy";
         return code[0] switch
         {
             '1' => code.Length >= 3 && code[2] is '1' or '0' && code != "100" ? "partly_cloudy" : "sunny",
@@ -123,6 +132,44 @@ public static class JmaWeatherParser
             '4' => "snow",
             _ => "unknown",
         };
+    }
+
+    /// <summary>
+    /// 指定日の天気を短期予報（Days）および週間予報（Weekly）から抽出する。
+    /// データが無い日は null を返す。
+    /// </summary>
+    public static DateWeatherSummary? FindForecastForDate(WeatherForecast? forecast, DateOnly date)
+    {
+        if (forecast is null) return null;
+        string dateStr = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        foreach (var day in forecast.Days)
+        {
+            if (string.Equals(day.Date, dateStr, StringComparison.Ordinal))
+            {
+                string label = !string.IsNullOrWhiteSpace(day.WeatherText)
+                    ? day.WeatherText.Trim()
+                    : GetCodeLabel(day.WeatherCode);
+                int? maxPop = day.Pops.Count > 0 ? day.Pops.Max(p => p.Probability) : null;
+                return new DateWeatherSummary(day.Date, day.WeatherCode, label, maxPop, day.TempMin, day.TempMax);
+            }
+        }
+
+        foreach (var day in forecast.Weekly)
+        {
+            if (string.Equals(day.Date, dateStr, StringComparison.Ordinal))
+            {
+                return new DateWeatherSummary(
+                    day.Date,
+                    day.WeatherCode,
+                    GetCodeLabel(day.WeatherCode),
+                    day.Pop,
+                    day.TempMin,
+                    day.TempMax);
+            }
+        }
+
+        return null;
     }
 
     public static WeatherForecast? ParseForecast(string? json, string subareaCode, string tempAreaName)

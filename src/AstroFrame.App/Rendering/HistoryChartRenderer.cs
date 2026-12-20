@@ -91,12 +91,19 @@ public static class HistoryChartRenderer
             long minT = samples.Min(s => s.TimestampUnix);
             long maxT = Math.Max(minT + 1, samples.Max(s => s.TimestampUnix));
 
-            var colors = new[]
-            {
-                palette.Accent,
-                Windows.UI.Color.FromArgb(255, 255, 175, 95),
-                Windows.UI.Color.FromArgb(255, 120, 225, 165),
-            };
+            var colors = palette.IsRedMode
+                ? new[]
+                {
+                    palette.Accent,
+                    palette.Foreground,
+                    palette.Subtext,
+                }
+                : new[]
+                {
+                    palette.Accent,
+                    Windows.UI.Color.FromArgb(255, 255, 175, 95),
+                    Windows.UI.Color.FromArgb(255, 120, 225, 165),
+                };
             int colorIdx = 0;
             foreach (var group in samples.GroupBy(s => s.DeviceId))
             {

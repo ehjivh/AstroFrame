@@ -13,9 +13,9 @@
 
         <Grid Grid.Row="0" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button x:Name="SkyPageBtn" Content="今の空 (1/3)" Click="OnSkyPageClick" />
-                <Button x:Name="EclipticPageBtn" Content="黄道図 (2/3)" Click="OnEclipticPageClick" />
-                <Button x:Name="SolarPageBtn" Content="太陽系 (3/3)" Click="OnSolarPageClick" />
+                <Button x:Name="SkyPageBtn" Content="今の空" Background="Transparent" BorderThickness="0" Click="OnSkyPageClick" />
+                <Button x:Name="EclipticPageBtn" Content="黄道図" Background="Transparent" BorderThickness="0" Click="OnEclipticPageClick" />
+                <Button x:Name="SolarPageBtn" Content="太陽系" Background="Transparent" BorderThickness="0" Click="OnSolarPageClick" />
                 <TextBlock x:Name="DaytimeNoteText" Foreground="#F59E0B" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0" Visibility="Collapsed" />
             </StackPanel>
 
@@ -24,11 +24,11 @@
                 <CheckBox x:Name="LinesCheck" Content="星座線" Click="OnLayerToggle" MinWidth="72" />
                 <CheckBox x:Name="SatellitesCheck" Content="人工衛星" Click="OnLayerToggle" MinWidth="82" />
                 <CheckBox x:Name="AircraftCheck" Content="飛行機" Click="OnAircraftToggle" MinWidth="72" />
-                <Button Content="再描画" Click="OnRedrawClick" />
+                <Button x:Name="RedrawBtn" Content="再描画" Click="OnRedrawClick" />
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#0D1117" Padding="4">
+        <Border x:Name="ChartBorder" Grid.Row="1" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#0D1117" Padding="4">
             <canvas:CanvasControl x:Name="ChartCanvas" Draw="OnChartDraw" />
         </Border>
     </Grid>

@@ -27,10 +27,48 @@ public sealed partial class HomeView : UserControl
     {
         var now = DateTimeOffset.Now;
         var profile = _state.CurrentProfile;
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var lineBrush = new SolidColorBrush(palette.Line);
+        var staleFgBrush = new SolidColorBrush(palette.StaleFg);
 
         LeftPane.Background = new SolidColorBrush(palette.Surface);
-        LeftPane.BorderBrush = new SolidColorBrush(palette.Line);
+        LeftPane.BorderBrush = lineBrush;
+        MoonDivider.BorderBrush = lineBrush;
+        SunDivider.BorderBrush = lineBrush;
+        WeatherDivider.BorderBrush = lineBrush;
+        SwitchBotBox.BorderBrush = lineBrush;
+        StatusNoteBox.BorderBrush = lineBrush;
+
+        ClockText.Foreground = fgBrush;
+        DateLocationText.Foreground = subBrush;
+        MoonPhaseText.Foreground = fgBrush;
+        MoonTimesText.Foreground = subBrush;
+        SunTimesText.Foreground = fgBrush;
+        TwilightText.Foreground = subBrush;
+        WeatherSummaryText.Foreground = fgBrush;
+        WeatherDetailText.Foreground = subBrush;
+        SwitchBotText.Foreground = fgBrush;
+        WeatherOldNoteText.Foreground = staleFgBrush;
+        StatusNoteText.Foreground = staleFgBrush;
+        LeftNoteText.Foreground = subBrush;
+
+        WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
+        WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
+
+        if (_state.IsRedMode)
+        {
+            PausePhotoBtn.Foreground = fgBrush;
+            PausePhotoBtn.Background = new SolidColorBrush(palette.Surface);
+            PausePhotoBtn.BorderBrush = lineBrush;
+        }
+        else
+        {
+            PausePhotoBtn.ClearValue(ForegroundProperty);
+            PausePhotoBtn.ClearValue(BackgroundProperty);
+            PausePhotoBtn.ClearValue(BorderBrushProperty);
+        }
 
         ClockText.Text = ScheduleLogic.FormatTime(now);
         DateLocationText.Text = $"{ScheduleLogic.FormatDateJa(now)}　{profile.Label}";
@@ -105,17 +143,15 @@ public sealed partial class HomeView : UserControl
             SwitchBotBox.Visibility = Visibility.Collapsed;
         }
 
-        // 電源・状態メッセージ
-        string modeText = _state.Settings.UltraLowPower ? "超省電力" : _state.IsEffectiveBatteryMode() ? "電池モード" : "常時給電";
-        PowerStatusText.Text = $"{_state.PowerStatus.FormatJa()}　[{modeText}]";
+        // 状態メッセージ（空のときは非表示）
         if (!string.IsNullOrEmpty(_state.StatusMessage))
         {
             StatusNoteText.Text = _state.StatusMessage;
-            StatusNoteText.Visibility = Visibility.Visible;
+            StatusNoteBox.Visibility = Visibility.Visible;
         }
         else
         {
-            StatusNoteText.Visibility = Visibility.Collapsed;
+            StatusNoteBox.Visibility = Visibility.Collapsed;
         }
 
         // 左ペイン切替
@@ -129,18 +165,22 @@ public sealed partial class HomeView : UserControl
         if (usePhoto)
         {
             PhotoImage.Visibility = Visibility.Visible;
+            PhotoRedFilter.Visibility = _state.IsRedMode ? Visibility.Visible : Visibility.Collapsed;
             LeftCanvas.Visibility = Visibility.Collapsed;
             PausePhotoBtn.Visibility = Visibility.Visible;
             PausePhotoBtn.Content = _state.Settings.PhotoPaused ? "再開" : "一時停止";
             LeftNoteText.Text = _state.Settings.PhotoPaused ? "送り停止中" : "クリックで次の写真";
+            LeftNoteText.Visibility = Visibility.Visible;
             LoadPhoto(_state.Photos.CurrentPath);
         }
         else
         {
             PhotoImage.Visibility = Visibility.Collapsed;
+            PhotoRedFilter.Visibility = Visibility.Collapsed;
             LeftCanvas.Visibility = Visibility.Visible;
             PausePhotoBtn.Visibility = Visibility.Collapsed;
-            LeftNoteText.Text = content == "photo" ? "写真フォルダが空のため星図を表示中" : string.Empty;
+            LeftNoteText.Text = string.Empty;
+            LeftNoteText.Visibility = Visibility.Collapsed;
             LeftCanvas.Invalidate();
         }
     }
@@ -157,7 +197,8 @@ public sealed partial class HomeView : UserControl
         catch
         {
             PhotoImage.Source = null;
-            LeftNoteText.Text = "写真の読み込みに失敗しました";
+            LeftNoteText.Text = string.Empty;
+            LeftNoteText.Visibility = Visibility.Collapsed;
         }
     }
 
@@ -173,14 +214,14 @@ public sealed partial class HomeView : UserControl
 
     private void OnMoonCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
         var phase = _currentMoonPhase ?? AstronomyCalculator.GetMoonPhase(AstronomyCalculator.JdFromDateTimeOffset(DateTimeOffset.Now));
         MoonRenderer.Draw(args.DrawingSession, 30f, 30f, 24f, phase.Illumination, phase.IsWaxing, palette);
     }
 
     private void OnLeftCanvasDraw(CanvasControl sender, CanvasDrawEventArgs args)
     {
-        var palette = ThemePalette.Get(_state.IsDarkTheme);
+        var palette = _state.GetPalette();
         var now = DateTimeOffset.Now;
         float w = (float)sender.ActualWidth;
         float h = (float)sender.ActualHeight;

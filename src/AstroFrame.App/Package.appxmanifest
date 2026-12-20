@@ -8,13 +8,13 @@
   IgnorableNamespaces="uap desktop rescap mp">
 
   <Identity
-    Name="TatsukiYonezawa.AstroFrameWindows"
-    Publisher="CN=Tatsuki Yonezawa"
+    Name="Tatsuki.AstroFrameforWindows"
+    Publisher="CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D"
     Version="0.1.0.0" />
 
   <Properties>
-    <DisplayName>AstroFrame for Windows（星空フォトフレーム）</DisplayName>
-    <PublisherDisplayName>Tatsuki Yonezawa</PublisherDisplayName>
+    <DisplayName>AstroFrame for Windows</DisplayName>
+    <PublisherDisplayName>Tatsuki</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -33,7 +33,7 @@
       Executable="AstroFrame.App.exe"
       EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="AstroFrame for Windows（星空フォトフレーム）"
+        DisplayName="AstroFrame for Windows"
         Description="横置きフォトフレーム兼天文・天気ダッシュボード"
         BackgroundColor="#0D1117"
         Square150x150Logo="Assets\Square150x150Logo.png"

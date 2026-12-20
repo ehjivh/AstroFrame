@@ -2,7 +2,7 @@
 
 ## 実装範囲
 
-Kindle 版 `astroframe`（v0.35.1）をベースに、.NET 11 / WinUI 3 / Win2D 構成で `/home/hatch/workspace/astroframe-windows-port/repo/` 配下に一式を新規作成した。
+Kindle 版 `astroframe`（v0.35.1）をベースに、.NET 11 / WinUI 3 / Win2D 構成で `/home/hatch/workspace/astroframe-windows-port/repo/` 配下に一式を新規作成し、`ehjivh/Windows-Kindle-Astroframe` へ push した。
 
 - **基盤ファイル**: `.gitignore`, `.gitattributes`（LF 固定）, `LICENSE`（MIT）, `AstroFrame.sln`
 - **コアライブラリ（`src/AstroFrame.Core/`, `net11.0`, 外部 NuGet なし）**:
@@ -25,7 +25,7 @@ Kindle 版 `astroframe`（v0.35.1）をベースに、.NET 11 / WinUI 3 / Win2D 
   - 7 画面（ホーム／カレンダー／時計／天文／天気／星図／設定）＋フルスクリーン＋減光オーバーレイ＋焼き付き防止微小シフト
 - **パッケージング・CI・ドキュメント**:
   - `packaging/ensure-assets.ps1`、`packaging/build-msix.ps1`
-  - `.github/workflows/build.yml`（`windows-latest`、`setup-dotnet` `11.0.x`、テスト実行、プレースホルダ画像生成、自己署名 MSIX、成果物アップロード、タグ `v*` Release 添付）
+  - `.github/workflows/windows-astroframe-build.yml`（`windows-latest`、`setup-dotnet` `11.0.x`、テスト実行、プレースホルダ画像生成、自己署名 MSIX、成果物アップロード、タグ `v*` Release 添付）
   - `README.md`, `NOTICE.md`, `docs/SPEC-WINDOWS.md`, `docs/INSTALL.md`, `docs/WORK_LOG.md`
 
 ## Linux 上で検証したこと
@@ -35,17 +35,34 @@ Kindle 版 `astroframe`（v0.35.1）をベースに、.NET 11 / WinUI 3 / Win2D 
 - 全 `.xaml` / `.xml` / `.csproj` / `.appxmanifest` / `.manifest` / `.pubxml` の XML 整形式
 - 各 XAML の `x:Class` およびイベントハンドラ名が対応する `.xaml.cs` に定義されていること
 - `stardata.json` の JSON 妥当性、件数、全インデックス・星座略符の範囲チェック（元データ側の略符表記揺れ `Cvn` → `CVn`、`Tra` → `TrA` の 4 線分を正規化して解消済み）
-- `AstroFrame.sln` のプロジェクト参照パスと TFM（`net11.0` / `net11.0-windows10.0.19041.0`）および `build.yml` の `11.0.x` 指定
+- `AstroFrame.sln` のプロジェクト参照パスと TFM（`net11.0` / `net11.0-windows10.0.19041.0`）およびワークフローの `11.0.x` 指定
 - 全 `.cs` ファイルの波括弧バランス確認
 
-## 検証できていないこと（Windows 実機 / GitHub Actions で確認が必要）
+## GitHub Actions で検証したこと（2026-12-20）
 
-作業環境（Linux）に `dotnet` および Windows SDK が無いため、以下は未検証である。
+ワークフローは `.github/workflows/windows-astroframe-build.yml` として配置された（GitHub App の workflows 権限の都合で手動配置）。
 
-- `AstroFrame.Core` および `AstroFrame.Core.Tests` のコンパイル・自己テスト実行
-- `AstroFrame.App`（WinUI 3 / Win2D）の NuGet 復元（特に .NET 11 と `Microsoft.WindowsAppSDK` `1.8.*` / `Microsoft.Graphics.Win2D` `1.4.*` の組み合わせ）および XAML コンパイル
-- `packaging/ensure-assets.ps1` と `packaging/build-msix.ps1` の PowerShell 実行
-- MSIX パッケージ生成・自己署名・`signtool.exe` 署名・Windows 実機へのインストールとアンインストール
-- 実機での全 7 画面表示、フォント・レイアウト崩れ、減光オーバーレイ、焼き付き防止シフト、フルスクリーン切替、スタートアップタスク動作
+- 実行 #1: `IcalParser.cs` の変数名再宣言（CS0136）で自己テスト前のビルドが失敗。改名して修正した（commit `e9306c5`）。
+- 実行 #2: Core 自己テスト 18 件合格。MSIX 生成時に一時証明書ファイル参照が無く失敗した。自己署名証明書をビルド前に生成する形へ修正した（commit `3cf4512`）。
+- 実行 #3: マニフェスト内の実行ファイル名プレースホルダ `$targetnametoken$.exe` が拡張要素で置換されず MakeAppx 検証で失敗。実名 `AstroFrame.App.exe` とし、署名は未署名パッケージ生成後の signtool 方式へ戻した（commit `4f357e8`）。
+- 実行 #4: 成功。Core 自己テスト 18 件合格／0 件失敗、WinUI Release ビルド、MSIX 生成と signtool 署名（`AstroFrame.App_0.1.0.0_x64.msix`）まで通った。成果物 artifact「AstroFrame-Windows-x64」（88.9 MB、自己完結型のため大きい、有効期限 2027-01-18）に署名済み MSIX、公開鍵証明書 `AstroFrameWindows.cer`、INSTALL.md が含まれる。
+
+## 第2版改良（2026-12-20）
+
+以下の改良を `repo/` 配下に反映した（`.github/workflows/` は未変更、push なし）。
+
+- **全体**: アプリ名を「AstroFrame for Windows」へ統一（`Package.appxmanifest`・`MainWindow`・ドキュメント）。タイトルバー色をダーク＝黒、ライト＝白（赤色表示モード時は赤系統）に追従。下部タブから数字を削除し、選択中タブはラベル上部に線を表示して太字化（キーボード `1`〜`7` は維持）。
+- **ホーム**: 電源表示（AC 給電・電池残量）と空フォルダ注意書きを削除し、写真が無い場合は静かに星図へフォールバック。
+- **カレンダー・天文**: Kindle 版の罫線・余白・見出し配置へ統一。カレンダーは日クリック／タップで詳細画面へ遷移し、月の図（月齢・輝面比描画）とクリックした該当日の天気のみを表示（`JmaWeatherParser.FindForecastForDate`）。
+- **天気**: 今日・明日の左右配置を維持し枠線・塗りを削除。週間予報を Kindle 版スクリーンショット準拠の区切り線＋7列縦並び（日付・曜日・天気アイコン・天気文・降水確率・最低/最高気温）へ再構成。`JmaWeatherParser.GetIconKind` で `201`/`210`/`211` を `partly_cloudy` に対応。
+- **星図・設定**: 星図・設定のページ切替／タブの番号表示を削除。地点プリセットから旧2地点を外して「和歌山県」（和歌山市付近の概略座標・和歌山県北部予報区）を配置し、9プリセット＋カスタム地点追加（名称・緯度・経度・予報区選択または最寄り自動流用・選択状態の永続化）を実装。
+- **設定項目の整理**: 電源モード・超省電力・深夜減光・画面の明るさ調整を削除し通常動作へ一本化。テーマを「ダーク／ライト／自動／デバイスに合わせる」の4択（既定「自動」）に変更。暗順応用の赤色表示モード（既定 OFF）を追加。認証情報保存表記を「このPCに保存」へ変更（実装は PasswordVault のまま）。旧 `settings.json` 読み込み時の互換・移行処理と自己テストを追加。
+- **ドキュメント**: `README.md`、`docs/SPEC-WINDOWS.md`、`docs/INSTALL.md`、`docs/STORE-SUBMISSION.md`（開発者登録・発行者表示名・無料・アプリ名予約をチェック済み、Identity 値未受領）を現状へ更新。
+
+## 検証できていないこと（Windows 実機で確認が必要）
+
+- 第2版改良後の Windows 環境での `dotnet run` 自己テスト、WinUI Release ビルド、MSIX パッケージング
+- Windows 実機へのインストールとアンインストール（証明書の信頼登録を含む）
+- 実機での全 7 画面表示、タイトルバー色追従、システムテーマ切替追従、赤色表示モードの視認性、フルスクリーン切替、スタートアップタスク動作
 - 外部 API（気象庁、CelesTrak、adsb.fi / adsbdb.com、SwitchBot、Google カレンダー、GitHub Releases）の実通信
 - ノート PC での電池履歴記録と放電速度計測、およびデスクトップ機での「電池なし」表示

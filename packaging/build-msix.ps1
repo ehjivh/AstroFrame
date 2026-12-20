@@ -6,7 +6,7 @@
 .PARAMETER PfxPassword
     PFX 証明書のパスワード。
 .PARAMETER CreateSelfSignedCert
-    CN=Tatsuki Yonezawa の自己署名証明書を dist/ に生成して署名する。
+    CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D の自己署名証明書を dist/ に生成して署名する。
 #>
 param(
     [string]$Configuration = "Release",
@@ -33,8 +33,8 @@ if (-not $SkipTests) {
 
 # 証明書の準備（ビルド時に署名するため、ビルドより先に用意する）
 if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
-    Write-Host "=== 3. 自己署名証明書の生成（CN=Tatsuki Yonezawa） ==="
-    $Subject = "CN=Tatsuki Yonezawa"
+    Write-Host "=== 3. 自己署名証明書の生成（CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D） ==="
+    $Subject = "CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D"
     $CertPassword = if ([string]::IsNullOrEmpty($PfxPassword)) { "AstroFrameTemp!" } else { $PfxPassword }
     $SecurePass = ConvertTo-SecureString -String $CertPassword -Force -AsPlainText
     $Cert = New-SelfSignedCertificate `

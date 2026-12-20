@@ -1,17 +1,21 @@
+using System.Globalization;
 using AstroFrame.App.Rendering;
 using AstroFrame.App.Services;
 using AstroFrame.Core.Diagnostics;
 using AstroFrame.Core.Models;
 using Microsoft.Graphics.Canvas.UI.Xaml;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace AstroFrame.App.Views;
 
 public sealed partial class SettingsView : UserControl
 {
+    private const string AutoWeatherPresetTag = "__auto__";
+
     private readonly AppStateController _state = AppStateController.Instance;
     private int _tab = 1;
     private bool _loading;
@@ -20,15 +24,46 @@ public sealed partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        PopulateWeatherAreaPresets();
         PopulateProfiles();
         LoadValues();
     }
 
     public void Refresh()
     {
-        LoadValues();
+        _loading = true;
+        try
+        {
+            PopulateProfiles();
+            LoadValuesCore();
+        }
+        finally
+        {
+            _loading = false;
+        }
+        ApplyPalette();
         UpdateDeviceInfo();
         UpdateTabVisibility();
+        _ = UpdateAutostartStatusAsync();
+    }
+
+    private void PopulateWeatherAreaPresets()
+    {
+        CustomWeatherAreaCombo.Items.Clear();
+        CustomWeatherAreaCombo.Items.Add(new ComboBoxItem
+        {
+            Content = "自動（緯度・経度から最寄りのプリセットを使用）",
+            Tag = AutoWeatherPresetTag,
+        });
+        foreach (var p in LocationProfile.Defaults)
+        {
+            CustomWeatherAreaCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{p.Label}（{p.AreaLabel}）",
+                Tag = p.Id,
+            });
+        }
+        CustomWeatherAreaCombo.SelectedIndex = 0;
     }
 
     private void PopulateProfiles()
@@ -36,7 +71,23 @@ public sealed partial class SettingsView : UserControl
         ProfileCombo.Items.Clear();
         foreach (var p in LocationProfile.Defaults)
         {
-            ProfileCombo.Items.Add(new ComboBoxItem { Content = $"{p.Label}（{p.AreaLabel}）", Tag = p.Id });
+            ProfileCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{p.Label}（{p.AreaLabel}）",
+                Tag = p.Id,
+            });
+        }
+        foreach (var custom in _state.Settings.CustomLocations)
+        {
+            var resolved = LocationProfile.ToProfile(custom);
+            string areaSource = string.IsNullOrWhiteSpace(custom.WeatherPresetId)
+                ? $"最寄り:{resolved.AreaLabel}"
+                : resolved.AreaLabel;
+            ProfileCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{resolved.Label}（{areaSource}）",
+                Tag = resolved.Id,
+            });
         }
     }
 
@@ -45,42 +96,7 @@ public sealed partial class SettingsView : UserControl
         _loading = true;
         try
         {
-            var s = _state.Settings;
-            SelectByTag(ProfileCombo, s.ProfileId);
-            ManualCoordCheck.IsChecked = s.UseManualCoordinates;
-            ManualLatBox.Text = s.ManualLatitude?.ToString() ?? string.Empty;
-            ManualLonBox.Text = s.ManualLongitude?.ToString() ?? string.Empty;
-
-            SelectByTag(HomeContentCombo, s.HomeContent);
-            PhotoDirBox.Text = s.PhotoDirectory ?? string.Empty;
-            SelectByTag(PhotoIntervalCombo, s.PhotoIntervalSeconds.ToString());
-            SelectByTag(ThemeCombo, s.Theme);
-            SelectByTag(PowerModeCombo, s.PowerMode);
-
-            StartFullScreenCheck.IsChecked = s.StartFullScreen;
-            AutoSwitchCheck.IsChecked = s.AutoSwitch;
-            NightDimCheck.IsChecked = s.NightDim;
-            UltraLowPowerCheck.IsChecked = s.UltraLowPower;
-
-            BrightnessSlider.Value = s.Brightness;
-            BrightnessLabelText.Text = $"画面の明るさ（減光オーバーレイ）: {s.Brightness} / 24";
-            ClockAnalogCheck.IsChecked = s.ClockAnalog;
-            StarLabelsCheck.IsChecked = s.StarLabels;
-            StarLinesCheck.IsChecked = s.StarLines;
-            StarSatellitesCheck.IsChecked = s.StarSatellites;
-            StarAircraftCheck.IsChecked = s.StarAircraft;
-
-            SwitchBotCheck.IsChecked = s.SwitchBotEnabled;
-            SbDevicesBox.Text = string.Join("\n", s.SwitchBotDevices.Select(d => $"{d.Id},{d.Label}"));
-            SbHomeDeviceBox.Text = s.SwitchBotHomeDeviceId ?? string.Empty;
-
-            GcalCheck.IsChecked = s.GoogleCalendarEnabled;
-            GcalRecurringCheck.IsChecked = s.GoogleCalendarRecurring;
-            GcalDotsCheck.IsChecked = s.GoogleCalendarDots;
-            if (s.GoogleCalendars.Count > 0)
-            {
-                GcalLabelBox.Text = s.GoogleCalendars[0].Label;
-            }
+            LoadValuesCore();
         }
         finally
         {
@@ -89,10 +105,122 @@ public sealed partial class SettingsView : UserControl
         _ = UpdateAutostartStatusAsync();
     }
 
+    private void LoadValuesCore()
+    {
+        var s = _state.Settings;
+        SelectByTag(ProfileCombo, s.ProfileId);
+        UpdateSelectedLocationInfo();
+
+        SelectByTag(HomeContentCombo, s.HomeContent);
+        PhotoDirBox.Text = s.PhotoDirectory ?? string.Empty;
+        SelectByTag(PhotoIntervalCombo, s.PhotoIntervalSeconds.ToString(CultureInfo.InvariantCulture));
+        SelectByTag(ThemeCombo, s.Theme);
+
+        RedModeCheck.IsChecked = s.RedMode;
+        StartFullScreenCheck.IsChecked = s.StartFullScreen;
+        AutoSwitchCheck.IsChecked = s.AutoSwitch;
+
+        ClockAnalogCheck.IsChecked = s.ClockAnalog;
+        StarLabelsCheck.IsChecked = s.StarLabels;
+        StarLinesCheck.IsChecked = s.StarLines;
+        StarSatellitesCheck.IsChecked = s.StarSatellites;
+        StarAircraftCheck.IsChecked = s.StarAircraft;
+
+        SwitchBotCheck.IsChecked = s.SwitchBotEnabled;
+        SbDevicesBox.Text = string.Join("\n", s.SwitchBotDevices.Select(d => $"{d.Id},{d.Label}"));
+        SbHomeDeviceBox.Text = s.SwitchBotHomeDeviceId ?? string.Empty;
+
+        GcalCheck.IsChecked = s.GoogleCalendarEnabled;
+        GcalRecurringCheck.IsChecked = s.GoogleCalendarRecurring;
+        GcalDotsCheck.IsChecked = s.GoogleCalendarDots;
+        if (s.GoogleCalendars.Count > 0)
+        {
+            GcalLabelBox.Text = s.GoogleCalendars[0].Label;
+        }
+    }
+
+    private void UpdateSelectedLocationInfo()
+    {
+        var p = _state.CurrentProfile;
+        bool isCustom = !LocationProfile.IsPresetId(_state.Settings.ProfileId);
+        DeleteCustomLocationBtn.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+        string kind = isCustom ? "カスタム地点・予報区は流用" : "既定プリセット";
+        SelectedLocationInfoText.Text = $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}　[{kind}]";
+    }
+
+    private void ApplyPalette()
+    {
+        var palette = _state.GetPalette();
+        var fgBrush = new SolidColorBrush(palette.Foreground);
+        var subBrush = new SolidColorBrush(palette.Subtext);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
+        var lineBrush = new SolidColorBrush(palette.Line);
+
+        AddLocationBox.BorderBrush = lineBrush;
+        AddLocationBox.Background = surfaceBrush;
+        DeviceInfoBorder.BorderBrush = lineBrush;
+        DeviceInfoBorder.Background = surfaceBrush;
+        BatteryChartBorder.BorderBrush = lineBrush;
+        BatteryChartBorder.Background = surfaceBrush;
+        TempChartBorder.BorderBrush = lineBrush;
+        TempChartBorder.Background = surfaceBrush;
+
+        var tabButtons = new (Button Btn, int Index)[]
+        {
+            (Tab1Btn, 1),
+            (Tab2Btn, 2),
+            (Tab3Btn, 3),
+            (Tab4Btn, 4),
+            (Tab5Btn, 5),
+        };
+        foreach (var (btn, idx) in tabButtons)
+        {
+            bool active = idx == _tab;
+            btn.Foreground = active ? fgBrush : subBrush;
+            btn.FontWeight = active ? FontWeights.Bold : FontWeights.Normal;
+        }
+
+        var controlsToTint = new Control[]
+        {
+            ProfileCombo, DeleteCustomLocationBtn, CustomNameBox, CustomLatBox, CustomLonBox,
+            CustomWeatherAreaCombo, AddCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
+            PhotoIntervalCombo, ThemeCombo, RedModeCheck, StartFullScreenCheck, AutoSwitchCheck,
+            AutostartCheck, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, StarLabelsCheck,
+            StarLinesCheck, StarSatellitesCheck, StarAircraftCheck, SwitchBotCheck, SbTokenBox,
+            SbSecretBox, SbDevicesBox, SbHomeDeviceBox, SaveSbBtn, OpenTempHistoryBtn, GcalCheck,
+            GcalRecurringCheck, GcalDotsCheck, GcalLabelBox, GcalUrlBox, SaveGcalBtn,
+            OpenBatteryHistoryBtn, RefreshAllBtn,
+        };
+
+        foreach (var ctrl in controlsToTint)
+        {
+            if (_state.IsRedMode)
+            {
+                ctrl.Foreground = fgBrush;
+                ctrl.Background = surfaceBrush;
+                ctrl.BorderBrush = lineBrush;
+            }
+            else
+            {
+                ctrl.ClearValue(ForegroundProperty);
+                ctrl.ClearValue(BackgroundProperty);
+                ctrl.ClearValue(BorderBrushProperty);
+            }
+        }
+    }
+
     private async Task UpdateAutostartStatusAsync()
     {
         var (enabled, text) = await StartupTaskService.GetStateAsync();
-        AutostartCheck.IsChecked = enabled;
+        _loading = true;
+        try
+        {
+            AutostartCheck.IsChecked = enabled;
+        }
+        finally
+        {
+            _loading = false;
+        }
         AutostartStatusText.Text = text;
     }
 
@@ -130,6 +258,7 @@ public sealed partial class SettingsView : UserControl
         Page4Panel.Visibility = _tab == 4 ? Visibility.Visible : Visibility.Collapsed;
         Page5Panel.Visibility = _tab == 5 ? Visibility.Visible : Visibility.Collapsed;
 
+        ApplyPalette();
         if (_tab == 4) BatteryHistoryCanvas.Invalidate();
         if (_tab == 5) TempHistoryCanvas.Invalidate();
     }
@@ -151,8 +280,113 @@ public sealed partial class SettingsView : UserControl
         {
             _state.Settings.ProfileId = id;
             _state.SaveSettings();
+            UpdateSelectedLocationInfo();
             _ = _state.RefreshAllAsync(force: true);
         }
+    }
+
+    private void OnAddCustomLocationClick(object sender, RoutedEventArgs e)
+    {
+        string name = CustomNameBox.Text.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            CustomLocationStatusText.Text = "名称を入力してください。";
+            return;
+        }
+
+        if (!double.TryParse(CustomLatBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lat)
+            && !double.TryParse(CustomLatBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out lat))
+        {
+            CustomLocationStatusText.Text = "緯度は数値（-90〜90）で入力してください。";
+            return;
+        }
+        if (!double.TryParse(CustomLonBox.Text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double lon)
+            && !double.TryParse(CustomLonBox.Text.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out lon))
+        {
+            CustomLocationStatusText.Text = "経度は数値（-180〜180）で入力してください。";
+            return;
+        }
+        if (lat is < -90 or > 90 || lon is < -180 or > 180)
+        {
+            CustomLocationStatusText.Text = "緯度は -90〜90、経度は -180〜180 の範囲で入力してください。";
+            return;
+        }
+
+        string? presetTag = GetSelectedTag(CustomWeatherAreaCombo);
+        string? weatherPresetId = presetTag == AutoWeatherPresetTag || string.IsNullOrWhiteSpace(presetTag)
+            ? null
+            : presetTag;
+
+        string id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        int seq = 1;
+        while (_state.Settings.CustomLocations.Any(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+        {
+            seq++;
+            id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}_{seq}";
+        }
+
+        var entry = new CustomLocationEntry
+        {
+            Id = id,
+            Label = name,
+            Latitude = lat,
+            Longitude = lon,
+            WeatherPresetId = weatherPresetId,
+        };
+        _state.Settings.CustomLocations.Add(entry);
+        _state.Settings.ProfileId = entry.Id;
+        _state.SaveSettings();
+
+        var resolved = LocationProfile.ToProfile(entry);
+        string areaNote = weatherPresetId is null
+            ? $"最寄りの「{resolved.AreaLabel}」を流用"
+            : $"「{resolved.AreaLabel}」を使用";
+        CustomLocationStatusText.Text = $"「{entry.Label}」を追加しました（予報区: {areaNote}）。";
+
+        CustomNameBox.Text = string.Empty;
+        CustomLatBox.Text = string.Empty;
+        CustomLonBox.Text = string.Empty;
+        CustomWeatherAreaCombo.SelectedIndex = 0;
+
+        _loading = true;
+        try
+        {
+            PopulateProfiles();
+            SelectByTag(ProfileCombo, _state.Settings.ProfileId);
+        }
+        finally
+        {
+            _loading = false;
+        }
+        UpdateSelectedLocationInfo();
+        _ = _state.RefreshAllAsync(force: true);
+    }
+
+    private void OnDeleteCustomLocationClick(object sender, RoutedEventArgs e)
+    {
+        string currentId = _state.Settings.ProfileId;
+        if (LocationProfile.IsPresetId(currentId)) return;
+
+        int removed = _state.Settings.CustomLocations.RemoveAll(c =>
+            string.Equals(c.Id, currentId, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0) return;
+
+        _state.Settings.ProfileId = "wakayama";
+        _state.SaveSettings();
+        CustomLocationStatusText.Text = "選択していたカスタム地点を削除しました。";
+
+        _loading = true;
+        try
+        {
+            PopulateProfiles();
+            SelectByTag(ProfileCombo, _state.Settings.ProfileId);
+        }
+        finally
+        {
+            _loading = false;
+        }
+        UpdateSelectedLocationInfo();
+        _ = _state.RefreshAllAsync(force: true);
     }
 
     private void OnBasicCheckClick(object sender, RoutedEventArgs e) => SaveBasicSettings();
@@ -163,35 +397,17 @@ public sealed partial class SettingsView : UserControl
     {
         if (_loading) return;
         var s = _state.Settings;
-        s.UseManualCoordinates = ManualCoordCheck.IsChecked ?? false;
         s.HomeContent = GetSelectedTag(HomeContentCombo) ?? "photo";
         if (int.TryParse(GetSelectedTag(PhotoIntervalCombo), out int interval))
         {
             s.PhotoIntervalSeconds = interval;
         }
-        s.Theme = GetSelectedTag(ThemeCombo) ?? "dark";
-        s.PowerMode = GetSelectedTag(PowerModeCombo) ?? "auto";
+        s.Theme = GetSelectedTag(ThemeCombo) ?? "auto";
+        s.RedMode = RedModeCheck.IsChecked ?? false;
         s.StartFullScreen = StartFullScreenCheck.IsChecked ?? false;
         s.AutoSwitch = AutoSwitchCheck.IsChecked ?? true;
-        s.NightDim = NightDimCheck.IsChecked ?? true;
-        s.UltraLowPower = UltraLowPowerCheck.IsChecked ?? false;
         _state.SaveSettings();
-    }
-
-    private void OnSaveManualCoordsClick(object sender, RoutedEventArgs e)
-    {
-        if (double.TryParse(ManualLatBox.Text.Trim(), out double lat)
-            && double.TryParse(ManualLonBox.Text.Trim(), out double lon)
-            && lat is >= -90 and <= 90
-            && lon is >= -180 and <= 180)
-        {
-            _state.Settings.ManualLatitude = lat;
-            _state.Settings.ManualLongitude = lon;
-            _state.Settings.UseManualCoordinates = true;
-            ManualCoordCheck.IsChecked = true;
-            _state.SaveSettings();
-            _ = _state.RefreshAllAsync(force: true);
-        }
+        ApplyPalette();
     }
 
     private void OnSavePhotoDirClick(object sender, RoutedEventArgs e)
@@ -204,9 +420,18 @@ public sealed partial class SettingsView : UserControl
 
     private async void OnAutostartClick(object sender, RoutedEventArgs e)
     {
+        if (_loading) return;
         bool want = AutostartCheck.IsChecked ?? false;
         var (_, isEnabled, msg) = await StartupTaskService.SetEnabledAsync(want);
-        AutostartCheck.IsChecked = isEnabled;
+        _loading = true;
+        try
+        {
+            AutostartCheck.IsChecked = isEnabled;
+        }
+        finally
+        {
+            _loading = false;
+        }
         AutostartStatusText.Text = msg;
         _state.Settings.Autostart = isEnabled;
         _state.SaveSettings();
@@ -230,15 +455,6 @@ public sealed partial class SettingsView : UserControl
         {
             await Launcher.LaunchUriAsync(uri);
         }
-    }
-
-    private void OnBrightnessChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_loading) return;
-        int val = (int)Math.Round(e.NewValue);
-        BrightnessLabelText.Text = $"画面の明るさ（減光オーバーレイ）: {val} / 24";
-        _state.Settings.Brightness = val;
-        _state.SaveSettings();
     }
 
     private void OnPage2SettingChanged(object sender, RoutedEventArgs e)
@@ -281,7 +497,7 @@ public sealed partial class SettingsView : UserControl
         string homeId = SbHomeDeviceBox.Text.Trim();
         _state.Settings.SwitchBotHomeDeviceId = string.IsNullOrEmpty(homeId) ? null : homeId;
         _state.SaveSettings();
-        SbStatusText.Text = "SwitchBot 設定を保存しました（認証情報は PasswordVault に保存）。";
+        SbStatusText.Text = "SwitchBot 設定を保存しました（認証情報はこのPCに保存）。";
     }
 
     private void OnSaveCalendarClick(object sender, RoutedEventArgs e)
@@ -296,7 +512,7 @@ public sealed partial class SettingsView : UserControl
         }
         _state.Settings.GoogleCalendars = new List<CalendarEntry> { new() { Key = key, Label = label } };
         _state.SaveSettings();
-        GcalStatusText.Text = "カレンダー設定を保存しました（非公開 URL は PasswordVault に保存）。";
+        GcalStatusText.Text = "カレンダー設定を保存しました（非公開 URL はこのPCに保存）。";
     }
 
     private void OnBatteryChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
@@ -306,7 +522,7 @@ public sealed partial class SettingsView : UserControl
             (float)sender.ActualWidth,
             (float)sender.ActualHeight,
             _state.LoadBatteryHistory(),
-            ThemePalette.Get(_state.IsDarkTheme));
+            _state.GetPalette());
     }
 
     private void OnTempChartDraw(CanvasControl sender, CanvasDrawEventArgs args)
@@ -316,7 +532,7 @@ public sealed partial class SettingsView : UserControl
             (float)sender.ActualWidth,
             (float)sender.ActualHeight,
             _state.LoadTemperatureHistory(),
-            ThemePalette.Get(_state.IsDarkTheme));
+            _state.GetPalette());
     }
 
     private async void OnRefreshAllClick(object sender, RoutedEventArgs e)

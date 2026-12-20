@@ -138,7 +138,7 @@ RunTest("星図データ: 件数とインデックス整合性", () =>
 // 3. 観望スコア
 RunTest("観望スコア: 17:00〜翌08:00 の採点とおすすめ時間帯", () =>
 {
-    var w = ObservingScore.CalculateBestWindow(34.144546, 135.406136, 2026, 12, 16);
+    var w = ObservingScore.CalculateBestWindow(34.23, 135.17, 2026, 12, 16);
     Assert(w.Hourly.Count == 16, $"時間別スロット数: {w.Hourly.Count}");
     Assert(w.StartTime <= w.BestTime && w.BestTime < w.EndTime, "開始 <= 最良 < 終了");
     Assert(w.BestScore > 0.0, $"最良スコアが正であること: {w.BestScore}");
@@ -157,36 +157,119 @@ RunTest("流星群: 11群登録・年跨ぎしぶんぎ座・ふたご座極大�
 });
 
 // 5. 地点・設定
-RunTest("地点と設定: 10地点・手動座標オーバーライド・JSON往復", () =>
+RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択・JSON往復", () =>
 {
-    AssertEqual(LocationProfile.Defaults.Count, 10, "地点数");
-    AssertEqual(LocationProfile.GetById("home").MunicipalityCode, "3020200", "海南市コード");
+    AssertEqual(LocationProfile.Defaults.Count, 9, "地点プリセット数");
+    AssertEqual(LocationProfile.Defaults[0].Id, "wakayama", "先頭プリセットID");
+    AssertEqual(LocationProfile.Defaults[0].Label, "和歌山県", "先頭プリセット名");
+    AssertEqual(LocationProfile.Defaults[0].AreaLabel, "和歌山県北部", "和歌山予報区");
+    AssertEqual(LocationProfile.Defaults[0].JmaOffice, "300000", "和歌山オフィスコード");
+    AssertEqual(LocationProfile.Defaults[0].JmaSubarea, "300010", "和歌山サブエリアコード");
+    Assert(!LocationProfile.IsPresetId("home"), "homeはプリセットに含まれない");
+    Assert(!LocationProfile.IsPresetId("work"), "workはプリセットに含まれない");
     AssertEqual(LocationProfile.GetById("tokyo").JmaOffice, "130000", "東京オフィスコード");
 
+    var defaults = new AppSettings();
+    AssertEqual(defaults.ProfileId, "wakayama", "既定地点ID");
+    AssertEqual(defaults.Theme, "auto", "既定テーマ");
+    AssertEqual(defaults.RedMode, false, "既定赤色表示モードOFF");
+
+    foreach (var t in new[] { "dark", "light", "auto", "system" })
+    {
+        var ts = new AppSettings { Theme = t };
+        ts.Normalize();
+        AssertEqual(ts.Theme, t, $"テーマ許容値 {t}");
+    }
+    var invalidTheme = new AppSettings { Theme = "sepia" };
+    invalidTheme.Normalize();
+    AssertEqual(invalidTheme.Theme, "auto", "不正テーマはautoへフォールバック");
+
+    // 最寄りプリセット自動選択と明示指定
     var settings = new AppSettings
     {
-        ProfileId = "osaka",
-        UseManualCoordinates = true,
-        ManualLatitude = 35.0,
-        ManualLongitude = 135.0,
+        ProfileId = "custom_auto",
+        Theme = "system",
+        RedMode = true,
         StarAircraft = false,
         StarSatellites = true,
-        Brightness = 99,
+        CustomLocations = new List<CustomLocationEntry>
+        {
+            new()
+            {
+                Id = "custom_auto",
+                Label = "観測地（自動予報区）",
+                Latitude = 35.60,
+                Longitude = 139.70,
+                WeatherPresetId = null,
+            },
+            new()
+            {
+                Id = "custom_explicit",
+                Label = "観測地（明示予報区）",
+                Latitude = 35.00,
+                Longitude = 135.75,
+                WeatherPresetId = "osaka",
+            },
+        },
     };
     settings.Normalize();
-    AssertEqual(settings.Brightness, 24, "明るさ上限クランプ");
 
-    var resolved = LocationProfile.Resolve(settings);
-    AssertNear(resolved.Latitude, 35.0, 1e-6, "手動緯度");
+    var resolvedAuto = LocationProfile.Resolve(settings);
+    AssertEqual(resolvedAuto.Label, "観測地（自動予報区）", "カスタム地点名");
+    AssertNear(resolvedAuto.Latitude, 35.60, 1e-6, "カスタム緯度");
+    AssertEqual(resolvedAuto.JmaOffice, "130000", "最寄りプリセット（東京）の予報区流用");
+
+    settings.ProfileId = "custom_explicit";
+    var resolvedExplicit = LocationProfile.Resolve(settings);
+    AssertEqual(resolvedExplicit.JmaOffice, "270000", "明示指定プリセット（大阪）の予報区使用");
 
     var roundTripped = AppSettings.FromJson(settings.ToJson());
-    AssertEqual(roundTripped.ProfileId, "osaka", "JSON往復 ProfileId");
+    AssertEqual(roundTripped.ProfileId, "custom_explicit", "JSON往復 選択地点の永続化");
+    AssertEqual(roundTripped.CustomLocations.Count, 2, "JSON往復 カスタム地点数");
+    AssertEqual(roundTripped.Theme, "system", "JSON往復 テーマsystem");
+    AssertEqual(roundTripped.RedMode, true, "JSON往復 赤色表示モードON");
     AssertEqual(roundTripped.StarAircraft, false, "JSON往復 飛行機既定OFF");
     AssertEqual(roundTripped.StarSatellites, true, "JSON往復 人工衛星既定ON");
 });
 
+RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行される", () =>
+{
+    const string legacyJsonWithManual = """
+        {
+          "profileId": "home",
+          "useManualCoordinates": true,
+          "manualLatitude": 35.05,
+          "manualLongitude": 135.50,
+          "theme": "dark",
+          "powerMode": "battery",
+          "nightDim": true,
+          "ultraLowPower": true,
+          "brightness": 12
+        }
+        """;
+    var migrated = AppSettings.FromJson(legacyJsonWithManual);
+    AssertEqual(migrated.CustomLocations.Count, 1, "旧手動座標がカスタム地点へ移行");
+    AssertEqual(migrated.ProfileId, migrated.CustomLocations[0].Id, "移行先カスタム地点が選択中");
+    AssertNear(LocationProfile.Resolve(migrated).Latitude, 35.05, 1e-6, "移行後の緯度");
+    AssertEqual(LocationProfile.Resolve(migrated).JmaOffice, "300000", "旧homeの予報区(和歌山)を継承");
+    AssertEqual(migrated.UseManualCoordinates, false, "旧手動座標フラグをクリア");
+    AssertEqual(migrated.Theme, "dark", "既存テーマ保持");
+
+    const string legacyWorkJson = """
+        {
+          "profileId": "work",
+          "powerMode": "mains",
+          "ultraLowPower": false
+        }
+        """;
+    var migratedWork = AppSettings.FromJson(legacyWorkJson);
+    AssertEqual(migratedWork.ProfileId, "wakayama", "旧workがwakayamaへ移行");
+    AssertEqual(migratedWork.Theme, "auto", "未指定テーマはauto");
+    AssertEqual(migratedWork.RedMode, false, "未指定赤色表示モードはOFF");
+});
+
 // 6. 自動切替・祝日・バージョン比較・リリース解釈
-RunTest("自動切替境界と深夜減光オーバーレイ", () =>
+RunTest("自動切替境界と新規警報検出", () =>
 {
     var baseDay = new DateTimeOffset(2026, 12, 16, 0, 0, 0, TimeSpan.FromHours(9));
     var dusk = new DateTimeOffset(2026, 12, 16, 18, 25, 0, TimeSpan.FromHours(9));
@@ -198,9 +281,6 @@ RunTest("自動切替境界と深夜減光オーバーレイ", () =>
     AssertEqual(ScheduleLogic.GetAutoScreen(19, baseDay.AddHours(19), dusk), "starchart", "19時は星図");
     AssertEqual(ScheduleLogic.GetAutoScreen(23, baseDay.AddHours(23), dusk), "clock", "23時は時計");
 
-    Assert(ScheduleLogic.CalculateDimOverlayOpacity(24, false, 12, false) == 0.0, "最大明るさ昼間は減光0");
-    Assert(ScheduleLogic.CalculateDimOverlayOpacity(24, true, 23, false) >= 0.5, "深夜減光ON時は23時に減光");
-    Assert(ScheduleLogic.CalculateDimOverlayOpacity(24, false, 12, true) >= 0.6, "超省電力時は強めの減光");
     Assert(ScheduleLogic.HasNewWarning(new[] { "14" }, new[] { "14", "03" }), "新規警報検出");
     Assert(!ScheduleLogic.HasNewWarning(new[] { "14" }, new[] { "14" }), "既知警報のみは新規でない");
 });
@@ -308,13 +388,28 @@ RunTest("気象庁JSON: 予報・週間・警報（令和8年形式）マージ"
     AssertEqual(fc.Days[1].TempMax, 12, "明日最高気温");
     AssertEqual(fc.Weekly.Count, 1, "週間予報件数");
 
+    AssertEqual(JmaWeatherParser.GetIconKind("201"), "partly_cloudy", "201はくもり時々晴れアイコン");
+    var dayHit = JmaWeatherParser.FindForecastForDate(fc, new DateOnly(2026, 12, 16));
+    Assert(dayHit is not null && dayHit.WeatherCode == "100" && dayHit.Pop == 10, "該当日抽出（短期）");
+    var miss = JmaWeatherParser.FindForecastForDate(fc, new DateOnly(2026, 12, 30));
+    Assert(miss is null, "範囲外日付はnull");
+
+    // 週間予報のみに含まれる日の抽出
+    var weeklyOnlyFc = new WeatherForecast(
+        fc.ReportDatetime,
+        fc.PublishingOffice,
+        Array.Empty<DayForecast>(),
+        new[] { new WeeklyForecastDay("2026-12-20", "201", 30, "A", 4, 13) });
+    var weeklyHit = JmaWeatherParser.FindForecastForDate(weeklyOnlyFc, new DateOnly(2026, 12, 20));
+    Assert(weeklyHit is not null && weeklyHit.Pop == 30 && weeklyHit.TempMin == 4 && weeklyHit.TempMax == 13, "該当日抽出（週間）");
+
     string warningJson = """
         [
           {
             "reportDatetime": "2026-12-16T10:00:00+09:00",
             "warning": {
               "class20Items": [
-                { "areaCode": "3020200", "kinds": [{ "code": "14", "status": "発表" }, { "code": "15", "status": "発表" }] }
+                { "areaCode": "3020100", "kinds": [{ "code": "14", "status": "発表" }, { "code": "15", "status": "発表" }] }
               ]
             }
           },
@@ -322,13 +417,13 @@ RunTest("気象庁JSON: 予報・週間・警報（令和8年形式）マージ"
             "reportDatetime": "2026-12-16T12:00:00+09:00",
             "warning": {
               "class20Items": [
-                { "areaCode": "3020200", "kinds": [{ "code": "15", "status": "解除" }] }
+                { "areaCode": "3020100", "kinds": [{ "code": "15", "status": "解除" }] }
               ]
             }
           }
         ]
         """;
-    var warnings = JmaWeatherParser.ParseWarnings(warningJson, "3020200");
+    var warnings = JmaWeatherParser.ParseWarnings(warningJson, "3020100");
     AssertEqual(warnings.Count, 1, "解除マージ後の件数");
     AssertEqual(warnings[0].Name, "雷注意報", "有効な注意報");
 });
@@ -399,13 +494,13 @@ RunTest("航空機フィルタ: 地上機除外・仰角フィルタ・キャッ
     string adsbJson = """
         {
           "ac": [
-            { "hex": "84ab12", "flight": "JAL100  ", "lat": 34.17, "lon": 135.22, "alt_baro": 30000, "track": 250 },
-            { "hex": "84cd34", "flight": "GND1", "lat": 34.17, "lon": 135.21, "alt_baro": "ground" },
-            { "hex": "84ef56", "flight": "LOW1", "lat": 34.90, "lon": 135.21, "alt_baro": 1000 }
+            { "hex": "84ab12", "flight": "JAL100  ", "lat": 34.23, "lon": 135.18, "alt_baro": 30000, "track": 250 },
+            { "hex": "84cd34", "flight": "GND1", "lat": 34.23, "lon": 135.17, "alt_baro": "ground" },
+            { "hex": "84ef56", "flight": "LOW1", "lat": 34.90, "lon": 135.17, "alt_baro": 1000 }
           ]
         }
         """;
-    var acs = AircraftFilter.ParseAdsbFiResponse(adsbJson, 34.17, 135.21);
+    var acs = AircraftFilter.ParseAdsbFiResponse(adsbJson, 34.23, 135.17);
     AssertEqual(acs.Count, 1, "高高度機のみ残ること");
     AssertEqual(acs[0].Callsign, "JAL100", "コールサイン");
 

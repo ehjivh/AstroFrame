@@ -10,10 +10,10 @@
 
 `src/AstroFrame.App/Package.appxmanifest` の定義は次のとおりである。
 
-- `Identity Name`: `TatsukiYonezawa.AstroFrameWindows`
-- `Publisher`: `CN=Tatsuki Yonezawa`
+- `Identity Name`: `Tatsuki.AstroFrameforWindows`
+- `Publisher`: `CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D`
 
-MSIX 署名に使う証明書の **Subject** は、この `Publisher`（`CN=Tatsuki Yonezawa`）と完全に一致していなければならない。一致しない場合、インストール時に署名エラーとなる。
+MSIX 署名に使う証明書の **Subject** は、この `Publisher`（`CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D`）と完全に一致していなければならない。一致しない場合、インストール時に署名エラーとなる。
 
 ## インストール手順（GitHub Releases / CI 成果物の場合）
 
@@ -58,7 +58,7 @@ Windows 上に .NET 11 SDK が入っている場合、次を実行するとプ�
 
 ## アンインストールと設定データの扱い
 
-1. Windows の「設定」→「アプリ」→「インストールされているアプリ」から「AstroFrame for Windows（星空フォトフレーム）」を選び、「アンインストール」を実行する。
+1. Windows の「設定」→「アプリ」→「インストールされているアプリ」から「AstroFrame for Windows」を選び、「アンインストール」を実行する。
 2. **設定・キャッシュ・履歴データの扱い**:
    - アプリの **LocalState**（設定 `settings.json`、天気／TLE／カレンダーのキャッシュ、電池・気温履歴 CSV、ログ）は、MSIX アンインストール時に **Windows によって削除される**。
    - **同じパッケージの更新（上書きインストール）時**は LocalState は保持され消えない。

@@ -34,6 +34,8 @@ public static class ScheduleLogic
         _ => "ホーム",
     };
 
+    public static string GetWeekdayJa(DayOfWeek dow) => WeekdaysJa[(int)dow];
+
     public static string FormatTime(DateTimeOffset dt) => dt.ToString("HH:mm");
 
     public static string FormatDateJa(DateTimeOffset dt) =>
@@ -86,29 +88,6 @@ public static class ScheduleLogic
             return "starchart";
         }
         return "clock";
-    }
-
-    /// <summary>
-    /// 深夜減光（23〜6時）の対象時間帯かどうか。
-    /// </summary>
-    public static bool IsNightDimHour(int hour) => hour >= 23 || hour < 6;
-
-    /// <summary>
-    /// 画面の明るさ（1〜24）・深夜減光・超省電力から、Windows 減光オーバーレイの不透明度（0.0〜0.85）を算出する。
-    /// </summary>
-    public static double CalculateDimOverlayOpacity(int brightness, bool nightDimEnabled, int hour, bool ultraLowPower)
-    {
-        int b = Math.Clamp(brightness, 1, 24);
-        double baseOpacity = (24 - b) / 24.0 * 0.72;
-        if (nightDimEnabled && IsNightDimHour(hour))
-        {
-            baseOpacity = Math.Max(baseOpacity, 0.55);
-        }
-        if (ultraLowPower)
-        {
-            baseOpacity = Math.Max(baseOpacity, 0.65);
-        }
-        return Math.Clamp(baseOpacity, 0.0, 0.85);
     }
 
     /// <summary>

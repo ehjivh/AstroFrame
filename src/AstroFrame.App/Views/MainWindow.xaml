@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:AstroFrame.App.Views"
-    Title="AstroFrame for Windows（星空フォトフレーム）">
+    Title="AstroFrame for Windows">
 
     <Grid x:Name="RootGrid" KeyDown="OnRootKeyDown" Background="#0D1117">
         <Grid.RowDefinitions>
@@ -26,8 +26,8 @@
             <views:SettingsView x:Name="SettingsScreen" Visibility="Collapsed" />
         </Grid>
 
-        <!-- 下部ナビゲーション帯（7画面＋全画面＋更新＋閉じる） -->
-        <Border x:Name="NavBar" Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="#334155" Background="#161B22" Padding="8,6">
+        <!-- 下部ナビゲーション帯（Kindle 版風：選択中タブの上に線を表示し太字にする） -->
+        <Border x:Name="NavBar" Grid.Row="1" BorderThickness="0" Background="#0D1117" Padding="12,0,12,8">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -42,24 +42,104 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button x:Name="NavHomeBtn" Grid.Column="0" Content="1 ホーム" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="home" />
-                <Button x:Name="NavCalendarBtn" Grid.Column="1" Content="2 カレンダー" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="calendar" />
-                <Button x:Name="NavClockBtn" Grid.Column="2" Content="3 時計" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="clock" />
-                <Button x:Name="NavAstroBtn" Grid.Column="3" Content="4 天文" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="astro" />
-                <Button x:Name="NavWeatherBtn" Grid.Column="4" Content="5 天気" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="weather" />
-                <Button x:Name="NavStarBtn" Grid.Column="5" Content="6 星図" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="starchart" />
-                <Button x:Name="NavSettingsBtn" Grid.Column="6" Content="7 設定" HorizontalAlignment="Stretch" Margin="2,0" Click="OnNavClick" Tag="settings" />
-                <Button x:Name="RefreshBtn" Grid.Column="7" Content="更新" Margin="8,0,2,0" Click="OnRefreshClick" />
-                <Button x:Name="FullScreenBtn" Grid.Column="8" Content="全画面" Margin="2,0" Click="OnFullScreenClick" />
-                <Button x:Name="CloseBtn" Grid.Column="9" Content="閉じる" Margin="2,0,0,0" Click="OnCloseClick" />
+                <Button x:Name="NavHomeBtn" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="home">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavHomeIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavHomeLabel" Grid.Row="1" Text="ホーム" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavCalendarBtn" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="calendar">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavCalendarIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavCalendarLabel" Grid.Row="1" Text="カレンダー" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavClockBtn" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="clock">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavClockIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavClockLabel" Grid.Row="1" Text="時計" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavAstroBtn" Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="astro">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavAstroIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavAstroLabel" Grid.Row="1" Text="天文" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavWeatherBtn" Grid.Column="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="weather">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavWeatherIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavWeatherLabel" Grid.Row="1" Text="天気" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavStarBtn" Grid.Column="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="starchart">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavStarIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavStarLabel" Grid.Row="1" Text="星図" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="NavSettingsBtn" Grid.Column="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                        Background="Transparent" BorderThickness="0" CornerRadius="0" Padding="4,0,4,6"
+                        Click="OnNavClick" Tag="settings">
+                    <Grid HorizontalAlignment="Stretch">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border x:Name="NavSettingsIndicator" Grid.Row="0" Height="3" Margin="8,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="NavSettingsLabel" Grid.Row="1" Text="設定" FontSize="15" HorizontalAlignment="Center" Margin="0,8,0,2" />
+                    </Grid>
+                </Button>
+
+                <Button x:Name="RefreshBtn" Grid.Column="7" Content="更新" Background="Transparent" BorderThickness="0"
+                        CornerRadius="0" Margin="10,0,2,0" Padding="10,11,10,8" FontSize="14" Click="OnRefreshClick" />
+                <Button x:Name="FullScreenBtn" Grid.Column="8" Content="全画面" Background="Transparent" BorderThickness="0"
+                        CornerRadius="0" Margin="2,0" Padding="10,11,10,8" FontSize="14" Click="OnFullScreenClick" />
+                <Button x:Name="CloseBtn" Grid.Column="9" Content="閉じる" Background="Transparent" BorderThickness="0"
+                        CornerRadius="0" Margin="2,0,0,0" Padding="10,11,10,8" FontSize="14" Click="OnCloseClick" />
             </Grid>
         </Border>
-
-        <!-- 画面明るさ・深夜減光・超省電力用オーバーレイ（OS輝度は変更しない） -->
-        <Border x:Name="DimOverlay"
-                Grid.RowSpan="2"
-                Background="Black"
-                Opacity="0"
-                IsHitTestVisible="False" />
     </Grid>
 </Window>

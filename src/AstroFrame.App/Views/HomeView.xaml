@@ -15,16 +15,17 @@
         <Border x:Name="LeftPane" Grid.Column="0" Margin="0,0,18,0" CornerRadius="10" BorderThickness="1" BorderBrush="#334155" Background="#161B22" Padding="8">
             <Grid>
                 <Image x:Name="PhotoImage" Stretch="Uniform" Tapped="OnPhotoTapped" Visibility="Collapsed" />
+                <Border x:Name="PhotoRedFilter" Background="#B81A0000" IsHitTestVisible="False" Visibility="Collapsed" />
                 <canvas:CanvasControl x:Name="LeftCanvas" Draw="OnLeftCanvasDraw" Visibility="Collapsed" />
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Spacing="6">
-                    <TextBlock x:Name="LeftNoteText" VerticalAlignment="Center" FontSize="12" Opacity="0.8" />
+                    <TextBlock x:Name="LeftNoteText" VerticalAlignment="Center" FontSize="12" Opacity="0.8" Visibility="Collapsed" />
                     <Button x:Name="PausePhotoBtn" Content="一時停止" Click="OnPausePhotoClick" Visibility="Collapsed" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <!-- 右ペイン: 警報・時刻・月・太陽・天気・SwitchBot・電源 -->
+        <!-- 右ペイン: 警報・時刻・月・太陽・天気・SwitchBot -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12">
                 <Border x:Name="WarningBanner" Background="#822020" CornerRadius="8" Padding="12,8" Visibility="Collapsed">
@@ -34,7 +35,7 @@
                 <TextBlock x:Name="ClockText" FontSize="68" FontWeight="Bold" />
                 <TextBlock x:Name="DateLocationText" FontSize="18" Opacity="0.85" />
 
-                <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
+                <Border x:Name="MoonDivider" BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="68" />
@@ -48,14 +49,14 @@
                     </Grid>
                 </Border>
 
-                <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
+                <Border x:Name="SunDivider" BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
                     <StackPanel Spacing="3">
                         <TextBlock x:Name="SunTimesText" FontSize="14" />
                         <TextBlock x:Name="TwilightText" FontSize="13" Opacity="0.82" />
                     </StackPanel>
                 </Border>
 
-                <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
+                <Border x:Name="WeatherDivider" BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
                     <StackPanel Spacing="4">
                         <TextBlock x:Name="WeatherSummaryText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <TextBlock x:Name="WeatherDetailText" FontSize="14" Opacity="0.85" TextWrapping="Wrap" />
@@ -67,11 +68,8 @@
                     <TextBlock x:Name="SwitchBotText" FontSize="15" FontWeight="SemiBold" />
                 </Border>
 
-                <Border BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0">
-                    <StackPanel Spacing="2">
-                        <TextBlock x:Name="PowerStatusText" FontSize="14" Opacity="0.85" />
-                        <TextBlock x:Name="StatusNoteText" FontSize="12" Foreground="#F59E0B" TextWrapping="Wrap" Visibility="Collapsed" />
-                    </StackPanel>
+                <Border x:Name="StatusNoteBox" BorderThickness="0,1,0,0" BorderBrush="#334155" Padding="0,10,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="StatusNoteText" FontSize="12" Foreground="#F59E0B" TextWrapping="Wrap" />
                 </Border>
             </StackPanel>
         </ScrollViewer>
