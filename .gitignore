@@ -29,6 +29,5 @@ dist/
 
 # ビルド時に自動生成されるプレースホルダ画像
 # 正式アイコンをローカルや別途配置する場合は除外解除せず運用するか個別に管理する
-src/AstroFrame.App/Assets/*.png
 src/AstroFrame.App/Assets/*.ico
 !src/AstroFrame.App/Assets/README.md
