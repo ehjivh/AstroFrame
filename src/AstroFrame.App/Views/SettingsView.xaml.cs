@@ -26,7 +26,7 @@ public sealed partial class SettingsView : UserControl
     private sealed record WeatherAreaOption(string Code, string DisplayText);
 
     private readonly AppStateController _state = AppStateController.Instance;
-    private int _tab = 1;
+    private int _tab = 1; // 1=基本設定, 2=地点, 3=表示・連携, 4=気温履歴, 5=ヘルプ
     private bool _loading;
     private string? _latestReleaseUrl;
     private string? _lastProfileListSignature;
@@ -39,11 +39,20 @@ public sealed partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
-        PopulateCustomWeatherAreaChoices(query: null, selectedTag: AutoWeatherPresetTag);
-        PopulateFontChoices();
-        PopulateProfilesIfChanged(force: true);
-        PopulateWeatherAreaListIfChanged(force: true);
-        LoadValues();
+        _loading = true;
+        try
+        {
+            PopulateCustomWeatherAreaChoices(query: null, selectedTag: AutoWeatherPresetTag);
+            PopulateFontChoices();
+            PopulateProfilesIfChanged(force: true);
+            PopulateWeatherAreaListIfChanged(force: true);
+            LoadValuesCore();
+        }
+        finally
+        {
+            _loading = false;
+        }
+        _ = UpdateAutostartStatusAsync();
     }
 
     public void Refresh()
@@ -327,25 +336,19 @@ public sealed partial class SettingsView : UserControl
     private void PopulateProfilesIfChanged(bool force)
     {
         string sig = BuildProfileListSignature();
-        if (!force && sig == _lastProfileListSignature && ProfileCombo.Items.Count > 0)
+        if (!force && sig == _lastProfileListSignature && ProfileCombo.Items.Count > 0 && LocProfileCombo.Items.Count > 0)
         {
             return;
         }
         _lastProfileListSignature = sig;
 
-        ProfileCombo.IsDropDownOpen = false;
-        ProfileCombo.SelectedIndex = -1;
-        ProfileCombo.Items.Clear();
+        var entries = new List<(string Content, string Tag)>();
         foreach (var p in LocationProfile.Defaults)
         {
             var resolvedPreset = _state.Settings.WeatherAreaOverrides.TryGetValue(p.Id, out var ov) && ov is not null
                 ? LocationProfile.ApplyWeatherArea(p, ov.JmaClass10Code, ov.MunicipalityCode, ov.JmaTempArea)
                 : p;
-            ProfileCombo.Items.Add(new ComboBoxItem
-            {
-                Content = $"{resolvedPreset.Label}（{resolvedPreset.AreaLabel}）",
-                Tag = resolvedPreset.Id,
-            });
+            entries.Add(($"{resolvedPreset.Label}（{resolvedPreset.AreaLabel}）", resolvedPreset.Id));
         }
         foreach (var custom in _state.Settings.CustomLocations)
         {
@@ -355,32 +358,30 @@ public sealed partial class SettingsView : UserControl
                 : string.IsNullOrWhiteSpace(custom.WeatherPresetId)
                     ? $"最寄り:{resolved.AreaLabel}"
                     : resolved.AreaLabel;
-            ProfileCombo.Items.Add(new ComboBoxItem
-            {
-                Content = $"{resolved.Label}（{areaSource}）",
-                Tag = resolved.Id,
-            });
+            entries.Add(($"{resolved.Label}（{areaSource}）", resolved.Id));
         }
-    }
 
-    private void LoadValues()
-    {
-        _loading = true;
-        try
+        foreach (var combo in new[] { ProfileCombo, LocProfileCombo })
         {
-            LoadValuesCore();
+            combo.IsDropDownOpen = false;
+            combo.SelectedIndex = -1;
+            combo.Items.Clear();
+            foreach (var (content, tag) in entries)
+            {
+                combo.Items.Add(new ComboBoxItem
+                {
+                    Content = content,
+                    Tag = tag,
+                });
+            }
         }
-        finally
-        {
-            _loading = false;
-        }
-        _ = UpdateAutostartStatusAsync();
     }
 
     private void LoadValuesCore()
     {
         var s = _state.Settings;
         SelectByTag(ProfileCombo, s.ProfileId);
+        SelectByTag(LocProfileCombo, s.ProfileId);
         PopulateWeatherAreaListIfChanged(force: false);
         PopulateMunicipalitiesIfChanged(force: false);
         PopulateTempAreasIfChanged(force: false);
@@ -512,8 +513,10 @@ public sealed partial class SettingsView : UserControl
         ResetWeatherAreaBtn.Visibility = _state.HasCurrentWeatherAreaOverride() ? Visibility.Visible : Visibility.Collapsed;
         string kind = isCustom ? "カスタム地点" : "既定プリセット";
         string tempLabel = string.IsNullOrWhiteSpace(p.JmaTempArea) ? "代表地点（自動）" : p.JmaTempArea;
-        SelectedLocationInfoText.Text =
+        string summary =
             $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}（週間: {p.WeeklyLabel}）　警報: {p.Municipality}　気温: {tempLabel}　[{kind}]";
+        SelectedLocationInfoText.Text = summary;
+        LocSelectedInfoText.Text = summary;
     }
 
     private void ApplyPalette()
@@ -537,6 +540,7 @@ public sealed partial class SettingsView : UserControl
             (Tab2Btn, 2),
             (Tab3Btn, 3),
             (Tab4Btn, 4),
+            (Tab5Btn, 5),
         };
         foreach (var (btn, idx) in tabButtons)
         {
@@ -547,7 +551,7 @@ public sealed partial class SettingsView : UserControl
 
         var controlsToTint = new Control[]
         {
-            ProfileCombo, EditCustomLocationBtn, DeleteCustomLocationBtn,
+            ProfileCombo, LocProfileCombo, EditCustomLocationBtn, DeleteCustomLocationBtn,
             ResetWeatherAreaBtn, WeatherAreaSearchBox, WeatherAreaListView,
             MunicipalitySearchBox, MunicipalityCombo, TempAreaCombo,
             CustomNameBox, CustomLatBox, CustomLonBox, CustomWeatherAreaSearchBox,
@@ -624,9 +628,10 @@ public sealed partial class SettingsView : UserControl
         Page2Panel.Visibility = _tab == 2 ? Visibility.Visible : Visibility.Collapsed;
         Page3Panel.Visibility = _tab == 3 ? Visibility.Visible : Visibility.Collapsed;
         Page4Panel.Visibility = _tab == 4 ? Visibility.Visible : Visibility.Collapsed;
+        Page5Panel.Visibility = _tab == 5 ? Visibility.Visible : Visibility.Collapsed;
 
         ApplyPalette();
-        if (_tab == 3) TempHistoryCanvas.Invalidate();
+        if (_tab == 4) TempHistoryCanvas.Invalidate();
     }
 
     private void OnTabClick(object sender, RoutedEventArgs e)
@@ -641,7 +646,8 @@ public sealed partial class SettingsView : UserControl
     private void OnProfileChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading) return;
-        string? id = GetSelectedTag(ProfileCombo);
+        if (sender is not ComboBox combo) return;
+        string? id = GetSelectedTag(combo);
         if (string.IsNullOrEmpty(id)) return;
         if (string.Equals(id, _state.Settings.ProfileId, StringComparison.OrdinalIgnoreCase)) return;
 
@@ -650,16 +656,17 @@ public sealed partial class SettingsView : UserControl
             ExitCustomLocationEditMode();
         }
         _state.SwitchProfile(id);
-        SyncLocationWeatherUiAfterChange();
+        SyncLocationWeatherUiAfterChange(forceRebuildProfiles: false);
     }
 
-    private void SyncLocationWeatherUiAfterChange()
+    private void SyncLocationWeatherUiAfterChange(bool forceRebuildProfiles = true)
     {
         _loading = true;
         try
         {
-            PopulateProfilesIfChanged(force: true);
+            PopulateProfilesIfChanged(force: forceRebuildProfiles);
             SelectByTag(ProfileCombo, _state.Settings.ProfileId);
+            SelectByTag(LocProfileCombo, _state.Settings.ProfileId);
             PopulateWeatherAreaListIfChanged(force: false);
             PopulateMunicipalitiesIfChanged(force: true);
             PopulateTempAreasIfChanged(force: true);
@@ -827,7 +834,7 @@ public sealed partial class SettingsView : UserControl
     private void ExitCustomLocationEditMode()
     {
         _editingCustomLocationId = null;
-        CustomLocationFormTitle.Text = "地点を追加";
+        CustomLocationFormTitle.Text = "カスタム地点を追加";
         AddCustomLocationBtn.Content = "地点を追加して選択";
         CancelEditCustomLocationBtn.Visibility = Visibility.Collapsed;
 
@@ -1187,11 +1194,11 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void OnPage2SettingChanged(object sender, RoutedEventArgs e) => SavePage2Settings();
+    private void OnPage3SettingChanged(object sender, RoutedEventArgs e) => SavePage3Settings();
 
-    private void OnExportFormatChanged(object sender, SelectionChangedEventArgs e) => SavePage2Settings();
+    private void OnExportFormatChanged(object sender, SelectionChangedEventArgs e) => SavePage3Settings();
 
-    private void SavePage2Settings()
+    private void SavePage3Settings()
     {
         if (_loading) return;
         var s = _state.Settings;

@@ -12,7 +12,7 @@
             <ColumnDefinition Width="2*" />
         </Grid.ColumnDefinitions>
 
-        <!-- 左: 設定タブ（ヘルプを一番右へ配置・電池履歴を削除） -->
+        <!-- 左: 設定タブ（5タブ構成: 基本設定／地点／表示・連携／気温履歴／ヘルプ） -->
         <Grid Grid.Column="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -21,81 +21,20 @@
 
             <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6" Margin="0,0,0,12">
                 <Button x:Name="Tab1Btn" Content="基本設定" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="1" />
-                <Button x:Name="Tab2Btn" Content="表示・連携" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="2" />
-                <Button x:Name="Tab3Btn" Content="気温履歴" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="3" />
-                <Button x:Name="Tab4Btn" Content="ヘルプ" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="4" />
+                <Button x:Name="Tab2Btn" Content="地点" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="2" />
+                <Button x:Name="Tab3Btn" Content="表示・連携" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="3" />
+                <Button x:Name="Tab4Btn" Content="気温履歴" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="4" />
+                <Button x:Name="Tab5Btn" Content="ヘルプ" Background="Transparent" BorderThickness="0" Click="OnTabClick" Tag="5" />
             </StackPanel>
 
-            <!-- 基本設定 -->
+            <!-- 基本設定（地点は選択のみ） -->
             <ScrollViewer x:Name="Page1Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto">
                 <StackPanel Spacing="10" Padding="0,0,6,12">
                     <TextBlock Text="地点" FontWeight="SemiBold" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ComboBox x:Name="ProfileCombo" Grid.Column="0" HorizontalAlignment="Stretch" SelectionChanged="OnProfileChanged" />
-                        <Button x:Name="EditCustomLocationBtn" Grid.Column="1" Content="編集" Click="OnEditCustomLocationClick" Visibility="Collapsed" />
-                        <Button x:Name="DeleteCustomLocationBtn" Grid.Column="2" Content="削除" Click="OnDeleteCustomLocationClick" Visibility="Collapsed" />
-                    </Grid>
+                    <ComboBox x:Name="ProfileCombo" HorizontalAlignment="Stretch" SelectionChanged="OnProfileChanged" />
                     <TextBlock x:Name="SelectedLocationInfoText" FontSize="12" Opacity="0.82" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-
-                    <!-- 現在の地点の気象庁予報区（全国142予報区・オフライン検索） -->
-                    <StackPanel Spacing="6" Margin="0,4,0,2">
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="天気予報区（気象庁・全国142予報区）" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <Button x:Name="ResetWeatherAreaBtn" Grid.Column="1" Content="既定に戻す" Click="OnResetWeatherAreaClick" Visibility="Collapsed" />
-                        </Grid>
-                        <TextBox x:Name="WeatherAreaSearchBox"
-                                 PlaceholderText="都道府県・地方名・予報区名・市区町村名で絞り込み（例: 京都、近畿、那覇、十勝）"
-                                 TextChanged="OnWeatherAreaSearchChanged" />
-                        <TextBlock x:Name="WeatherAreaMatchCountText" FontSize="11" Opacity="0.72" IsTextSelectionEnabled="True" />
-                        <ListView x:Name="WeatherAreaListView"
-                                  MaxHeight="180"
-                                  SelectionMode="Single"
-                                  BorderThickness="1"
-                                  DisplayMemberPath="DisplayText"
-                                  SelectionChanged="OnWeatherAreaSelectionChanged" />
-                        <TextBlock Text="警報・注意報の対象市区町村" FontSize="13" Margin="0,4,0,0" />
-                        <TextBox x:Name="MunicipalitySearchBox"
-                                 PlaceholderText="選択中の予報区内の市区町村を絞り込み（名前・かな）"
-                                 TextChanged="OnMunicipalitySearchChanged" />
-                        <ComboBox x:Name="MunicipalityCombo" HorizontalAlignment="Stretch" SelectionChanged="OnMunicipalityChanged" />
-                        <ComboBox x:Name="TempAreaCombo" Header="気温の対象地点（予報JSON内の気温エリア）" HorizontalAlignment="Stretch" SelectionChanged="OnTempAreaChanged" />
-                        <TextBlock x:Name="TempAreaNoteText" FontSize="11" Opacity="0.72" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                    </StackPanel>
-
-                    <!-- 地点追加・編集フォーム（枠線・塗りなし） -->
-                    <StackPanel x:Name="AddLocationBox" Spacing="8" Margin="0,6,0,4">
-                        <TextBlock x:Name="CustomLocationFormTitle" Text="地点を追加" FontWeight="SemiBold" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="CustomNameBox" Header="名称" Width="160" PlaceholderText="例: 観測地A" />
-                            <TextBox x:Name="CustomLatBox" Header="緯度" Width="110" PlaceholderText="例: 35.68" />
-                            <TextBox x:Name="CustomLonBox" Header="経度" Width="110" PlaceholderText="例: 139.69" />
-                        </StackPanel>
-                        <TextBox x:Name="CustomWeatherAreaSearchBox"
-                                 Header="天気予報区（気象庁・検索で絞り込み）"
-                                 PlaceholderText="空欄で全142予報区を表示（例: 京都、近畿、那覇）"
-                                 TextChanged="OnCustomWeatherAreaSearchChanged" />
-                        <ComboBox x:Name="CustomWeatherAreaCombo" HorizontalAlignment="Stretch" SelectionChanged="OnCustomWeatherAreaChanged" />
-                        <ComboBox x:Name="CustomMunicipalityCombo"
-                                  Header="警報・注意報の対象市区町村（任意）"
-                                  HorizontalAlignment="Stretch"
-                                  Visibility="Collapsed" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="GetCurrentLocationBtn" Content="現在地を取得" Click="OnGetCurrentLocationClick" />
-                            <Button x:Name="AddCustomLocationBtn" Content="地点を追加して選択" Click="OnAddCustomLocationClick" />
-                            <Button x:Name="CancelEditCustomLocationBtn" Content="キャンセル" Click="OnCancelEditCustomLocationClick" Visibility="Collapsed" />
-                        </StackPanel>
-                        <TextBlock x:Name="CustomLocationStatusText" FontSize="12" Opacity="0.85"
-                                   TextWrapping="Wrap" IsTextSelectionEnabled="True" />
-                    </StackPanel>
+                    <TextBlock Text="※カスタム地点の追加・編集・削除・座標入力・天気予報区の設定は「地点」タブで行います。"
+                               FontSize="11" Opacity="0.65" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
                     <TextBlock Text="ホーム表示・写真" FontWeight="SemiBold" Margin="0,6,0,0" />
                     <ComboBox x:Name="HomeContentCombo" HorizontalAlignment="Stretch" SelectionChanged="OnBasicComboChanged">
@@ -156,12 +95,85 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 表示・外部連携 -->
+            <!-- 地点（追加・編集・削除・座標入力・現在地取得・予報区設定） -->
             <ScrollViewer x:Name="Page2Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <StackPanel Spacing="10" Padding="0,0,6,12">
+                    <TextBlock Text="選択中の地点" FontWeight="SemiBold" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="LocProfileCombo" Grid.Column="0" HorizontalAlignment="Stretch" SelectionChanged="OnProfileChanged" />
+                        <Button x:Name="EditCustomLocationBtn" Grid.Column="1" Content="編集" Click="OnEditCustomLocationClick" Visibility="Collapsed" />
+                        <Button x:Name="DeleteCustomLocationBtn" Grid.Column="2" Content="削除" Click="OnDeleteCustomLocationClick" Visibility="Collapsed" />
+                    </Grid>
+                    <TextBlock x:Name="LocSelectedInfoText" FontSize="12" Opacity="0.82" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
+                    <!-- 地点追加・編集フォーム（枠線・塗りなし） -->
+                    <StackPanel x:Name="AddLocationBox" Spacing="8" Margin="0,6,0,4">
+                        <TextBlock x:Name="CustomLocationFormTitle" Text="カスタム地点を追加" FontWeight="SemiBold" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="CustomNameBox" Header="名称" Width="160" PlaceholderText="例: 観測地A" />
+                            <TextBox x:Name="CustomLatBox" Header="緯度" Width="110" PlaceholderText="例: 35.68" />
+                            <TextBox x:Name="CustomLonBox" Header="経度" Width="110" PlaceholderText="例: 139.69" />
+                        </StackPanel>
+                        <TextBox x:Name="CustomWeatherAreaSearchBox"
+                                 Header="天気予報区（気象庁・検索で絞り込み）"
+                                 PlaceholderText="空欄で全142予報区を表示（例: 京都、近畿、那覇）"
+                                 TextChanged="OnCustomWeatherAreaSearchChanged" />
+                        <ComboBox x:Name="CustomWeatherAreaCombo" HorizontalAlignment="Stretch" SelectionChanged="OnCustomWeatherAreaChanged" />
+                        <ComboBox x:Name="CustomMunicipalityCombo"
+                                  Header="警報・注意報の対象市区町村（任意）"
+                                  HorizontalAlignment="Stretch"
+                                  Visibility="Collapsed" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="GetCurrentLocationBtn" Content="現在地を取得" Click="OnGetCurrentLocationClick" />
+                            <Button x:Name="AddCustomLocationBtn" Content="地点を追加して選択" Click="OnAddCustomLocationClick" />
+                            <Button x:Name="CancelEditCustomLocationBtn" Content="キャンセル" Click="OnCancelEditCustomLocationClick" Visibility="Collapsed" />
+                        </StackPanel>
+                        <TextBlock x:Name="CustomLocationStatusText" FontSize="12" Opacity="0.85"
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+
+                    <!-- 現在の地点の気象庁予報区（全国142予報区・オフライン検索） -->
+                    <StackPanel Spacing="6" Margin="0,6,0,2">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="天気予報区（気象庁・全国142予報区）" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button x:Name="ResetWeatherAreaBtn" Grid.Column="1" Content="既定に戻す" Click="OnResetWeatherAreaClick" Visibility="Collapsed" />
+                        </Grid>
+                        <TextBox x:Name="WeatherAreaSearchBox"
+                                 PlaceholderText="都道府県・地方名・予報区名・市区町村名で絞り込み（例: 京都、近畿、那覇、十勝）"
+                                 TextChanged="OnWeatherAreaSearchChanged" />
+                        <TextBlock x:Name="WeatherAreaMatchCountText" FontSize="11" Opacity="0.72" IsTextSelectionEnabled="True" />
+                        <ListView x:Name="WeatherAreaListView"
+                                  MaxHeight="180"
+                                  SelectionMode="Single"
+                                  BorderThickness="1"
+                                  DisplayMemberPath="DisplayText"
+                                  SelectionChanged="OnWeatherAreaSelectionChanged" />
+                        <TextBlock Text="警報・注意報の対象市区町村" FontSize="13" Margin="0,4,0,0" />
+                        <TextBox x:Name="MunicipalitySearchBox"
+                                 PlaceholderText="選択中の予報区内の市区町村を絞り込み（名前・かな）"
+                                 TextChanged="OnMunicipalitySearchChanged" />
+                        <ComboBox x:Name="MunicipalityCombo" HorizontalAlignment="Stretch" SelectionChanged="OnMunicipalityChanged" />
+                        <ComboBox x:Name="TempAreaCombo" Header="気温の対象地点（予報JSON内の気温エリア）" HorizontalAlignment="Stretch" SelectionChanged="OnTempAreaChanged" />
+                        <TextBlock x:Name="TempAreaNoteText" FontSize="11" Opacity="0.72" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 表示・外部連携 -->
+            <ScrollViewer x:Name="Page3Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Spacing="10" Padding="0,0,6,12">
                     <TextBlock Text="時計・エクスポート" FontWeight="SemiBold" />
-                    <CheckBox x:Name="ClockAnalogCheck" Content="時計をアナログ表示にする" Click="OnPage2SettingChanged" />
-                    <CheckBox x:Name="ShowExportButtonsCheck" Content="各画面にエクスポートボタンを表示する" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="ClockAnalogCheck" Content="時計をアナログ表示にする" Click="OnPage3SettingChanged" />
+                    <CheckBox x:Name="ShowExportButtonsCheck" Content="各画面にエクスポートボタンを表示する" Click="OnPage3SettingChanged" />
                     <ComboBox x:Name="ExportFormatCombo" Header="エクスポート形式" Width="220" SelectionChanged="OnExportFormatChanged">
                         <ComboBoxItem Content="画像（PNG）" Tag="png" />
                         <ComboBoxItem Content="PDF" Tag="pdf" />
@@ -182,25 +194,25 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <CheckBox x:Name="StarLinesCheck" Grid.Row="0" Grid.Column="0" Content="星座線" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarConstellationNamesCheck" Grid.Row="0" Grid.Column="1" Content="星座名（文字）" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarNamesCheck" Grid.Row="1" Grid.Column="0" Content="恒星名（文字）" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarShowPlanetsCheck" Grid.Row="1" Grid.Column="1" Content="惑星の表示" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarPlanetNamesCheck" Grid.Row="2" Grid.Column="0" Content="惑星名（文字）" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarSatellitesCheck" Grid.Row="2" Grid.Column="1" Content="人工衛星の表示" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarSatelliteNamesCheck" Grid.Row="3" Grid.Column="0" Content="人工衛星名（文字）" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarAircraftCheck" Grid.Row="3" Grid.Column="1" Content="飛行機の表示" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarAircraftNamesCheck" Grid.Row="4" Grid.Column="0" Content="飛行機名（文字）" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarShowIssCheck" Grid.Row="4" Grid.Column="1" Content="ISS の表示" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarShowEclipticCheck" Grid.Row="5" Grid.Column="0" Content="黄道線の表示" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="StarShowGridCheck" Grid.Row="5" Grid.Column="1" Content="グリッド（高度円・方位線）" Click="OnPage2SettingChanged" />
+                        <CheckBox x:Name="StarLinesCheck" Grid.Row="0" Grid.Column="0" Content="星座線" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarConstellationNamesCheck" Grid.Row="0" Grid.Column="1" Content="星座名（文字）" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarNamesCheck" Grid.Row="1" Grid.Column="0" Content="恒星名（文字）" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarShowPlanetsCheck" Grid.Row="1" Grid.Column="1" Content="惑星の表示" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarPlanetNamesCheck" Grid.Row="2" Grid.Column="0" Content="惑星名（文字）" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarSatellitesCheck" Grid.Row="2" Grid.Column="1" Content="人工衛星の表示" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarSatelliteNamesCheck" Grid.Row="3" Grid.Column="0" Content="人工衛星名（文字）" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarAircraftCheck" Grid.Row="3" Grid.Column="1" Content="飛行機の表示" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarAircraftNamesCheck" Grid.Row="4" Grid.Column="0" Content="飛行機名（文字）" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarShowIssCheck" Grid.Row="4" Grid.Column="1" Content="ISS の表示" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarShowEclipticCheck" Grid.Row="5" Grid.Column="0" Content="黄道線の表示" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="StarShowGridCheck" Grid.Row="5" Grid.Column="1" Content="グリッド（高度円・方位線）" Click="OnPage3SettingChanged" />
                     </Grid>
 
                     <TextBlock Text="Google カレンダー（複数登録対応）" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <CheckBox x:Name="GcalCheck" Content="Google カレンダー連携を有効にする" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="GcalCheck" Content="Google カレンダー連携を有効にする" Click="OnPage3SettingChanged" />
                     <StackPanel Margin="24,0,0,0" Spacing="6">
-                        <CheckBox x:Name="GcalRecurringCheck" Content="繰り返し予定を表示する" Click="OnPage2SettingChanged" />
-                        <CheckBox x:Name="GcalDotsCheck" Content="予定のある日に点を表示する" Click="OnPage2SettingChanged" />
+                        <CheckBox x:Name="GcalRecurringCheck" Content="繰り返し予定を表示する" Click="OnPage3SettingChanged" />
+                        <CheckBox x:Name="GcalDotsCheck" Content="予定のある日に点を表示する" Click="OnPage3SettingChanged" />
 
                         <TextBlock Text="登録済みカレンダー" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,0" />
                         <StackPanel x:Name="GcalListPanel" Spacing="6" />
@@ -215,7 +227,7 @@
                     </StackPanel>
 
                     <TextBlock Text="SwitchBot 温湿度計" FontWeight="SemiBold" Margin="0,8,0,0" />
-                    <CheckBox x:Name="SwitchBotCheck" Content="SwitchBot 連携を有効にする" Click="OnPage2SettingChanged" />
+                    <CheckBox x:Name="SwitchBotCheck" Content="SwitchBot 連携を有効にする" Click="OnPage3SettingChanged" />
                     <StackPanel Margin="24,0,0,0" Spacing="6">
                         <PasswordBox x:Name="SbTokenBox" Header="API トークン（このPCに保存）" />
                         <PasswordBox x:Name="SbSecretBox" Header="API シークレット（このPCに保存）" />
@@ -231,7 +243,7 @@
                         <TextBox x:Name="SbHomeDeviceBox" Header="ホームに表示するデバイスID（空欄で先頭）" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="SaveSbBtn" Content="SwitchBot 設定を保存" Click="OnSaveSwitchBotClick" />
-                            <Button x:Name="OpenTempHistoryBtn" Content="気温履歴グラフを開く ›" Click="OnTabClick" Tag="3" />
+                            <Button x:Name="OpenTempHistoryBtn" Content="気温履歴グラフを開く ›" Click="OnTabClick" Tag="4" />
                         </StackPanel>
                         <TextBlock x:Name="SbStatusText" FontSize="12" Opacity="0.8" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     </StackPanel>
@@ -299,7 +311,7 @@
             </ScrollViewer>
 
             <!-- 気温履歴 -->
-            <Grid x:Name="Page3Panel" Grid.Row="1" Visibility="Collapsed">
+            <Grid x:Name="Page4Panel" Grid.Row="1" Visibility="Collapsed">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -310,7 +322,7 @@
             </Grid>
 
             <!-- ヘルプ（一番右のタブ・構造化） -->
-            <ScrollViewer x:Name="Page4Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="Page5Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <StackPanel Spacing="10" Padding="0,0,6,16">
                     <TextBlock Text="1. 基本操作・ショートカット" FontSize="17" FontWeight="Bold" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule1" Height="1" />
@@ -330,12 +342,12 @@
                     <TextBlock Text="4. 主な設定項目" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule4" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• 地点: 既定9プリセットから選ぶか、名称・緯度・経度でカスタム地点を追加・編集できます。「現在地を取得」ボタンで Windows の位置情報 API から現在地を1回取得し、地点名を編集して登録できます。天気予報区はアプリ同梱の気象庁予報区カタログ（58府県予報区・142予報区・1805市区町村）からオフラインで検索・選択でき、警報対象市区町村や予報JSON内の気温対象地点も変更できます（カスタム地点の既定値は最寄りプリセット流用）。&#x0a;• フォント: Windows の日本語フォントを選択でき、アプリ全体および星図・グラフへ即時反映されます。&#x0a;• テーマ／赤色表示モード: ダーク・ライト・自動（日の出／日没）・デバイスに合わせる（既定は自動）。赤色表示モードは暗順応向けです。&#x0a;• 時間帯自動切替（既定 OFF）: ON にすると朝6〜9時＝天気、9〜17時＝ホーム、17時〜天文薄明終了＝ホーム、夜＝星図、23〜6時＝時計へ切り替わります（手動操作後30分保持）。&#x0a;• 星図の表示設定: 星座線・星座名・恒星名・惑星・惑星名・人工衛星・人工衛星名・飛行機・飛行機名・ISS・黄道線・グリッドを個別に ON/OFF でき、星図画面とホーム星図の両方へ反映されます。&#x0a;• 外部データの取得頻度（既定 15分）: 天気・警報、人工衛星（TLE）、飛行機、SwitchBot、Google カレンダーごとに設定できます。外部 API 負荷防止のため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 15分）。&#x0a;• 設定・履歴のバックアップ: 設定と履歴（気温履歴・電池履歴）を1つの JSON ファイルへエクスポート／インポートできます。認証情報や非公開 URL は含めません。&#x0a;• エクスポート: ボタンの表示／非表示と出力形式（PNG／PDF）を設定できます。" />
+                        Text="• 地点: 基本設定タブでは既定9プリセットおよび登録済みカスタム地点の選択のみを行います。カスタム地点の追加・編集・削除、座標（緯度・経度）の入力、「現在地を取得」ボタン（Windows の位置情報 API から1回取得）、天気予報区のオフライン検索・選択（58府県予報区・142予報区・1805市区町村）、選択中地点に対する予報区上書き・解除（「既定に戻す」）、警報対象市区町村・予報JSON内の気温対象地点の変更は「地点」タブで行います（カスタム地点の既定値は最寄りプリセット流用）。&#x0a;• フォント: Windows の日本語フォントを選択でき、アプリ全体および星図・グラフへ即時反映されます。&#x0a;• テーマ／赤色表示モード: ダーク・ライト・自動（日の出／日没）・デバイスに合わせる（既定は自動）。赤色表示モードは暗順応向けです。&#x0a;• 時間帯自動切替（既定 OFF）: ON にすると朝6〜9時＝天気、9〜17時＝ホーム、17時〜天文薄明終了＝ホーム、夜＝星図、23〜6時＝時計へ切り替わります（手動操作後30分保持）。&#x0a;• 星図の表示設定: 星座線・星座名・恒星名・惑星・惑星名・人工衛星・人工衛星名・飛行機・飛行機名・ISS・黄道線・グリッドを個別に ON/OFF でき、星図画面とホーム星図の両方へ反映されます。&#x0a;• 外部データの取得頻度（既定 15分）: 天気・警報、人工衛星（TLE）、飛行機、SwitchBot、Google カレンダーごとに設定できます。外部 API 負荷防止のため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 15分）。&#x0a;• 設定・履歴のバックアップ: 設定と履歴（気温履歴・電池履歴）を1つの JSON ファイルへエクスポート／インポートできます。認証情報や非公開 URL は含めません。&#x0a;• エクスポート: ボタンの表示／非表示と出力形式（PNG／PDF）を設定できます。" />
 
                     <TextBlock Text="5. 外部連携と認証情報の保存先" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule5" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットでデバイス一覧を自動取得して選択・反映できるほか、従来通りデバイス ID（1行1台: ID,表示名）の手入力も使えます。設定した取得頻度（既定15分）で取得し、7日間の気温履歴グラフを記録します。&#x0a;• 位置情報: 「現在地を取得」ボタンを押したときだけ Windows の位置情報 API から現在地を1回取得します（常時取得はしません）。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。バックアップ JSON には認証情報・非公開 URL は含めません。&#x0a;• ON にしていない外部連携では通信を行いません。" />
+                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットでデバイス一覧を自動取得して選択・反映できるほか、従来通りデバイス ID（1行1台: ID,表示名）の手入力も使えます。設定した取得頻度（既定15分）で取得し、7日間の気温履歴グラフを記録します。&#x0a;• 位置情報: 「地点」タブの「現在地を取得」ボタンを押したときだけ Windows の位置情報 API から現在地を1回取得します（常時取得はしません）。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。バックアップ JSON には認証情報・非公開 URL は含めません。&#x0a;• ON にしていない外部連携では通信を行いません。" />
 
                     <TextBlock Text="6. トラブル時の確認点" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule6" Height="1" />
