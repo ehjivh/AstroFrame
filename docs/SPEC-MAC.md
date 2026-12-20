@@ -166,7 +166,8 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
 - 未検証（この環境に .NET SDK および macOS 実機がないため）:
   - `dotnet restore` / `dotnet build` / コンパイル済みバインディングを含むビルド成功確認。
   - macOS 実機での起動、7画面切替、ショートカット動作、日本語フォント（Hiragino Sans）描画、テーマ切替、星図・月相・アナログ時計の描画、設定ファイルの保存・復元、フルスクリーン・終了確認ダイアログ。
-  - V-M01（macOS 上での Core 自己テスト実行）。
+- 検証済み（Mac 実機、2026-12-20）:
+  - V-M01: Core 自己テスト28件すべて合格（失敗0件）。
 
 ## 11. 検証項目
 
