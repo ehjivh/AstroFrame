@@ -1,8 +1,10 @@
-# AstroFrame for Windows
+# AstroFrame
 
-Windows 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
+Windows / Mac 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
 写真、時刻、カレンダー、天文情報、天気、星図を1つの画面で切り替えて表示する。
-対象は Windows 10 バージョン 1809 以降（x64）で、MSIX パッケージとして配布する。
+Windows 版は Windows 10 バージョン 1809 以降（x64）向けに MSIX パッケージとして配布し、
+Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。表示内容・設定項目は両版で同等を目標とし、
+天文計算等の共通処理（`src/AstroFrame.Core/`）を共有する。
 
 ## 画面
 
@@ -59,7 +61,9 @@ Microsoft Store での配布を予定している。
 - `src/AstroFrame.Core/`：天文計算、天気・カレンダー解析、設定モデル等（`net11.0`）
 - `src/AstroFrame.App/`：WinUI 3 + Win2D のアプリ本体（`net11.0-windows10.0.19041.0`）
 - `tests/AstroFrame.Core.Tests/`：外部 NuGet 非依存の自己テスト
+- `src/AstroFrame.Mac/`：Avalonia 12.2.1 ベースの Mac 版アプリ本体（`net11.0`）
 - `packaging/`：MSIX 生成、Store 提出用パッケージ生成、プレースホルダ画像生成のスクリプト
+- `packaging/macos/`：Mac 版のアイコン・`.app`・DMG 生成スクリプト、CI ワークフロー案、配布手順書
 
 Windows 環境（.NET 11 SDK）での実行例：
 
@@ -69,10 +73,12 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
-### Mac 版（開発中・フェーズ4 配布スクリプト整備済み）
+### Mac 版（フェーズ1〜4 実装済み、実機確認中）
 
 `src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md)、配布手順は [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照）。
-フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）およびフェーズ4（アイコン原画・`Info.plist` 更新、`.app` / DMG 生成スクリプト、ad-hoc 署名、SHA-256 チェックサム、GitHub Actions ワークフロー案、配布手順書）は静的検証済み・Mac 実機未検証。
+フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）およびフェーズ4（アイコン原画・`Info.plist` 更新、`.app` / DMG 生成スクリプト、ad-hoc 署名、SHA-256 チェックサム、GitHub Actions ワークフロー案、配布手順書）は実装・静的検証済みで、Mac 実機確認中である。
+画面切替は下部タブ、左右矢印キー、`⌘1`〜`⌘7` で行い、`⌘R` で更新、`⌃⌘F` でフルスクリーン切替、`Esc` で解除する。メニューバー（AstroFrame／表示／ウィンドウ／ヘルプ）からも操作できる。
+設定は「基本設定／地点／表示・連携／気温履歴／ヘルプ」の5タブ構成で、基本設定では地点の選択のみを行い、カスタム地点の追加・座標・天気予報区の設定は「地点」タブで行う。時計の秒表示は設定で切り替えられる。
 
 - **配布形態**：Apple Silicon（`osx-arm64`）・macOS 13 以降向けの自己完結型 `.app` を入れた DMG（`AstroFrame-<version>-macos-arm64.dmg`）を GitHub Releases で配布する予定。利用者に .NET ランタイムの導入は求めない。
 - **初回起動時の注意（Gatekeeper）**：Apple Developer Program 未加入のため ad-hoc 署名で配布する。初回起動時は警告が表示されるため、一度アプリを開こうとして警告を出した後、**「システム設定」→「プライバシーとセキュリティ」→「このまま開く」** から許可すること（macOS Sequoia 以降は右クリック→「開く」が使えない）。
