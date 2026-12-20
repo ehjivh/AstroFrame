@@ -13,11 +13,13 @@ public sealed class AnalogClockControl : Control
 {
     private DateTimeOffset _now = DateTimeOffset.Now;
     private ThemePalette _palette = ThemePalette.Dark;
+    private FontFamily _fontFamily = ThemePalette.DefaultFontFamily;
 
-    public void Update(DateTimeOffset now, ThemePalette palette)
+    public void Update(DateTimeOffset now, ThemePalette palette, FontFamily? fontFamily = null)
     {
         _now = now;
         _palette = palette;
+        _fontFamily = fontFamily ?? ThemePalette.DefaultFontFamily;
         InvalidateVisual();
     }
 
@@ -64,7 +66,7 @@ public sealed class AnalogClockControl : Control
             // 文字盤の数字（1〜12）
             double numRadius = radius * 0.77;
             double fontSize = Math.Clamp(radius * 0.14, 11.0, 34.0);
-            var typeface = new Typeface(ThemePalette.DefaultFontFamily, FontStyle.Normal, FontWeight.Bold);
+            var typeface = new Typeface(_fontFamily, FontStyle.Normal, FontWeight.Bold);
             for (int hour = 1; hour <= 12; hour++)
             {
                 double angle = (hour * 30.0 - 90.0) * Math.PI / 180.0;

@@ -69,10 +69,11 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
-### Mac 版（開発中・フェーズ1）
+### Mac 版（開発中・フェーズ2）
 
 `src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md) を参照）。
-Mac 環境（.NET SDK）での起動例（未検証）：
+フェーズ1は Mac 実機でビルド・起動確認済み、フェーズ2（天気・警報・カレンダー日別詳細・天文ISS／流星群／チートシート・黄道図／太陽系・カスタム地点／予報区カタログ／写真／フォント／星図12項目・メニューバー）は静的検証済み・Mac 実機未検証。
+Mac 環境（.NET SDK）での起動例：
 
 ```bash
 dotnet run --project src/AstroFrame.Mac

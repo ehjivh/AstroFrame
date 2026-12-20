@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using AstroFrame.Core.Astronomy;
@@ -10,6 +12,8 @@ namespace AstroFrame.Mac.Views;
 public partial class AstroView : UserControl
 {
     private readonly AppStateController _state = AppStateController.Instance;
+    private int _page = 1;
+    private string _seasonKey = ObservingCheatSheet.SeasonKeyForMonth(DateTimeOffset.Now.Month);
 
     public AstroView()
     {
@@ -29,7 +33,8 @@ public partial class AstroView : UserControl
 
         HeaderText.Text = $"{ScheduleLogic.FormatDateJa(now)}　天文情報（{profile.Label}）";
         HeaderText.Foreground = fgBrush;
-        HeaderRule.Background = fgBrush;
+        ToCheatSheetBtn.Foreground = fgBrush;
+        Page1HeaderRule.Background = fgBrush;
         MoonAgeText.Foreground = fgBrush;
         MoonPhaseDetailText.Foreground = subBrush;
         PlanetsHeaderText.Foreground = fgBrush;
@@ -39,8 +44,23 @@ public partial class AstroView : UserControl
         ColAzHead.Foreground = subBrush;
         PlanetsHeaderRule.Background = lineBrush;
         PlanetsNoteText.Foreground = subBrush;
-        Phase2DividerRule.Background = lineBrush;
-        Phase2InfoText.Foreground = faintBrush;
+        IssDividerRule.Background = lineBrush;
+        IssPassText.Foreground = fgBrush;
+        IssNoteText.Foreground = faintBrush;
+        MeteorDividerRule.Background = lineBrush;
+        MeteorHeaderText.Foreground = fgBrush;
+
+        BackToAstroBtn.Foreground = fgBrush;
+        SeasonTitleText.Foreground = fgBrush;
+        Page2HeaderRule.Background = fgBrush;
+        CsHeadName.Foreground = subBrush;
+        CsHeadKind.Foreground = subBrush;
+        CsHeadDist.Foreground = subBrush;
+        CsHeadNote.Foreground = subBrush;
+        CheatSheetSourceText.Foreground = faintBrush;
+
+        Page1Panel.IsVisible = _page == 1;
+        Page2Panel.IsVisible = _page == 2;
 
         double jdNow = AstronomyCalculator.JdFromDateTimeOffset(now);
         double midnightJd = AstronomyCalculator.JstMidnightJd(now.Year, now.Month, now.Day);
@@ -106,6 +126,114 @@ public partial class AstroView : UserControl
             row.Children.Add(c3);
             PlanetsRowsPanel.Children.Add(row);
         }
+
+        // ISS 次回可視通過
+        var pass = _state.NextIssPass;
+        if (!_state.HasIssTle)
+        {
+            IssPassText.Text = "ISS 軌道要素（TLE）未取得";
+            IssPassText.Foreground = subBrush;
+        }
+        else if (pass is null)
+        {
+            IssPassText.Text = "ISS 36時間以内に見える通過なし";
+            IssPassText.Foreground = subBrush;
+        }
+        else
+        {
+            IssPassText.Text = $"ISS {pass.StartTime:MM/dd HH:mm}〜{pass.EndTime:HH:mm}　最大高度{pass.MaxAltitudeDeg:F0}°";
+            IssPassText.Foreground = fgBrush;
+        }
+        string tleSuffix = _state.IssTleFetchedAt.HasValue
+            ? $"（TLE 取得 {_state.IssTleFetchedAt.Value.ToOffset(now.Offset):MM/dd HH:mm}{(_state.IssTleIsStale ? "・前回値" : string.Empty)}）"
+            : string.Empty;
+        IssNoteText.Text = $"時刻は数分程度ずれることがあります。{tleSuffix}";
+
+        // 流星群
+        MeteorGrid.Children.Clear();
+        MeteorGrid.RowDefinitions.Clear();
+        MeteorGrid.ColumnDefinitions.Clear();
+        MeteorGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        MeteorGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+
+        var activeShowers = MeteorShowers.GetActiveShowers(now.Month, now.Day);
+        if (activeShowers.Count == 0)
+        {
+            MeteorGrid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Auto));
+            var none = new SelectableTextBlock
+            {
+                Text = "本日、出現期間中の主な流星群はありません。",
+                FontSize = 15,
+                Foreground = subBrush,
+            };
+            Grid.SetColumnSpan(none, 2);
+            MeteorGrid.Children.Add(none);
+        }
+        else
+        {
+            int rows = (activeShowers.Count + 1) / 2;
+            for (int r = 0; r < rows; r++)
+            {
+                MeteorGrid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Auto));
+            }
+            for (int i = 0; i < activeShowers.Count; i++)
+            {
+                var s = activeShowers[i];
+                string peakTag = s.NearPeak ? "（極大期）" : string.Empty;
+                var tb = new SelectableTextBlock
+                {
+                    Text = $"{s.Name}{peakTag}　{s.PeriodText}・極大{s.PeakText}頃・ZHR {s.Zhr}・約{s.ExpectedHourlyJapan}個/時",
+                    FontSize = 15,
+                    FontWeight = s.NearPeak ? FontWeight.Bold : FontWeight.Normal,
+                    Foreground = s.NearPeak ? fgBrush : subBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                };
+                Grid.SetRow(tb, i / 2);
+                Grid.SetColumn(tb, i % 2);
+                MeteorGrid.Children.Add(tb);
+            }
+        }
+
+        // 2ページ目: 季節別観望天体チートシート
+        var season = ObservingCheatSheet.Seasons.First(s => s.Key == _seasonKey);
+        SeasonTitleText.Text = $"{season.Label}の観望天体";
+        SetSeasonButtonStyle(SeasonSpringBtn, _seasonKey == "spring", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonSummerBtn, _seasonKey == "summer", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonAutumnBtn, _seasonKey == "autumn", fgBrush, subBrush);
+        SetSeasonButtonStyle(SeasonWinterBtn, _seasonKey == "winter", fgBrush, subBrush);
+
+        CheatSheetRowsPanel.Children.Clear();
+        CheatSheetRowsPanel.Children.Add(new Border { Height = 1, Background = lineBrush });
+        foreach (var item in season.Items)
+        {
+            var row = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 10) };
+            row.ColumnDefinitions.Add(new ColumnDefinition(3, GridUnitType.Star));
+            row.ColumnDefinitions.Add(new ColumnDefinition(2, GridUnitType.Star));
+            row.ColumnDefinitions.Add(new ColumnDefinition(2, GridUnitType.Star));
+            row.ColumnDefinitions.Add(new ColumnDefinition(4, GridUnitType.Star));
+
+            var c0 = new SelectableTextBlock { Text = item.Name, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
+            var c1 = new SelectableTextBlock { Text = item.Kind, FontSize = 15, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
+            var c2 = new SelectableTextBlock { Text = item.DistanceLightYears, FontSize = 15, Foreground = fgBrush, TextWrapping = TextWrapping.Wrap };
+            var c3 = new SelectableTextBlock { Text = item.Note, FontSize = 14, Foreground = subBrush, TextWrapping = TextWrapping.Wrap };
+            Grid.SetColumn(c0, 0);
+            Grid.SetColumn(c1, 1);
+            Grid.SetColumn(c2, 2);
+            Grid.SetColumn(c3, 3);
+            row.Children.Add(c0);
+            row.Children.Add(c1);
+            row.Children.Add(c2);
+            row.Children.Add(c3);
+
+            CheatSheetRowsPanel.Children.Add(row);
+            CheatSheetRowsPanel.Children.Add(new Border { Height = 1, Background = lineBrush });
+        }
+    }
+
+    private static void SetSeasonButtonStyle(Button btn, bool active, IBrush fgBrush, IBrush subBrush)
+    {
+        btn.Foreground = active ? fgBrush : subBrush;
+        btn.FontWeight = active ? FontWeight.Bold : FontWeight.Normal;
     }
 
     private static Grid CreateKeyValueRow(string label, string value, IBrush labelBrush, IBrush valueBrush)
@@ -129,6 +257,27 @@ public partial class AstroView : UserControl
         grid.Children.Add(l);
         grid.Children.Add(v);
         return grid;
+    }
+
+    private void OnPage1Click(object? sender, RoutedEventArgs e)
+    {
+        _page = 1;
+        Refresh();
+    }
+
+    private void OnPage2Click(object? sender, RoutedEventArgs e)
+    {
+        _page = 2;
+        Refresh();
+    }
+
+    private void OnSeasonClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string key)
+        {
+            _seasonKey = key;
+            Refresh();
+        }
     }
 
     private static string FmtJd(double? jd, TimeSpan offset) =>

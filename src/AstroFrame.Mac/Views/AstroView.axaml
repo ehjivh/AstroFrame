@@ -3,58 +3,135 @@
              xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
              x:Class="AstroFrame.Mac.Views.AstroView"
              Padding="36,20,36,12">
-    <Grid RowDefinitions="Auto,Auto,*">
-        <SelectableTextBlock x:Name="HeaderText"
-                             Grid.Row="0"
-                             FontSize="26"
-                             FontWeight="Bold"
-                             HorizontalAlignment="Center"
-                             Margin="0,0,0,10" />
+    <Grid>
+        <!-- 1ページ目: 今日の天文情報 -->
+        <Grid x:Name="Page1Panel" RowDefinitions="Auto,Auto,*" IsVisible="True">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                <SelectableTextBlock x:Name="HeaderText"
+                                     Grid.Column="0"
+                                     FontSize="26"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     TextAlignment="Center" />
+                <Button x:Name="ToCheatSheetBtn"
+                        Grid.Column="1"
+                        Content="天体情報 ›"
+                        FontSize="15"
+                        FontWeight="Bold"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        VerticalAlignment="Center"
+                        Click="OnPage2Click"
+                        ToolTip.Tip="季節別観望天体チートシートへ切替"
+                        AutomationProperties.Name="季節別観望天体チートシートを表示" />
+            </Grid>
 
-        <Border x:Name="HeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,18" />
+            <Border x:Name="Page1HeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,18" />
 
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="18">
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="44">
-                    <!-- 左カラム: 月と太陽・暦 -->
-                    <StackPanel Grid.Column="0" Spacing="10">
-                        <Grid ColumnDefinitions="96,*" Margin="0,0,0,6">
-                            <controls:MoonPhaseControl x:Name="MoonCanvas"
-                                                       Grid.Column="0"
-                                                       Width="80"
-                                                       Height="80" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                                <SelectableTextBlock x:Name="MoonAgeText" FontSize="24" FontWeight="Bold" />
-                                <SelectableTextBlock x:Name="MoonPhaseDetailText" FontSize="16" />
-                            </StackPanel>
-                        </Grid>
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="18">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="44">
+                        <!-- 左カラム: 月と太陽・暦 -->
+                        <StackPanel Grid.Column="0" Spacing="10">
+                            <Grid ColumnDefinitions="96,*" Margin="0,0,0,6">
+                                <controls:MoonPhaseControl x:Name="MoonCanvas"
+                                                           Grid.Column="0"
+                                                           Width="80"
+                                                           Height="80" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                    <SelectableTextBlock x:Name="MoonAgeText" FontSize="24" FontWeight="Bold" />
+                                    <SelectableTextBlock x:Name="MoonPhaseDetailText" FontSize="16" />
+                                </StackPanel>
+                            </Grid>
 
-                        <StackPanel x:Name="MoonSunRows" Spacing="8" />
+                            <StackPanel x:Name="MoonSunRows" Spacing="8" />
+                        </StackPanel>
+
+                        <!-- 右カラム: 惑星表・ISS 可視通過 -->
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <TextBlock x:Name="PlanetsHeaderText" Text="惑星（現在）" FontSize="20" FontWeight="Bold" />
+
+                            <Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="8" Margin="0,2">
+                                <TextBlock x:Name="ColPlanetHead" Grid.Column="0" Text="惑星" FontSize="13" />
+                                <TextBlock x:Name="ColMagHead" Grid.Column="1" Text="明るさ" FontSize="13" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="ColAltHead" Grid.Column="2" Text="高度" FontSize="13" HorizontalAlignment="Right" />
+                                <TextBlock x:Name="ColAzHead" Grid.Column="3" Text="方角" FontSize="13" HorizontalAlignment="Right" />
+                            </Grid>
+
+                            <Border x:Name="PlanetsHeaderRule" Height="2" />
+                            <StackPanel x:Name="PlanetsRowsPanel" Spacing="6" Margin="0,4,0,0" />
+                            <TextBlock x:Name="PlanetsNoteText" Text="高度が負の惑星は地平線下" FontSize="13" Margin="0,4,0,0" />
+
+                            <Border x:Name="IssDividerRule" Height="1" Margin="0,12,0,4" />
+                            <SelectableTextBlock x:Name="IssPassText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="IssNoteText"
+                                                 Text="時刻は数分程度ずれることがあります。"
+                                                 FontSize="12"
+                                                 TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 下部: 主な流星群 -->
+                    <StackPanel Spacing="10">
+                        <Border x:Name="MeteorDividerRule" Height="2" />
+                        <TextBlock x:Name="MeteorHeaderText" Text="主な流星群" FontSize="20" FontWeight="Bold" />
+                        <Grid x:Name="MeteorGrid" ColumnSpacing="28" RowSpacing="6" />
                     </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
-                    <!-- 右カラム: 惑星表 -->
-                    <StackPanel Grid.Column="1" Spacing="8">
-                        <TextBlock x:Name="PlanetsHeaderText" Text="惑星（現在）" FontSize="20" FontWeight="Bold" />
+        <!-- 2ページ目: 季節別観望天体チートシート -->
+        <Grid x:Name="Page2Panel" RowDefinitions="Auto,Auto,Auto,*,Auto" IsVisible="False">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                <Button x:Name="BackToAstroBtn"
+                        Grid.Column="0"
+                        Content="‹ 天文情報"
+                        FontSize="15"
+                        FontWeight="Bold"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnPage1Click"
+                        ToolTip.Tip="天文情報1ページ目へ戻る"
+                        AutomationProperties.Name="天文情報1ページ目へ戻る" />
+                <SelectableTextBlock x:Name="SeasonTitleText"
+                                     Grid.Column="1"
+                                     FontSize="22"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button x:Name="SeasonSpringBtn" Content="春" Background="Transparent" BorderThickness="0" Click="OnSeasonClick" Tag="spring"
+                            ToolTip.Tip="春の観望天体" AutomationProperties.Name="春の観望天体" />
+                    <Button x:Name="SeasonSummerBtn" Content="夏" Background="Transparent" BorderThickness="0" Click="OnSeasonClick" Tag="summer"
+                            ToolTip.Tip="夏の観望天体" AutomationProperties.Name="夏の観望天体" />
+                    <Button x:Name="SeasonAutumnBtn" Content="秋" Background="Transparent" BorderThickness="0" Click="OnSeasonClick" Tag="autumn"
+                            ToolTip.Tip="秋の観望天体" AutomationProperties.Name="秋の観望天体" />
+                    <Button x:Name="SeasonWinterBtn" Content="冬" Background="Transparent" BorderThickness="0" Click="OnSeasonClick" Tag="winter"
+                            ToolTip.Tip="冬の観望天体" AutomationProperties.Name="冬の観望天体" />
+                </StackPanel>
+            </Grid>
 
-                        <Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="8" Margin="0,2,0,2">
-                            <TextBlock x:Name="ColPlanetHead" Grid.Column="0" Text="惑星" FontSize="13" />
-                            <TextBlock x:Name="ColMagHead" Grid.Column="1" Text="明るさ" FontSize="13" HorizontalAlignment="Right" />
-                            <TextBlock x:Name="ColAltHead" Grid.Column="2" Text="高度" FontSize="13" HorizontalAlignment="Right" />
-                            <TextBlock x:Name="ColAzHead" Grid.Column="3" Text="方角" FontSize="13" HorizontalAlignment="Right" />
-                        </Grid>
+            <Border x:Name="Page2HeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,10" />
 
-                        <Border x:Name="PlanetsHeaderRule" Height="2" />
-                        <StackPanel x:Name="PlanetsRowsPanel" Spacing="6" Margin="0,4,0,0" />
-                        <TextBlock x:Name="PlanetsNoteText" Text="高度が負の惑星は地平線下" FontSize="13" Margin="0,4,0,0" />
+            <Grid Grid.Row="2" ColumnDefinitions="3*,2*,2*,4*" ColumnSpacing="16" Margin="0,0,0,8">
+                <TextBlock x:Name="CsHeadName" Grid.Column="0" Text="天体" FontSize="14" />
+                <TextBlock x:Name="CsHeadKind" Grid.Column="1" Text="種類" FontSize="14" />
+                <TextBlock x:Name="CsHeadDist" Grid.Column="2" Text="距離（光年）" FontSize="14" />
+                <TextBlock x:Name="CsHeadNote" Grid.Column="3" Text="備考" FontSize="14" />
+            </Grid>
 
-                        <Border x:Name="Phase2DividerRule" Height="1" Margin="0,12,0,4" />
-                        <SelectableTextBlock x:Name="Phase2InfoText"
-                                             Text="ISS 可視通過・主な流星群・季節別観望天体チートシート・エクスポートはフェーズ2以降で実装予定です。"
-                                             FontSize="13"
-                                             TextWrapping="Wrap" />
-                    </StackPanel>
-                </Grid>
-            </StackPanel>
-        </ScrollViewer>
+            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="CheatSheetRowsPanel" Spacing="0" />
+            </ScrollViewer>
+
+            <SelectableTextBlock x:Name="CheatSheetSourceText"
+                                 Grid.Row="4"
+                                 Text="出典：公開カタログの概算値（デネブ・ベテルギウス・ガーネットスターおよび銀河の距離には大きな不確かさがあります）。"
+                                 FontSize="12"
+                                 TextWrapping="Wrap"
+                                 Margin="0,10,0,0" />
+        </Grid>
     </Grid>
 </UserControl>

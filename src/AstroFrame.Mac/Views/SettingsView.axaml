@@ -1,68 +1,395 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="AstroFrame.Mac.Views.SettingsView"
-             Padding="28,18,28,12">
+             Padding="24,16,24,12">
     <Grid ColumnDefinitions="3*,Auto,2*">
-        <!-- 左カラム: フェーズ1設定項目 -->
-        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="14" Margin="0,0,10,16">
-                <TextBlock x:Name="TitleText" Text="設定" FontSize="24" FontWeight="Bold" />
-                <Border x:Name="TitleRule" Height="2" />
-
-                <!-- 地点プリセット9件 -->
-                <StackPanel Spacing="6">
-                    <TextBlock x:Name="LocationSectionText" Text="地点（既定9プリセット）" FontSize="16" FontWeight="Bold" />
-                    <ComboBox x:Name="ProfileCombo"
-                              HorizontalAlignment="Stretch"
-                              SelectionChanged="OnProfileChanged" />
-                    <SelectableTextBlock x:Name="LocationDetailText"
-                                         FontSize="12"
-                                         TextWrapping="Wrap" />
-                </StackPanel>
-
-                <Border x:Name="Rule1" Height="1" />
-
-                <!-- テーマ -->
-                <StackPanel Spacing="6">
-                    <TextBlock x:Name="ThemeSectionText" Text="表示テーマ" FontSize="16" FontWeight="Bold" />
-                    <ComboBox x:Name="ThemeCombo"
-                              HorizontalAlignment="Stretch"
-                              SelectionChanged="OnThemeChanged">
-                        <ComboBoxItem Content="ダーク" Tag="dark" />
-                        <ComboBoxItem Content="ライト" Tag="light" />
-                        <ComboBoxItem Content="自動（日の出後はライト・日没後はダーク）" Tag="auto" />
-                        <ComboBoxItem Content="システムに合わせる" Tag="system" />
-                    </ComboBox>
-                    <CheckBox x:Name="RedModeCheck"
-                              Content="赤色表示モード（暗順応用）"
-                              Click="OnRedModeClick" />
-                </StackPanel>
-
-                <Border x:Name="Rule2" Height="1" />
-
-                <!-- 起動・ウィンドウ -->
-                <StackPanel Spacing="6">
-                    <TextBlock x:Name="WindowSectionText" Text="表示動作" FontSize="16" FontWeight="Bold" />
-                    <CheckBox x:Name="StartFullScreenCheck"
-                              Content="起動時にフルスクリーンで開く"
-                              Click="OnStartFullScreenClick" />
-                </StackPanel>
-
-                <Border x:Name="Rule3" Height="1" />
-
-                <!-- フェーズ2以降の未実装項目 -->
-                <StackPanel Spacing="6">
-                    <TextBlock x:Name="Phase2SectionText" Text="フェーズ2以降で実装予定の項目" FontSize="16" FontWeight="Bold" />
-                    <SelectableTextBlock x:Name="Phase2ListText"
-                                         FontSize="13"
-                                         TextWrapping="Wrap"
-                                         Text="• カスタム地点・気象庁予報区カタログ検索・現在地取得（CoreLocation）&#x0a;• ホーム表示切替（写真フォルダ指定・送り間隔・太陽系）&#x0a;• 日本語フォント選択・星図12項目レイヤー個別設定&#x0a;• Google カレンダー連携・SwitchBot 連携・気温履歴グラフ&#x0a;• 外部データ取得頻度・時間帯自動切替・新規警報割り込み&#x0a;• バックアップ JSON エクスポート／インポート・PNG/PDF エクスポート&#x0a;• ログイン時起動（SMAppService）・スリープ抑止・アップデート確認" />
-                </StackPanel>
+        <!-- 左カラム: 3タブ（基本設定 / 表示・取得頻度 / ヘルプ） -->
+        <Grid Grid.Column="0" RowDefinitions="Auto,Auto,*">
+            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                <Button x:Name="Tab1Btn"
+                        Content="基本設定"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnTabClick"
+                        Tag="1"
+                        ToolTip.Tip="地点・写真・テーマ・フォント"
+                        AutomationProperties.Name="基本設定タブ" />
+                <Button x:Name="Tab2Btn"
+                        Content="表示・取得頻度"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnTabClick"
+                        Tag="2"
+                        ToolTip.Tip="星図表示設定12項目・外部データ取得頻度"
+                        AutomationProperties.Name="表示・取得頻度タブ" />
+                <Button x:Name="Tab3Btn"
+                        Content="ヘルプ"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="8,4"
+                        Click="OnTabClick"
+                        Tag="3"
+                        ToolTip.Tip="操作ガイド・算出根拠・データ出典"
+                        AutomationProperties.Name="ヘルプタブ" />
             </StackPanel>
-        </ScrollViewer>
+
+            <Border x:Name="TabRule" Grid.Row="1" Height="2" Margin="0,0,0,12" />
+
+            <!-- タブ1: 基本設定 -->
+            <ScrollViewer x:Name="Page1Panel" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="True">
+                <StackPanel Spacing="12" Margin="0,0,10,16">
+                    <!-- 地点選択 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="LocationSectionText" Text="地点" FontSize="16" FontWeight="Bold" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <ComboBox x:Name="ProfileCombo"
+                                      Grid.Column="0"
+                                      HorizontalAlignment="Stretch"
+                                      SelectionChanged="OnProfileChanged"
+                                      AutomationProperties.Name="観測地点を選択" />
+                            <Button x:Name="EditCustomLocationBtn"
+                                    Grid.Column="1"
+                                    Content="編集"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    IsVisible="False"
+                                    Click="OnEditCustomLocationClick"
+                                    ToolTip.Tip="選択中のカスタム地点を編集"
+                                    AutomationProperties.Name="カスタム地点を編集" />
+                            <Button x:Name="DeleteCustomLocationBtn"
+                                    Grid.Column="2"
+                                    Content="削除"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    IsVisible="False"
+                                    Click="OnDeleteCustomLocationClick"
+                                    ToolTip.Tip="選択中のカスタム地点を削除"
+                                    AutomationProperties.Name="カスタム地点を削除" />
+                        </Grid>
+                        <SelectableTextBlock x:Name="SelectedLocationInfoText"
+                                             FontSize="12"
+                                             TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border x:Name="RuleLoc1" Height="1" />
+
+                    <!-- 気象庁予報区カタログ（全国142予報区・オフライン検索） -->
+                    <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBlock x:Name="AreaCatalogSectionText"
+                                       Grid.Column="0"
+                                       Text="天気予報区（気象庁・全国142予報区）"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="ResetWeatherAreaBtn"
+                                    Grid.Column="1"
+                                    Content="既定に戻す"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,4"
+                                    IsVisible="False"
+                                    Click="OnResetWeatherAreaClick"
+                                    ToolTip.Tip="予報区上書きを解除して既定値に戻す"
+                                    AutomationProperties.Name="予報区を既定に戻す" />
+                        </Grid>
+                        <TextBox x:Name="WeatherAreaSearchBox"
+                                 PlaceholderText="都道府県・地方名・予報区名・市区町村名で絞り込み（例: 京都、近畿、那覇、十勝）"
+                                 TextChanged="OnWeatherAreaSearchChanged"
+                                 AutomationProperties.Name="天気予報区を検索" />
+                        <SelectableTextBlock x:Name="WeatherAreaMatchCountText" FontSize="11" />
+                        <ListBox x:Name="WeatherAreaListBox"
+                                 MaxHeight="170"
+                                 BorderThickness="1"
+                                 SelectionChanged="OnWeatherAreaSelectionChanged"
+                                 AutomationProperties.Name="天気予報区一覧" />
+
+                        <TextBlock x:Name="MunicipalityLabelText" Text="警報・注意報の対象市区町村" FontSize="13" Margin="0,4,0,0" />
+                        <TextBox x:Name="MunicipalitySearchBox"
+                                 PlaceholderText="選択中の予報区内の市区町村を絞り込み（名前・かな）"
+                                 TextChanged="OnMunicipalitySearchChanged"
+                                 AutomationProperties.Name="警報対象市区町村を検索" />
+                        <ComboBox x:Name="MunicipalityCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnMunicipalityChanged"
+                                  AutomationProperties.Name="警報対象市区町村を選択" />
+
+                        <TextBlock x:Name="TempAreaLabelText" Text="気温の対象地点（予報JSON内の気温エリア）" FontSize="13" Margin="0,4,0,0" />
+                        <ComboBox x:Name="TempAreaCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnTempAreaChanged"
+                                  AutomationProperties.Name="気温の対象地点を選択" />
+                        <SelectableTextBlock x:Name="TempAreaNoteText" FontSize="11" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border x:Name="RuleLoc2" Height="1" />
+
+                    <!-- カスタム地点の追加・編集フォーム -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="CustomLocationFormTitle" Text="カスタム地点を追加" FontSize="15" FontWeight="Bold" />
+                        <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
+                            <StackPanel Grid.Column="0" Spacing="3">
+                                <TextBlock x:Name="CustomNameLabel" Text="名称" FontSize="12" />
+                                <TextBox x:Name="CustomNameBox" PlaceholderText="例: 観測地A" AutomationProperties.Name="カスタム地点名" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="3">
+                                <TextBlock x:Name="CustomLatLabel" Text="緯度" FontSize="12" />
+                                <TextBox x:Name="CustomLatBox" PlaceholderText="例: 35.68" AutomationProperties.Name="緯度" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="3">
+                                <TextBlock x:Name="CustomLonLabel" Text="経度" FontSize="12" />
+                                <TextBox x:Name="CustomLonBox" PlaceholderText="例: 139.69" AutomationProperties.Name="経度" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock x:Name="CustomAreaLabel" Text="天気予報区（気象庁・検索で絞り込み）" FontSize="12" />
+                        <TextBox x:Name="CustomWeatherAreaSearchBox"
+                                 PlaceholderText="空欄で全142予報区を表示（例: 京都、近畿、那覇）"
+                                 TextChanged="OnCustomWeatherAreaSearchChanged"
+                                 AutomationProperties.Name="カスタム地点の予報区を検索" />
+                        <ComboBox x:Name="CustomWeatherAreaCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnCustomWeatherAreaChanged"
+                                  AutomationProperties.Name="カスタム地点の予報区を選択" />
+                        <StackPanel x:Name="CustomMunicipalityPanel" Spacing="3" IsVisible="False">
+                            <TextBlock x:Name="CustomMunLabel" Text="警報・注意報の対象市区町村（任意）" FontSize="12" />
+                            <ComboBox x:Name="CustomMunicipalityCombo"
+                                      HorizontalAlignment="Stretch"
+                                      AutomationProperties.Name="カスタム地点の警報対象市区町村" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="AddCustomLocationBtn"
+                                    Content="地点を追加して選択"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="12,6"
+                                    Click="OnAddCustomLocationClick"
+                                    ToolTip.Tip="入力内容でカスタム地点を保存"
+                                    AutomationProperties.Name="カスタム地点を追加して選択" />
+                            <Button x:Name="CancelEditCustomLocationBtn"
+                                    Content="キャンセル"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="12,6"
+                                    IsVisible="False"
+                                    Click="OnCancelEditCustomLocationClick"
+                                    ToolTip.Tip="編集を中止"
+                                    AutomationProperties.Name="編集をキャンセル" />
+                        </StackPanel>
+                        <SelectableTextBlock x:Name="CustomLocationStatusText" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border x:Name="RulePhoto" Height="1" />
+
+                    <!-- ホーム表示・写真 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="PhotoSectionText" Text="ホーム表示・写真" FontSize="16" FontWeight="Bold" />
+                        <ComboBox x:Name="HomeContentCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnBasicComboChanged"
+                                  AutomationProperties.Name="ホーム左ペインの表示内容">
+                            <ComboBoxItem Content="写真" Tag="photo" />
+                            <ComboBoxItem Content="星図" Tag="star" />
+                            <ComboBoxItem Content="太陽系" Tag="solar" />
+                        </ComboBox>
+
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6" Margin="12,2,0,0">
+                            <TextBox x:Name="PhotoDirBox"
+                                     Grid.Column="0"
+                                     PlaceholderText="写真フォルダ未指定（空なら星図を表示）"
+                                     AutomationProperties.Name="写真フォルダのパス" />
+                            <Button x:Name="PickPhotoDirBtn"
+                                    Grid.Column="1"
+                                    Content="フォルダを選択…"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    Click="OnPickPhotoDirClick"
+                                    ToolTip.Tip="写真フォルダをダイアログで選択"
+                                    AutomationProperties.Name="写真フォルダを選択" />
+                            <Button x:Name="SavePhotoDirBtn"
+                                    Grid.Column="2"
+                                    Content="保存"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    Click="OnSavePhotoDirClick"
+                                    ToolTip.Tip="入力したフォルダを保存"
+                                    AutomationProperties.Name="写真フォルダを保存" />
+                            <Button x:Name="ClearPhotoDirBtn"
+                                    Grid.Column="3"
+                                    Content="クリア"
+                                    CornerRadius="4"
+                                    BorderThickness="1"
+                                    Padding="10,6"
+                                    Click="OnClearPhotoDirClick"
+                                    ToolTip.Tip="写真フォルダの指定を解除"
+                                    AutomationProperties.Name="写真フォルダをクリア" />
+                        </Grid>
+
+                        <SelectableTextBlock x:Name="PhotoStatusText"
+                                             Margin="12,0,0,0"
+                                             FontSize="12"
+                                             TextWrapping="Wrap" />
+
+                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="12,2,0,0">
+                            <TextBlock x:Name="PhotoIntervalLabel" Text="写真送り間隔" VerticalAlignment="Center" FontSize="13" />
+                            <ComboBox x:Name="PhotoIntervalCombo"
+                                      Width="130"
+                                      SelectionChanged="OnBasicComboChanged"
+                                      AutomationProperties.Name="写真送り間隔">
+                                <ComboBoxItem Content="1分" Tag="60" />
+                                <ComboBoxItem Content="5分" Tag="300" />
+                                <ComboBoxItem Content="10分" Tag="600" />
+                                <ComboBoxItem Content="30分" Tag="1800" />
+                            </ComboBox>
+                            <CheckBox x:Name="PhotoPausedCheck"
+                                      Content="写真送りを一時停止"
+                                      Click="OnBasicCheckClick"
+                                      VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Border x:Name="RuleTheme" Height="1" />
+
+                    <!-- テーマ・フォント・表示動作 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="ThemeSectionText" Text="表示テーマ・フォント・動作" FontSize="16" FontWeight="Bold" />
+                        <ComboBox x:Name="ThemeCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnBasicComboChanged"
+                                  AutomationProperties.Name="表示テーマ">
+                            <ComboBoxItem Content="ダーク" Tag="dark" />
+                            <ComboBoxItem Content="ライト" Tag="light" />
+                            <ComboBoxItem Content="自動（日の出後はライト・日没後はダーク）" Tag="auto" />
+                            <ComboBoxItem Content="システムに合わせる" Tag="system" />
+                        </ComboBox>
+
+                        <TextBlock x:Name="FontLabelText" Text="フォント（アプリ全体・星図・時計へ即時反映）" FontSize="13" Margin="0,4,0,0" />
+                        <ComboBox x:Name="FontCombo"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnFontChanged"
+                                  AutomationProperties.Name="表示フォント" />
+
+                        <CheckBox x:Name="RedModeCheck" Content="赤色表示モード（暗順応用）" Click="OnBasicCheckClick" />
+                        <CheckBox x:Name="ClockAnalogCheck" Content="時計をアナログ表示にする" Click="OnBasicCheckClick" />
+                        <CheckBox x:Name="StartFullScreenCheck" Content="起動時にフルスクリーンで開く" Click="OnBasicCheckClick" />
+                        <CheckBox x:Name="AutoSwitchCheck" Content="時間帯による自動切替（手動切替後は30分保持）" Click="OnBasicCheckClick" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- タブ2: 星図表示設定・取得頻度 -->
+            <ScrollViewer x:Name="Page2Panel" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+                <StackPanel Spacing="12" Margin="0,0,10,16">
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="StarSectionText" Text="星図の表示設定（ホームと星図の両方へ反映）" FontSize="16" FontWeight="Bold" />
+                        <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="4">
+                            <CheckBox x:Name="StarLinesCheck" Grid.Row="0" Grid.Column="0" Content="星座線" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarConstellationNamesCheck" Grid.Row="0" Grid.Column="1" Content="星座名（文字）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarNamesCheck" Grid.Row="1" Grid.Column="0" Content="恒星名（文字）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarShowPlanetsCheck" Grid.Row="1" Grid.Column="1" Content="惑星の表示" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarPlanetNamesCheck" Grid.Row="2" Grid.Column="0" Content="惑星名（文字）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarSatellitesCheck" Grid.Row="2" Grid.Column="1" Content="人工衛星の表示（フェーズ3）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarSatelliteNamesCheck" Grid.Row="3" Grid.Column="0" Content="人工衛星名（フェーズ3）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarAircraftCheck" Grid.Row="3" Grid.Column="1" Content="飛行機の表示（フェーズ3）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarAircraftNamesCheck" Grid.Row="4" Grid.Column="0" Content="飛行機名（フェーズ3）" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarShowIssCheck" Grid.Row="4" Grid.Column="1" Content="ISS の表示" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarShowEclipticCheck" Grid.Row="5" Grid.Column="0" Content="黄道線の表示" Click="OnStarSettingChanged" />
+                            <CheckBox x:Name="StarShowGridCheck" Grid.Row="5" Grid.Column="1" Content="グリッド（高度円・方位線）" Click="OnStarSettingChanged" />
+                        </Grid>
+                    </StackPanel>
+
+                    <Border x:Name="RuleFreq" Height="1" />
+
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="FreqSectionText" Text="外部データの取得頻度（既定 15分）" FontSize="16" FontWeight="Bold" />
+                        <SelectableTextBlock x:Name="FreqNoteText"
+                                             FontSize="12"
+                                             TextWrapping="Wrap"
+                                             Text="※外部 API への負荷を防ぐため下限を設けています（天気・警報 5分／人工衛星 TLE 15分）。飛行機・SwitchBot・Google カレンダーはフェーズ3で実装予定のため項目を非表示にしています。" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,4,0,0">
+                            <StackPanel Grid.Column="0" Spacing="4">
+                                <TextBlock x:Name="WeatherIntervalLabel" Text="天気・警報（下限 5分）" FontSize="13" />
+                                <ComboBox x:Name="WeatherIntervalCombo"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnRefreshIntervalChanged"
+                                          AutomationProperties.Name="天気と警報の取得頻度">
+                                    <ComboBoxItem Content="5分" Tag="5" />
+                                    <ComboBoxItem Content="10分" Tag="10" />
+                                    <ComboBoxItem Content="15分（標準）" Tag="15" />
+                                    <ComboBoxItem Content="30分" Tag="30" />
+                                    <ComboBoxItem Content="60分" Tag="60" />
+                                    <ComboBoxItem Content="120分" Tag="120" />
+                                    <ComboBoxItem Content="180分" Tag="180" />
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock x:Name="SatelliteIntervalLabel" Text="人工衛星・ISS TLE（下限 15分）" FontSize="13" />
+                                <ComboBox x:Name="SatelliteIntervalCombo"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnRefreshIntervalChanged"
+                                          AutomationProperties.Name="人工衛星TLEの取得頻度">
+                                    <ComboBoxItem Content="15分（標準）" Tag="15" />
+                                    <ComboBoxItem Content="30分" Tag="30" />
+                                    <ComboBoxItem Content="60分" Tag="60" />
+                                    <ComboBoxItem Content="180分" Tag="180" />
+                                    <ComboBoxItem Content="360分" Tag="360" />
+                                    <ComboBoxItem Content="720分（12時間）" Tag="720" />
+                                </ComboBox>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+
+                    <Border x:Name="RulePhase3" Height="1" />
+
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="Phase3SectionText" Text="フェーズ3で実装予定の項目" FontSize="15" FontWeight="Bold" />
+                        <SelectableTextBlock x:Name="Phase3ListText"
+                                             FontSize="13"
+                                             TextWrapping="Wrap"
+                                             LineHeight="22"
+                                             Text="• SwitchBot 連携・気温履歴グラフ（認証情報はキーチェーン保存）&#x0a;• Google カレンダー連携（カレンダー予定統合表示）&#x0a;• 人工衛星・飛行機レイヤー（adsb.fi / adsbdb.com）&#x0a;• PNG / PDF エクスポート・バックアップ JSON エクスポート／インポート&#x0a;• 現在地取得（CoreLocation）・ログイン時起動（SMAppService）&#x0a;• スリープ抑止・アップデート確認" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- タブ3: ヘルプ -->
+            <ScrollViewer x:Name="Page3Panel" Grid.Row="2" VerticalScrollBarVisibility="Auto" IsVisible="False">
+                <StackPanel Spacing="10" Margin="0,0,10,16">
+                    <TextBlock x:Name="HelpH1" Text="1. 基本操作・ショートカット" FontSize="17" FontWeight="Bold" />
+                    <Border x:Name="HelpRule1" Height="1" />
+                    <SelectableTextBlock x:Name="HelpB1" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                         Text="• 下部のタブ、左右矢印キー、⌘1〜⌘7 で7画面を切り替えます。&#x0a;• ⌘R: 手動更新 ／ ⌃⌘F: フルスクリーン切替 ／ Esc: フルスクリーン解除 ／ ⌘Q: 終了。&#x0a;• メニューバー（AstroFrame／表示／ウィンドウ／ヘルプ）からも操作できます。&#x0a;• 主要なテキストは選択してコピー（⌘C）できます。" />
+
+                    <TextBlock x:Name="HelpH2" Text="2. 画面ごとの機能" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" />
+                    <Border x:Name="HelpRule2" Height="1" />
+                    <SelectableTextBlock x:Name="HelpB2" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                         Text="• ホーム: 左に写真／星図／太陽系、右に時刻・月・日の出入り・今日の天気・警報を表示します。写真フォルダが見つからない場合は星図へフォールバックします。&#x0a;• カレンダー: 日をクリックすると月図・旧暦・二十四節気（当日のみ）・流星群・おすすめ観望時間・該当日の天気を確認できます。&#x0a;• 時計: 画面クリックでデジタル／アナログ（1〜12の数字付き）を切り替えます。&#x0a;• 天文: 1ページ目は月・太陽・惑星・ISS可視通過・流星群、2ページ目は季節別観望天体チートシートです。&#x0a;• 天気: 気象庁の予報を「今日＋時系列」「明日」「週間予報（7列）」の順に表示し、警報・注意報も表示します。&#x0a;• 星図: 「今の空」「黄道図」「太陽系」を切替可能（人工衛星・飛行機はフェーズ3）。" />
+
+                    <TextBlock x:Name="HelpH3" Text="3. 自動動作とデータ保存先" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" />
+                    <Border x:Name="HelpRule3" Height="1" />
+                    <SelectableTextBlock x:Name="HelpB3" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                         Text="• 時間帯自動切替（既定 OFF）: 6〜9時＝天気、9〜17時＝ホーム、17時〜天文薄明終了＝ホーム、夜＝星図、23〜6時＝時計（手動操作後30分保持）。&#x0a;• 新規警報割り込み: 新規の警報・注意報を検出したらホームへ戻して表示します（地点切替時・設定画面表示中は誤遷移しません）。&#x0a;• 焼き付き防止: 30分ごとに表示位置を0〜1pxだけ巡回シフトします。&#x0a;• 保存先: 設定・キャッシュ・ログは ~/Library/Application Support/AstroFrame/ 配下に保存します。写真はアプリ内へコピーしません。" />
+
+                    <TextBlock x:Name="HelpH4" Text="4. おすすめ観望時間の算出根拠" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" />
+                    <Border x:Name="HelpRule4" Height="1" />
+                    <SelectableTextBlock x:Name="HelpB4" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                         Text="• 当日17:00〜翌08:00（JST）を10分刻みで、太陽高度による暗さスコアから月明かり（月の高度×輝面比）を減点して採点します。&#x0a;• 天気（雲量・降水・視程・光害）は考慮しておりません。" />
+
+                    <TextBlock x:Name="HelpH5" Text="5. データ出典" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" />
+                    <Border x:Name="HelpRule5" Height="1" />
+                    <SelectableTextBlock x:Name="HelpB5" FontSize="13" LineHeight="21" TextWrapping="Wrap"
+                                         Text="• 天気・警報・予報区カタログ: 気象庁（公共データ利用規約（第1.0版））。予報区一覧（58府県予報区・142予報区・1805市区町村）は 2026-12-20 取得データを同梱。&#x0a;• 軌道要素（ISS）: CelesTrak。近似計算（Kepler＋J2永年項）のため時刻は数分程度ずれることがあります。&#x0a;• 流星群: 国立天文台 ／ IMO データに基づく。&#x0a;• 星座線等: Astro Commons。" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
 
         <!-- 縦罫線 -->
-        <Border x:Name="DividerRule" Grid.Column="1" Width="1" Margin="20,4" />
+        <Border x:Name="DividerRule" Grid.Column="1" Width="1" Margin="18,4" />
 
         <!-- 右カラム: 端末情報 -->
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
@@ -70,23 +397,25 @@
                 <TextBlock x:Name="DeviceHeaderText" Text="端末情報" FontSize="20" FontWeight="Bold" />
                 <Border x:Name="DeviceRule" Height="1" />
                 <SelectableTextBlock x:Name="DeviceInfoText"
-                                     FontSize="14"
+                                     FontSize="13"
                                      TextWrapping="Wrap"
-                                     LineHeight="24" />
+                                     LineHeight="22" />
                 <Button x:Name="RefreshAllBtn"
-                        Content="今すぐ再計算・更新"
+                        Content="今すぐ外部データを更新"
                         HorizontalAlignment="Stretch"
                         CornerRadius="4"
                         BorderThickness="1"
                         Padding="12,8"
                         Margin="0,8,0,0"
-                        Click="OnRefreshAllClick" />
+                        Click="OnRefreshAllClick"
+                        ToolTip.Tip="天気・警報・ISS TLE を即時取得"
+                        AutomationProperties.Name="今すぐ外部データを更新" />
                 <SelectableTextBlock x:Name="ShortcutHintText"
                                      FontSize="12"
                                      TextWrapping="Wrap"
                                      LineHeight="20"
                                      Margin="0,8,0,0"
-                                     Text="ショートカット:&#x0a;• ⌘1〜⌘7: 画面切替&#x0a;• ⌘R: 更新&#x0a;• ⌃⌘F: フルスクリーン切替&#x0a;• Esc: フルスクリーン解除&#x0a;• ← / →: 画面切替" />
+                                     Text="ショートカット:&#x0a;• ⌘1〜⌘7: 画面切替&#x0a;• ⌘R: 更新&#x0a;• ⌃⌘F: フルスクリーン切替&#x0a;• Esc: フルスクリーン解除&#x0a;• ⌘Q: 終了&#x0a;• ← / →: 画面切替" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

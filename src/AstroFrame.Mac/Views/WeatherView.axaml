@@ -1,38 +1,133 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="AstroFrame.Mac.Views.WeatherView"
-             Padding="36,18,36,12">
-    <Grid RowDefinitions="Auto,Auto,*">
-        <SelectableTextBlock x:Name="HeaderText"
-                             Grid.Row="0"
-                             FontSize="28"
-                             FontWeight="Bold"
-                             HorizontalAlignment="Center"
-                             Margin="0,0,0,10" />
+             xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
+             x:Class="AstroFrame.Mac.Views.WeatherView">
+    <ScrollViewer Padding="36,18,36,12" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="12">
+            <!-- ヘッダー（中央見出し＋2px 罫線） -->
+            <StackPanel Spacing="10">
+                <SelectableTextBlock x:Name="HeaderText"
+                                     FontSize="28"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     TextAlignment="Center"
+                                     TextWrapping="Wrap" />
+                <Border x:Name="HeaderDividerRule" Height="2" />
+            </StackPanel>
 
-        <Border x:Name="HeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,18" />
+            <!-- 取得失敗・前回値・古いデータ通知 -->
+            <Border x:Name="StaleBanner" CornerRadius="6" Padding="12,8" IsVisible="False">
+                <SelectableTextBlock x:Name="StaleText" FontSize="14" TextWrapping="Wrap" />
+            </Border>
 
-        <StackPanel Grid.Row="2"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Spacing="12">
-            <SelectableTextBlock x:Name="PlaceholderTitleText"
-                                 Text="フェーズ2で気象庁予報を表示"
-                                 FontSize="24"
-                                 FontWeight="Bold"
-                                 HorizontalAlignment="Center"
-                                 TextAlignment="Center" />
-            <SelectableTextBlock x:Name="PlaceholderBodyText"
-                                 FontSize="15"
-                                 HorizontalAlignment="Center"
-                                 TextAlignment="Center"
-                                 TextWrapping="Wrap" />
-            <Border x:Name="InfoRule" Height="1" Width="360" Margin="0,6" />
-            <SelectableTextBlock x:Name="AreaInfoText"
-                                 FontSize="14"
-                                 HorizontalAlignment="Center"
-                                 TextAlignment="Center"
-                                 TextWrapping="Wrap" />
+            <!-- 警報・注意報バナー -->
+            <Border x:Name="WarningBanner" CornerRadius="6" Padding="12,8" IsVisible="False">
+                <SelectableTextBlock x:Name="WarningText"
+                                     FontSize="16"
+                                     FontWeight="Bold"
+                                     TextWrapping="Wrap"
+                                     TextAlignment="Center"
+                                     HorizontalAlignment="Center" />
+            </Border>
+
+            <!-- 1行目: 今日 ＋ 今日の時系列 -->
+            <Grid x:Name="TodayRowGrid" ColumnDefinitions="*,*" ColumnSpacing="24" Margin="0,2,0,0">
+                <Grid x:Name="TodayPane" Grid.Column="0" ColumnDefinitions="86,*" Margin="4">
+                    <controls:WeatherIconControl x:Name="TodayIcon" Grid.Column="0" Width="76" Height="76" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                        <SelectableTextBlock x:Name="TodayTitleText" Text="今日" FontSize="20" FontWeight="Bold" />
+                        <SelectableTextBlock x:Name="TodayDetailText" FontSize="14" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel x:Name="TodayTimelinePane" Grid.Column="1" Spacing="6" VerticalAlignment="Center" IsVisible="False">
+                    <SelectableTextBlock x:Name="TodayTimelineHeaderText"
+                                         Text="今日の時系列（降水確率・気温）"
+                                         FontSize="14"
+                                         FontWeight="SemiBold" />
+                    <Grid x:Name="TodayTimelineGrid" ColumnSpacing="6" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 2行目: 明日 -->
+            <Border x:Name="TomorrowDividerRule" Height="1" Margin="0,2" />
+            <Grid ColumnDefinitions="86,*" Margin="4">
+                <controls:WeatherIconControl x:Name="TomorrowIcon" Grid.Column="0" Width="76" Height="76" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                    <SelectableTextBlock x:Name="TomorrowTitleText" Text="明日" FontSize="20" FontWeight="Bold" />
+                    <SelectableTextBlock x:Name="TomorrowDetailText" FontSize="14" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 3行目: 週間予報（7列） -->
+            <StackPanel Spacing="12" Margin="0,4,0,0">
+                <Border x:Name="WeeklyDividerRule" Height="2" />
+                <SelectableTextBlock x:Name="WeeklyHeaderText" Text="週間予報" FontSize="19" FontWeight="Bold" />
+
+                <Grid x:Name="WeeklyGrid" ColumnDefinitions="*,*,*,*,*,*,*" ColumnSpacing="6" Margin="0,4,0,0">
+                    <StackPanel x:Name="WeeklyCol0" Grid.Column="0" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate0" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow0" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon0" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel0" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop0" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp0" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol1" Grid.Column="1" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate1" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow1" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon1" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel1" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop1" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp1" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol2" Grid.Column="2" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate2" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow2" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon2" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel2" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop2" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp2" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol3" Grid.Column="3" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate3" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow3" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon3" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel3" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop3" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp3" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol4" Grid.Column="4" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate4" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow4" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon4" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel4" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop4" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp4" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol5" Grid.Column="5" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate5" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow5" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon5" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel5" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop5" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp5" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel x:Name="WeeklyCol6" Grid.Column="6" HorizontalAlignment="Center" Spacing="4">
+                        <SelectableTextBlock x:Name="WeeklyDate6" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyDow6" FontSize="14" HorizontalAlignment="Center" />
+                        <controls:WeatherIconControl x:Name="WeeklyIcon6" Width="56" Height="48" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyLabel6" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyPop6" FontSize="14" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="WeeklyTemp6" FontSize="14" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+
+                <SelectableTextBlock x:Name="WeeklyEmptyText" Text="週間予報データがありません。" FontSize="14" IsVisible="False" />
+            </StackPanel>
+
+            <!-- 出典 -->
+            <SelectableTextBlock x:Name="SourceText" FontSize="13" HorizontalAlignment="Center" Margin="0,10,0,4" TextWrapping="Wrap" />
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </UserControl>

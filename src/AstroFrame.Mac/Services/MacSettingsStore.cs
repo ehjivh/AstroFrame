@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AstroFrame.Core.Models;
+using AstroFrame.Mac.Theme;
 
 namespace AstroFrame.Mac.Services;
 
@@ -36,21 +37,23 @@ public sealed class MacWindowPlacement
 
 /// <summary>
 /// Mac 版設定ファイルのルート構造（settings-mac.json）。
-/// AppSettings を内包しつつウィンドウ配置を保持する。
+/// AppSettings を内包しつつウィンドウ配置・macOS フォント名を保持する。
 /// </summary>
 public sealed class MacSettingsDocument
 {
     public AppSettings Settings { get; set; } = new();
     public MacWindowPlacement Window { get; set; } = new();
+    public string? MacFontFamily { get; set; } = MacFontCatalog.DefaultFontKey;
 }
 
 /// <summary>
-/// ~/Library/Application Support/AstroFrame/settings-mac.json への保存・読み込みを担当する。
+/// ~/Library/Application Support/AstroFrame/ 配下の設定・キャッシュ・ログ保存を担当する。
 /// 認証情報は含めない。
 /// </summary>
 public sealed class MacSettingsStore
 {
     public const string FileName = "settings-mac.json";
+    public const string LogFileName = "astroframe.log";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -77,11 +80,59 @@ public sealed class MacSettingsStore
         FilePath = Path.Combine(DirectoryPath, FileName);
     }
 
+    public string GetPath(string fileName) => Path.Combine(DirectoryPath, fileName);
+
+    public string? ReadText(string fileName)
+    {
+        try
+        {
+            string path = GetPath(fileName);
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public bool WriteText(string fileName, string content)
+    {
+        try
+        {
+            Directory.CreateDirectory(DirectoryPath);
+            string path = GetPath(fileName);
+            string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
+            File.WriteAllText(tmp, content);
+            File.Move(tmp, path, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public void AppendLog(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(DirectoryPath);
+            string path = GetPath(LogFileName);
+            string line = $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {message}{Environment.NewLine}";
+            File.AppendAllText(path, line);
+        }
+        catch
+        {
+            // ログ書き込み失敗でアプリを落とさない
+        }
+    }
+
     public MacSettingsDocument Load()
     {
         var fallback = new MacSettingsDocument();
         fallback.Settings.Normalize();
         fallback.Window.Normalize();
+        fallback.MacFontFamily = MacFontCatalog.NormalizeFontKey(fallback.MacFontFamily);
 
         try
         {
@@ -103,6 +154,7 @@ public sealed class MacSettingsStore
             loaded.Window ??= new MacWindowPlacement();
             loaded.Settings.Normalize();
             loaded.Window.Normalize();
+            loaded.MacFontFamily = MacFontCatalog.NormalizeFontKey(loaded.MacFontFamily);
             return loaded;
         }
         catch
@@ -120,11 +172,10 @@ public sealed class MacSettingsStore
             document.Window ??= new MacWindowPlacement();
             document.Settings.Normalize();
             document.Window.Normalize();
+            document.MacFontFamily = MacFontCatalog.NormalizeFontKey(document.MacFontFamily);
 
-            Directory.CreateDirectory(DirectoryPath);
             string json = JsonSerializer.Serialize(document, JsonOptions);
-            File.WriteAllText(FilePath, json);
-            return true;
+            return WriteText(FileName, json);
         }
         catch
         {

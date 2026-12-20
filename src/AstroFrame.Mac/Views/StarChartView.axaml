@@ -11,19 +11,25 @@
                         Background="Transparent"
                         BorderThickness="0"
                         Padding="8,4"
-                        Click="OnSkyPageClick" />
+                        Click="OnSkyPageClick"
+                        ToolTip.Tip="今の空を表示"
+                        AutomationProperties.Name="今の空を表示" />
                 <Button x:Name="EclipticPageBtn"
                         Content="黄道図"
                         Background="Transparent"
                         BorderThickness="0"
                         Padding="8,4"
-                        Click="OnEclipticPageClick" />
+                        Click="OnEclipticPageClick"
+                        ToolTip.Tip="黄道図を表示"
+                        AutomationProperties.Name="黄道図を表示" />
                 <Button x:Name="SolarPageBtn"
                         Content="太陽系"
                         Background="Transparent"
                         BorderThickness="0"
                         Padding="8,4"
-                        Click="OnSolarPageClick" />
+                        Click="OnSolarPageClick"
+                        ToolTip.Tip="太陽系を表示"
+                        AutomationProperties.Name="太陽系を表示" />
                 <SelectableTextBlock x:Name="DaytimeNoteText"
                                      FontSize="12"
                                      VerticalAlignment="Center"
@@ -36,27 +42,33 @@
                 <CheckBox x:Name="LinesCheck" Content="星座線" Click="OnLinesToggle" />
                 <CheckBox x:Name="PlanetsCheck" Content="惑星" Click="OnPlanetsToggle" />
                 <Button x:Name="SatLayerBtn"
-                        Content="人工衛星（フェーズ2）"
+                        Content="人工衛星（フェーズ3）"
                         Background="Transparent"
                         BorderThickness="1"
                         CornerRadius="4"
                         Padding="8,4"
                         FontSize="12"
-                        Click="OnPhase2LayerClick" />
+                        Click="OnPhase3LayerClick"
+                        ToolTip.Tip="人工衛星レイヤー（フェーズ3で実装予定）"
+                        AutomationProperties.Name="人工衛星レイヤー案内" />
                 <Button x:Name="AircraftLayerBtn"
-                        Content="飛行機（フェーズ2）"
+                        Content="飛行機（フェーズ3）"
                         Background="Transparent"
                         BorderThickness="1"
                         CornerRadius="4"
                         Padding="8,4"
                         FontSize="12"
-                        Click="OnPhase2LayerClick" />
+                        Click="OnPhase3LayerClick"
+                        ToolTip.Tip="飛行機レイヤー（フェーズ3で実装予定）"
+                        AutomationProperties.Name="飛行機レイヤー案内" />
                 <Button x:Name="RedrawBtn"
                         Content="再描画"
                         BorderThickness="1"
                         CornerRadius="4"
                         Padding="10,4"
-                        Click="OnRedrawClick" />
+                        Click="OnRedrawClick"
+                        ToolTip.Tip="星図を再描画"
+                        AutomationProperties.Name="星図を再描画" />
             </StackPanel>
         </Grid>
 

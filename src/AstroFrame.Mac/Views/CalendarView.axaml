@@ -1,62 +1,182 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
              x:Class="AstroFrame.Mac.Views.CalendarView"
              Padding="36,18,36,10">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-        <!-- 月タイトル・前後月切替 -->
-        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
-            <Button x:Name="PrevMonthBtn"
-                    Grid.Column="0"
-                    Content="◀"
-                    FontSize="20"
-                    Background="Transparent"
-                    BorderThickness="0"
-                    Click="OnPrevMonthClick" />
-            <SelectableTextBlock x:Name="MonthTitleText"
-                                 Grid.Column="1"
-                                 FontSize="28"
-                                 FontWeight="Bold"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Button x:Name="TodayBtn"
-                        Content="今日"
-                        FontSize="15"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Click="OnTodayClick" />
-                <Button x:Name="NextMonthBtn"
-                        Content="▶"
+    <Grid>
+        <!-- 月カレンダー表示 -->
+        <Grid x:Name="MonthPanel" RowDefinitions="Auto,Auto,Auto,*,Auto" IsVisible="True">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+                <Button x:Name="PrevMonthBtn"
+                        Grid.Column="0"
+                        Content="◀"
                         FontSize="20"
                         Background="Transparent"
                         BorderThickness="0"
-                        Click="OnNextMonthClick" />
+                        Click="OnPrevMonthClick"
+                        ToolTip.Tip="前の月"
+                        AutomationProperties.Name="前の月" />
+                <SelectableTextBlock x:Name="MonthTitleText"
+                                     Grid.Column="1"
+                                     FontSize="28"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button x:Name="TodayBtn"
+                            Content="今日"
+                            FontSize="15"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnTodayClick"
+                            ToolTip.Tip="今月へ戻る"
+                            AutomationProperties.Name="今月へ戻る" />
+                    <Button x:Name="NextMonthBtn"
+                            Content="▶"
+                            FontSize="20"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnNextMonthClick"
+                            ToolTip.Tip="次の月"
+                            AutomationProperties.Name="次の月" />
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,0,0,8">
+                <TextBlock x:Name="DowSunText" Grid.Column="0" Text="日" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowMonText" Grid.Column="1" Text="月" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowTueText" Grid.Column="2" Text="火" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowWedText" Grid.Column="3" Text="水" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowThuText" Grid.Column="4" Text="木" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowFriText" Grid.Column="5" Text="金" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="DowSatText" Grid.Column="6" Text="土" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
+            </Grid>
+
+            <Border x:Name="MonthHeaderRule" Grid.Row="2" Height="2" Margin="0,0,0,8" />
+
+            <Grid x:Name="DaysGrid" Grid.Row="3" />
+
+            <SelectableTextBlock x:Name="MonthNoteText"
+                                 Grid.Row="4"
+                                 Text="日付をクリックすると詳細を開きます（Google カレンダー予定の統合表示はフェーズ3で対応予定です）。"
+                                 FontSize="12"
+                                 HorizontalAlignment="Center"
+                                 Margin="0,8,0,0" />
+        </Grid>
+
+        <!-- 日別詳細表示 -->
+        <Grid x:Name="DayDetailPanel" RowDefinitions="Auto,Auto,*,Auto" IsVisible="False">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+                <Button x:Name="BackToMonthBtn"
+                        Grid.Column="0"
+                        Content="◀ カレンダー"
+                        FontSize="15"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnBackToMonthClick"
+                        ToolTip.Tip="月表示へ戻る"
+                        AutomationProperties.Name="月表示へ戻る" />
+                <SelectableTextBlock x:Name="DetailDateText"
+                                     Grid.Column="1"
+                                     FontSize="26"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center"
+                                     TextAlignment="Center" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <Button x:Name="PrevDayBtn"
+                            Content="◀ 前日"
+                            FontSize="14"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnPrevDayClick"
+                            ToolTip.Tip="前日を表示"
+                            AutomationProperties.Name="前日を表示" />
+                    <Button x:Name="NextDayBtn"
+                            Content="翌日 ▶"
+                            FontSize="14"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnNextDayClick"
+                            ToolTip.Tip="翌日を表示"
+                            AutomationProperties.Name="翌日を表示" />
+                </StackPanel>
+            </Grid>
+
+            <Border x:Name="DetailHeaderRule" Grid.Row="1" Height="2" Margin="0,0,0,16" />
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                <Grid ColumnDefinitions="36*,64*" ColumnSpacing="40">
+                    <!-- 左カラム: 月図・月情報・暦・予定案内 -->
+                    <StackPanel Grid.Column="0" Spacing="10">
+                        <controls:MoonPhaseControl x:Name="DetailMoonCanvas"
+                                                   Width="128"
+                                                   Height="128"
+                                                   HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="DetailMoonAgeText"
+                                             FontSize="20"
+                                             FontWeight="Bold"
+                                             HorizontalAlignment="Center"
+                                             TextAlignment="Center" />
+                        <SelectableTextBlock x:Name="DetailMoonIllumText"
+                                             FontSize="15"
+                                             HorizontalAlignment="Center"
+                                             Margin="0,-6,0,6" />
+
+                        <StackPanel x:Name="DetailLeftRows" Spacing="8" />
+
+                        <Border x:Name="DetailEventsRule" Height="1" Margin="0,10,0,4" />
+                        <StackPanel Spacing="4">
+                            <SelectableTextBlock x:Name="DetailEventsHeader" Text="予定（Google カレンダー）" FontSize="15" FontWeight="SemiBold" />
+                            <SelectableTextBlock x:Name="DetailEventsNoteText"
+                                                 Text="Google カレンダー予定の統合表示はフェーズ3で対応予定です。"
+                                                 FontSize="13"
+                                                 TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- 右カラム: おすすめ観望時間・太陽/薄明・惑星・流星群 -->
+                    <StackPanel Grid.Column="1" Spacing="10">
+                        <SelectableTextBlock x:Name="DetailBestHeader" Text="おすすめ観望時間" FontSize="16" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="DetailBestTimeText" FontSize="40" FontWeight="Bold" HorizontalAlignment="Center" />
+                        <SelectableTextBlock x:Name="DetailBestReasonText" FontSize="15" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+
+                        <Grid x:Name="DetailHourlyGrid" Margin="0,6,0,8" />
+
+                        <StackPanel x:Name="DetailRightRows" Spacing="8" Margin="0,4,0,0" />
+
+                        <StackPanel Spacing="4" Margin="0,8,0,0">
+                            <SelectableTextBlock x:Name="DetailPlanetsHeader" Text="20:00に見える惑星" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                            <SelectableTextBlock x:Name="DetailPlanetsText" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" />
+                        </StackPanel>
+
+                        <SelectableTextBlock x:Name="DetailShowersText"
+                                             FontSize="15"
+                                             FontWeight="SemiBold"
+                                             TextWrapping="Wrap"
+                                             TextAlignment="Center"
+                                             HorizontalAlignment="Center"
+                                             Margin="0,6,0,0"
+                                             IsVisible="False" />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- 下部: 該当日の天気 -->
+            <StackPanel Grid.Row="3" Spacing="6" Margin="0,12,0,0">
+                <Border x:Name="DetailWeatherRule" Height="1" />
+                <SelectableTextBlock x:Name="DetailWeatherText"
+                                     FontSize="16"
+                                     FontWeight="Bold"
+                                     TextWrapping="Wrap"
+                                     TextAlignment="Center"
+                                     HorizontalAlignment="Center"
+                                     Margin="0,4,0,0" />
+                <SelectableTextBlock x:Name="DetailFooterNoteText"
+                                     Text="おすすめ観望時間に天気は考慮しておりません。"
+                                     FontSize="12"
+                                     HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>
-
-        <!-- 曜日見出し -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*,*,*" Margin="0,0,0,8">
-            <TextBlock x:Name="DowSunText" Grid.Column="0" Text="日" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowMonText" Grid.Column="1" Text="月" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowTueText" Grid.Column="2" Text="火" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowWedText" Grid.Column="3" Text="水" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowThuText" Grid.Column="4" Text="木" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowFriText" Grid.Column="5" Text="金" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-            <TextBlock x:Name="DowSatText" Grid.Column="6" Text="土" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
-        </Grid>
-
-        <!-- 2px 水平区切り線 -->
-        <Border x:Name="MonthHeaderRule" Grid.Row="2" Height="2" Margin="0,0,0,8" />
-
-        <!-- 日付グリッド -->
-        <Grid x:Name="DaysGrid" Grid.Row="3" />
-
-        <!-- フェーズ2案内 -->
-        <SelectableTextBlock x:Name="Phase2NoteText"
-                             Grid.Row="4"
-                             Text="※日別詳細・Google カレンダー予定・エクスポートはフェーズ2以降で実装予定です。"
-                             FontSize="12"
-                             HorizontalAlignment="Center"
-                             Margin="0,8,0,0" />
     </Grid>
 </UserControl>

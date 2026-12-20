@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using AstroFrame.Core.Astronomy;
+using AstroFrame.Mac.Controls;
 using AstroFrame.Mac.Services;
 
 namespace AstroFrame.Mac.Views;
@@ -69,25 +70,36 @@ public partial class StarChartView : UserControl
         var sun = AstronomyCalculator.GetSunPosition(jd);
         var sunH = AstronomyCalculator.EquatorialToHorizontal(sun.RaDeg, sun.DecDeg, jd, profile.Latitude, profile.Longitude);
 
-        if (_page == 1)
+        if (_page is 1 or 2 or 3)
         {
             SkyChart.IsVisible = true;
             PlaceholderPanel.IsVisible = false;
-            DaytimeNoteText.IsVisible = sunH.AltitudeDeg > 0;
+            DaytimeNoteText.IsVisible = _page == 1 && sunH.AltitudeDeg > 0;
             DaytimeNoteText.Text = "昼間のため星は見えません";
-            SkyChart.Update(profile, now, _state.Settings.GetStarChartOptions(), palette, compact: false);
+
+            var mode = _page switch
+            {
+                2 => StarChartMode.Ecliptic,
+                3 => StarChartMode.SolarSystem,
+                _ => StarChartMode.CurrentSky,
+            };
+            SkyChart.Update(
+                mode,
+                profile,
+                now,
+                _state.Settings.GetStarChartOptions(),
+                palette,
+                _state.CurrentFontFamily,
+                _state.NextIssPass,
+                compact: false);
         }
         else
         {
             SkyChart.IsVisible = false;
             PlaceholderPanel.IsVisible = true;
             DaytimeNoteText.IsVisible = false;
-            (PlaceholderTitleText.Text, PlaceholderBodyText.Text) = _page switch
-            {
-                2 => ("黄道図", "フェーズ2で実装予定"),
-                3 => ("太陽系", "フェーズ2で実装予定"),
-                _ => ("人工衛星・飛行機レイヤー", "フェーズ2で実装予定（フェーズ1では通信を行いません）"),
-            };
+            PlaceholderTitleText.Text = "人工衛星・飛行機レイヤー";
+            PlaceholderBodyText.Text = "フェーズ3で実装予定です（フェーズ2では ISS 軌道要素のみ取得します）。";
         }
     }
 
@@ -115,7 +127,7 @@ public partial class StarChartView : UserControl
         Refresh();
     }
 
-    private void OnPhase2LayerClick(object? sender, RoutedEventArgs e)
+    private void OnPhase3LayerClick(object? sender, RoutedEventArgs e)
     {
         _page = 4;
         Refresh();

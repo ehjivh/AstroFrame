@@ -2,16 +2,42 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:AstroFrame.Mac.Controls"
              x:Class="AstroFrame.Mac.Views.HomeView"
-             Padding="16,12,20,12">
-    <Grid ColumnDefinitions="62*,38*" ColumnSpacing="16">
-        <!-- 左ペイン: フェーズ1は星図の簡易表示 -->
-        <Border x:Name="LeftPaneBorder"
-                Grid.Column="0"
-                BorderThickness="1"
-                CornerRadius="6"
-                Padding="4">
-            <controls:StarChartControl x:Name="HomeStarChart" />
-        </Border>
+             Padding="12,10,18,10">
+    <Grid ColumnDefinitions="62*,38*" ColumnSpacing="12">
+        <!-- 左ペイン: 写真 / 星図 / 太陽系（枠線・塗りなし） -->
+        <Grid Grid.Column="0">
+            <Image x:Name="PhotoImage"
+                   Stretch="Uniform"
+                   IsVisible="False"
+                   Tapped="OnPhotoTapped"
+                   AutomationProperties.Name="写真スライドショー" />
+            <Border x:Name="PhotoRedFilter"
+                    Background="#B81A0000"
+                    IsHitTestVisible="False"
+                    IsVisible="False" />
+            <controls:StarChartControl x:Name="HomeStarChart" IsVisible="True" />
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="8"
+                        Spacing="6">
+                <SelectableTextBlock x:Name="LeftNoteText"
+                                     VerticalAlignment="Center"
+                                     FontSize="12"
+                                     Opacity="0.85"
+                                     IsVisible="False" />
+                <Button x:Name="PausePhotoBtn"
+                        Content="一時停止"
+                        CornerRadius="4"
+                        BorderThickness="1"
+                        Padding="10,4"
+                        IsVisible="False"
+                        Click="OnPausePhotoClick"
+                        ToolTip.Tip="写真の一時停止／再開"
+                        AutomationProperties.Name="写真の一時停止または再開" />
+            </StackPanel>
+        </Grid>
 
         <!-- 右ペイン: Windows 版 / Kindle 版ホーム意匠（中央揃え・罫線・余白） -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
@@ -19,6 +45,19 @@
                         VerticalAlignment="Center"
                         HorizontalAlignment="Stretch"
                         Margin="16,12">
+                <Border x:Name="WarningBanner"
+                        CornerRadius="4"
+                        Padding="12,7"
+                        Margin="12,0"
+                        IsVisible="False">
+                    <SelectableTextBlock x:Name="WarningText"
+                                         FontSize="15"
+                                         FontWeight="Bold"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                </Border>
+
                 <SelectableTextBlock x:Name="ClockText"
                                      FontSize="72"
                                      FontWeight="Bold"
@@ -30,7 +69,7 @@
                                      TextAlignment="Center"
                                      TextWrapping="Wrap" />
 
-                <Border x:Name="MoonDivider" Height="1" Margin="20,10,20,8" />
+                <Border x:Name="MoonDivider" Height="2" Margin="20,10,20,8" />
 
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <controls:MoonPhaseControl x:Name="MoonCanvas"
@@ -55,7 +94,7 @@
                                          TextWrapping="Wrap" />
                 </StackPanel>
 
-                <Border x:Name="SunDivider" Height="1" Margin="20,10,20,8" />
+                <Border x:Name="SunDivider" Height="2" Margin="20,10,20,8" />
 
                 <StackPanel Spacing="4" HorizontalAlignment="Center">
                     <SelectableTextBlock x:Name="SunTimesText"
@@ -73,19 +112,36 @@
                 <Border x:Name="WeatherDivider" Height="1" Margin="20,10,20,6" />
 
                 <StackPanel Spacing="4" HorizontalAlignment="Center">
-                    <SelectableTextBlock x:Name="WeatherNoteTitleText"
-                                         Text="天気: フェーズ2で気象庁予報を表示"
-                                         FontSize="15"
-                                         FontWeight="SemiBold"
+                    <SelectableTextBlock x:Name="WeatherSummaryText"
+                                         FontSize="17"
+                                         FontWeight="Bold"
                                          TextWrapping="Wrap"
                                          TextAlignment="Center"
                                          HorizontalAlignment="Center" />
-                    <SelectableTextBlock x:Name="LocationAreaText"
-                                         FontSize="13"
+                    <SelectableTextBlock x:Name="WeatherDetailText"
+                                         FontSize="14"
                                          TextWrapping="Wrap"
                                          TextAlignment="Center"
                                          HorizontalAlignment="Center" />
+                    <SelectableTextBlock x:Name="WeatherOldNoteText"
+                                         FontSize="12"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center"
+                                         IsVisible="False" />
                 </StackPanel>
+
+                <Border x:Name="StatusNoteBox"
+                        BorderThickness="0,1,0,0"
+                        Margin="20,4,20,0"
+                        Padding="0,10,0,0"
+                        IsVisible="False">
+                    <SelectableTextBlock x:Name="StatusNoteText"
+                                         FontSize="12"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

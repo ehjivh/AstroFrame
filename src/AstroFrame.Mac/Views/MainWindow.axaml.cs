@@ -7,8 +7,9 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using AstroFrame.Core.Models;
+using AstroFrame.Core.Weather;
 using AstroFrame.Mac.Services;
-using AstroFrame.Mac.Theme;
 
 namespace AstroFrame.Mac.Views;
 
@@ -22,13 +23,15 @@ public partial class MainWindow : Window
     private readonly AppStateController _state = AppStateController.Instance;
     private bool _closingConfirmed;
     private bool _dialogOpen;
+    private DateTimeOffset _lastFullScreenToggleAt = DateTimeOffset.MinValue;
 
     public MainWindow()
     {
         InitializeComponent();
-        FontFamily = ThemePalette.DefaultFontFamily;
+        FontFamily = _state.CurrentFontFamily;
 
         RestoreWindowPlacement();
+        BuildWindowNativeMenu();
 
         AddHandler(InputElement.KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
 
@@ -45,6 +48,197 @@ public partial class MainWindow : Window
 
         ShowScreen(_state.CurrentScreen);
         ApplyTheme();
+    }
+
+    private void BuildWindowNativeMenu()
+    {
+        var windowMenu = new NativeMenu();
+
+        // 表示
+        var viewRoot = new NativeMenuItem("表示");
+        var viewSub = new NativeMenu();
+        var navEntries = new (string Label, string ScreenId, Key Key)[]
+        {
+            ("ホーム", "home", Key.D1),
+            ("カレンダー", "calendar", Key.D2),
+            ("時計", "clock", Key.D3),
+            ("天文", "astro", Key.D4),
+            ("天気", "weather", Key.D5),
+            ("星図", "starchart", Key.D6),
+            ("設定", "settings", Key.D7),
+        };
+        foreach (var (label, screenId, key) in navEntries)
+        {
+            var item = new NativeMenuItem(label)
+            {
+                Gesture = new KeyGesture(key, KeyModifiers.Meta),
+            };
+            string targetId = screenId;
+            item.Click += (_, _) => _state.NavigateTo(targetId, isManual: true);
+            viewSub.Add(item);
+        }
+
+        viewSub.Add(new NativeMenuItemSeparator());
+
+        var refreshItem = new NativeMenuItem("今すぐ更新")
+        {
+            Gesture = new KeyGesture(Key.R, KeyModifiers.Meta),
+        };
+        refreshItem.Click += (_, _) => _state.RefreshNow();
+        viewSub.Add(refreshItem);
+
+        viewSub.Add(new NativeMenuItemSeparator());
+
+        var fullScreenViewItem = new NativeMenuItem("フルスクリーン切替")
+        {
+            Gesture = new KeyGesture(Key.F, KeyModifiers.Meta | KeyModifiers.Control),
+        };
+        fullScreenViewItem.Click += (_, _) => ToggleFullScreen();
+        viewSub.Add(fullScreenViewItem);
+
+        viewRoot.Menu = viewSub;
+        windowMenu.Add(viewRoot);
+
+        // ウィンドウ
+        var winRoot = new NativeMenuItem("ウィンドウ");
+        var winSub = new NativeMenu();
+
+        var minimizeItem = new NativeMenuItem("最小化")
+        {
+            Gesture = new KeyGesture(Key.M, KeyModifiers.Meta),
+        };
+        minimizeItem.Click += (_, _) => WindowState = WindowState.Minimized;
+        winSub.Add(minimizeItem);
+
+        var fullScreenWinItem = new NativeMenuItem("フルスクリーン切替");
+        fullScreenWinItem.Click += (_, _) => ToggleFullScreen();
+        winSub.Add(fullScreenWinItem);
+
+        winSub.Add(new NativeMenuItemSeparator());
+
+        var closeWinItem = new NativeMenuItem("ウィンドウを閉じる")
+        {
+            Gesture = new KeyGesture(Key.W, KeyModifiers.Meta),
+        };
+        closeWinItem.Click += (_, _) => Close();
+        winSub.Add(closeWinItem);
+
+        winRoot.Menu = winSub;
+        windowMenu.Add(winRoot);
+
+        // ヘルプ
+        var helpRoot = new NativeMenuItem("ヘルプ");
+        var helpSub = new NativeMenu();
+
+        var guideItem = new NativeMenuItem("操作ガイド・データ出典を開く");
+        guideItem.Click += (_, _) =>
+        {
+            _state.NavigateTo("settings", isManual: true);
+            SettingsScreen.OpenHelpTab();
+        };
+        helpSub.Add(guideItem);
+
+        helpSub.Add(new NativeMenuItemSeparator());
+
+        var aboutItem = new NativeMenuItem("AstroFrame について…");
+        aboutItem.Click += (_, _) => ShowAboutDialog();
+        helpSub.Add(aboutItem);
+
+        helpRoot.Menu = helpSub;
+        windowMenu.Add(helpRoot);
+
+        NativeMenu.SetMenu(this, windowMenu);
+    }
+
+    public async void ShowAboutDialog()
+    {
+        if (_dialogOpen)
+        {
+            return;
+        }
+        _dialogOpen = true;
+        try
+        {
+            var palette = _state.GetPalette();
+            var bgBrush = new SolidColorBrush(palette.Background);
+            var surfaceBrush = new SolidColorBrush(palette.Surface);
+            var fgBrush = new SolidColorBrush(palette.Foreground);
+            var subBrush = new SolidColorBrush(palette.Subtext);
+            var lineBrush = new SolidColorBrush(palette.Line);
+
+            var dialog = new Window
+            {
+                Title = "AstroFrame について",
+                Width = 460,
+                Height = 280,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = bgBrush,
+                FontFamily = _state.CurrentFontFamily,
+                RequestedThemeVariant = (_state.IsDarkTheme || _state.IsRedMode) ? ThemeVariant.Dark : ThemeVariant.Light,
+            };
+
+            var closeBtn = new Button
+            {
+                Content = "閉じる",
+                MinWidth = 96,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                Foreground = fgBrush,
+                Background = surfaceBrush,
+                BorderBrush = lineBrush,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(12, 6),
+            };
+            closeBtn.Click += (_, _) => dialog.Close();
+
+            dialog.Content = new Border
+            {
+                Padding = new Thickness(22),
+                Child = new Grid
+                {
+                    RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+                    RowSpacing = 12,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = $"AstroFrame for Mac（v{AppSettings.CurrentVersion} フェーズ2）",
+                            FontSize = 18,
+                            FontWeight = FontWeight.Bold,
+                            Foreground = fgBrush,
+                        },
+                        new SelectableTextBlock
+                        {
+                            [Grid.RowProperty] = 1,
+                            FontSize = 13,
+                            Foreground = subBrush,
+                            TextWrapping = TextWrapping.Wrap,
+                            LineHeight = 21,
+                            Text =
+                                "横置きフォトフレーム兼天文・天気ダッシュボード（Avalonia）。\n\n" +
+                                $"• 天気・警報・予報区: {JmaAreaCatalog.SourceName}（{JmaAreaCatalog.SourceLicense}）\n" +
+                                "• ISS 軌道要素: CelesTrak（近似計算のため数分ずれる場合があります）\n" +
+                                "• 流星群: 国立天文台 ／ IMO\n" +
+                                "• 星座線等: Astro Commons",
+                        },
+                        new StackPanel
+                        {
+                            [Grid.RowProperty] = 2,
+                            Orientation = Orientation.Horizontal,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Children = { closeBtn },
+                        },
+                    },
+                },
+            };
+
+            await dialog.ShowDialog(this);
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
     }
 
     private void RestoreWindowPlacement()
@@ -171,6 +365,9 @@ public partial class MainWindow : Window
             Application.Current.RequestedThemeVariant = variant;
         }
 
+        FontFamily = _state.CurrentFontFamily;
+        RootGrid.RenderTransform = new TranslateTransform(_state.ShiftOffsetX, _state.ShiftOffsetY);
+
         var bgBrush = new SolidColorBrush(palette.Background);
         var lineBrush = new SolidColorBrush(palette.Line);
         Background = bgBrush;
@@ -179,6 +376,17 @@ public partial class MainWindow : Window
         NavBar.BorderBrush = lineBrush;
 
         HighlightNavButton(_state.CurrentScreen);
+    }
+
+    private void ToggleFullScreen()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if ((now - _lastFullScreenToggleAt).TotalMilliseconds < 250)
+        {
+            return;
+        }
+        _lastFullScreenToggleAt = now;
+        _state.RequestFullScreen(WindowState != WindowState.FullScreen);
     }
 
     private void ApplyFullScreen(bool enable)
@@ -199,7 +407,7 @@ public partial class MainWindow : Window
     {
         if (sender is Button btn && btn.Tag is string id)
         {
-            _state.NavigateTo(id);
+            _state.NavigateTo(id, isManual: true);
         }
     }
 
@@ -210,8 +418,7 @@ public partial class MainWindow : Window
 
     private void OnFullScreenClick(object? sender, RoutedEventArgs e)
     {
-        bool next = WindowState != WindowState.FullScreen;
-        _state.RequestFullScreen(next);
+        ToggleFullScreen();
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e)
@@ -270,7 +477,7 @@ public partial class MainWindow : Window
             CanResize = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Background = bgBrush,
-            FontFamily = ThemePalette.DefaultFontFamily,
+            FontFamily = _state.CurrentFontFamily,
             RequestedThemeVariant = (_state.IsDarkTheme || _state.IsRedMode) ? ThemeVariant.Dark : ThemeVariant.Light,
         };
 
@@ -352,20 +559,20 @@ public partial class MainWindow : Window
         {
             switch (e.Key)
             {
-                case Key.D1: _state.NavigateTo("home"); e.Handled = true; return;
-                case Key.D2: _state.NavigateTo("calendar"); e.Handled = true; return;
-                case Key.D3: _state.NavigateTo("clock"); e.Handled = true; return;
-                case Key.D4: _state.NavigateTo("astro"); e.Handled = true; return;
-                case Key.D5: _state.NavigateTo("weather"); e.Handled = true; return;
-                case Key.D6: _state.NavigateTo("starchart"); e.Handled = true; return;
-                case Key.D7: _state.NavigateTo("settings"); e.Handled = true; return;
+                case Key.D1: _state.NavigateTo("home", isManual: true); e.Handled = true; return;
+                case Key.D2: _state.NavigateTo("calendar", isManual: true); e.Handled = true; return;
+                case Key.D3: _state.NavigateTo("clock", isManual: true); e.Handled = true; return;
+                case Key.D4: _state.NavigateTo("astro", isManual: true); e.Handled = true; return;
+                case Key.D5: _state.NavigateTo("weather", isManual: true); e.Handled = true; return;
+                case Key.D6: _state.NavigateTo("starchart", isManual: true); e.Handled = true; return;
+                case Key.D7: _state.NavigateTo("settings", isManual: true); e.Handled = true; return;
                 case Key.R: _state.RefreshNow(); e.Handled = true; return;
             }
         }
 
         if (meta && ctrl && e.Key == Key.F)
         {
-            _state.RequestFullScreen(WindowState != WindowState.FullScreen);
+            ToggleFullScreen();
             e.Handled = true;
             return;
         }
@@ -377,7 +584,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!meta && !ctrl && FocusManager?.GetFocusedElement() is not (TextBox or ComboBox))
+        if (!meta && !ctrl && FocusManager?.GetFocusedElement() is not (TextBox or ComboBox or ListBox or ListBoxItem))
         {
             if (e.Key == Key.Left)
             {

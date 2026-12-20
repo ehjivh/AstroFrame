@@ -1,19 +1,27 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using AstroFrame.Core.Astronomy;
 using AstroFrame.Core.Logic;
+using AstroFrame.Core.Weather;
+using AstroFrame.Mac.Controls;
 using AstroFrame.Mac.Services;
-using AstroFrame.Mac.Theme;
 
 namespace AstroFrame.Mac.Views;
 
 public partial class HomeView : UserControl
 {
     private readonly AppStateController _state = AppStateController.Instance;
+    private string? _lastPhotoPath;
+    private Bitmap? _currentBitmap;
 
     public HomeView()
     {
         InitializeComponent();
+        DetachedFromVisualTree += (_, _) => DisposeBitmap();
     }
 
     public void Refresh()
@@ -25,13 +33,13 @@ public partial class HomeView : UserControl
         var fgBrush = new SolidColorBrush(palette.Foreground);
         var subBrush = new SolidColorBrush(palette.Subtext);
         var lineBrush = new SolidColorBrush(palette.Line);
-        var bgBrush = new SolidColorBrush(palette.Background);
+        var staleFgBrush = new SolidColorBrush(palette.StaleFg);
+        var surfaceBrush = new SolidColorBrush(palette.Surface);
 
-        LeftPaneBorder.Background = bgBrush;
-        LeftPaneBorder.BorderBrush = lineBrush;
         MoonDivider.Background = lineBrush;
         SunDivider.Background = lineBrush;
         WeatherDivider.Background = lineBrush;
+        StatusNoteBox.BorderBrush = lineBrush;
 
         ClockText.Foreground = fgBrush;
         DateLocationText.Foreground = subBrush;
@@ -40,8 +48,18 @@ public partial class HomeView : UserControl
         MoonTimesText.Foreground = subBrush;
         SunTimesText.Foreground = fgBrush;
         TwilightText.Foreground = subBrush;
-        WeatherNoteTitleText.Foreground = subBrush;
-        LocationAreaText.Foreground = new SolidColorBrush(palette.Faint);
+        WeatherSummaryText.Foreground = fgBrush;
+        WeatherDetailText.Foreground = subBrush;
+        WeatherOldNoteText.Foreground = staleFgBrush;
+        StatusNoteText.Foreground = staleFgBrush;
+        LeftNoteText.Foreground = subBrush;
+
+        WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
+        WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
+
+        PausePhotoBtn.Foreground = fgBrush;
+        PausePhotoBtn.Background = surfaceBrush;
+        PausePhotoBtn.BorderBrush = lineBrush;
 
         ClockText.Text = ScheduleLogic.FormatTime(now);
         DateLocationText.Text = $"{ScheduleLogic.FormatDateJa(now)}　{profile.Label}";
@@ -59,9 +77,152 @@ public partial class HomeView : UserControl
 
         SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)} ／ 日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
         TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} 〜 {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
-        LocationAreaText.Text = $"予報区: {profile.AreaLabel}（{profile.Municipality}）";
 
-        HomeStarChart.Update(profile, now, _state.Settings.GetStarChartOptions(), palette, compact: true);
+        // 警報・今日の天気
+        var weather = _state.Weather;
+        if (weather is not null && weather.Warnings.Count > 0)
+        {
+            WarningBanner.IsVisible = true;
+            WarningText.Text = $"{profile.Municipality}: {string.Join("・", weather.Warnings.Select(w => w.Name))}";
+        }
+        else
+        {
+            WarningBanner.IsVisible = false;
+        }
+
+        if (weather?.Forecast is { Days.Count: > 0 } fc)
+        {
+            var today = fc.Days[0];
+            string label = JmaWeatherParser.GetCodeLabel(today.WeatherCode);
+            string summary = !string.IsNullOrEmpty(label) ? label : (today.WeatherText ?? "—");
+            string temps = $"最低 {(today.TempMin.HasValue ? $"{today.TempMin}℃" : "—")} ／ 最高 {(today.TempMax.HasValue ? $"{today.TempMax}℃" : "—")}";
+            string pop = today.Pops.Count > 0
+                ? $"降水確率 {string.Join(" / ", today.Pops.Select(p => $"{p.Hour}時:{p.Probability}%"))}"
+                : "降水確率 —";
+            WeatherSummaryText.Text = $"今日: {summary}";
+            WeatherDetailText.Text = $"{temps}\n{pop}";
+
+            var oldThreshold = _state.WeatherOldDataThreshold;
+            if (weather.IsStale || weather.IsForecastOld(DateTimeOffset.UtcNow, oldThreshold))
+            {
+                string fetched = weather.ForecastFetchedAt.HasValue
+                    ? weather.ForecastFetchedAt.Value.ToOffset(now.Offset).ToString("MM/dd HH:mm")
+                    : "不明";
+                string thresholdText = oldThreshold.TotalMinutes >= 60 && oldThreshold.TotalMinutes % 60 == 0
+                    ? $"{(int)oldThreshold.TotalHours}時間"
+                    : $"{(int)Math.Round(oldThreshold.TotalMinutes)}分";
+                WeatherOldNoteText.Text = weather.IsStale
+                    ? $"※取得失敗のため前回値を表示（取得 {fetched}）"
+                    : $"※天気データが{thresholdText}以上古いです（取得 {fetched}）";
+                WeatherOldNoteText.IsVisible = true;
+            }
+            else
+            {
+                WeatherOldNoteText.IsVisible = false;
+            }
+        }
+        else
+        {
+            WeatherSummaryText.Text = "天気データ未取得";
+            WeatherDetailText.Text = "気象庁から取得中、または未取得です。";
+            WeatherOldNoteText.IsVisible = false;
+        }
+
+        if (!string.IsNullOrEmpty(_state.StatusMessage))
+        {
+            StatusNoteText.Text = _state.StatusMessage;
+            StatusNoteBox.IsVisible = true;
+        }
+        else
+        {
+            StatusNoteBox.IsVisible = false;
+        }
+
+        UpdateLeftPane(now, profile, palette);
+    }
+
+    private void UpdateLeftPane(DateTimeOffset now, AstroFrame.Core.Models.LocationProfile profile, Theme.ThemePalette palette)
+    {
+        string content = _state.Settings.HomeContent;
+        bool usePhoto = content == "photo" && _state.Photos.PhotoCount > 0;
+
+        if (usePhoto)
+        {
+            PhotoImage.IsVisible = true;
+            PhotoRedFilter.IsVisible = _state.IsRedMode;
+            HomeStarChart.IsVisible = false;
+            PausePhotoBtn.IsVisible = true;
+            string btnText = _state.Settings.PhotoPaused ? "再開" : "一時停止";
+            PausePhotoBtn.Content = btnText;
+            AutomationProperties.SetName(PausePhotoBtn, _state.Settings.PhotoPaused ? "写真送りを再開" : "写真送りを一時停止");
+            LeftNoteText.Text = _state.Settings.PhotoPaused ? "送り停止中" : "クリックで次の写真";
+            LeftNoteText.IsVisible = true;
+            LoadPhoto(_state.Photos.CurrentPath);
+        }
+        else
+        {
+            PhotoImage.IsVisible = false;
+            PhotoRedFilter.IsVisible = false;
+            HomeStarChart.IsVisible = true;
+            PausePhotoBtn.IsVisible = false;
+            LeftNoteText.Text = string.Empty;
+            LeftNoteText.IsVisible = false;
+
+            var mode = content == "solar" ? StarChartMode.SolarSystem : StarChartMode.CurrentSky;
+            HomeStarChart.Update(
+                mode,
+                profile,
+                now,
+                _state.Settings.GetStarChartOptions(),
+                palette,
+                _state.CurrentFontFamily,
+                _state.NextIssPass,
+                compact: true);
+        }
+    }
+
+    private void LoadPhoto(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            DisposeBitmap();
+            return;
+        }
+        if (string.Equals(path, _lastPhotoPath, StringComparison.Ordinal) && _currentBitmap is not null)
+        {
+            return;
+        }
+        try
+        {
+            var next = new Bitmap(path);
+            PhotoImage.Source = next;
+            _currentBitmap?.Dispose();
+            _currentBitmap = next;
+            _lastPhotoPath = path;
+        }
+        catch
+        {
+            DisposeBitmap();
+            LeftNoteText.Text = "画像を読み込めません";
+        }
+    }
+
+    private void DisposeBitmap()
+    {
+        PhotoImage.Source = null;
+        _currentBitmap?.Dispose();
+        _currentBitmap = null;
+        _lastPhotoPath = null;
+    }
+
+    private void OnPhotoTapped(object? sender, TappedEventArgs e)
+    {
+        _state.AdvancePhoto();
+    }
+
+    private void OnPausePhotoClick(object? sender, RoutedEventArgs e)
+    {
+        _state.TogglePhotoPause();
     }
 
     private static string FmtJd(double? jd, TimeSpan offset) =>

@@ -50,7 +50,7 @@ public partial class ClockView : UserControl
 
         if (analog)
         {
-            AnalogClock.Update(now, palette);
+            AnalogClock.Update(now, palette, _state.CurrentFontFamily);
         }
     }
 
