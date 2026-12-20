@@ -69,18 +69,10 @@ $BuildArgs = @(
     "-p:UapAppxPackageBuildMode=SideloadOnly",
     "-p:AppxPackageDir=$DistDir\AppPackages\"
 )
-if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
-    # 証明書がある場合はビルド時に署名する（既定の一時キー参照で失敗しないよう明示する）
-    $BuildArgs += "-p:AppxPackageSigningEnabled=true"
-    $BuildArgs += "-p:PackageCertificateKeyFile=$PfxPath"
-    if (-not [string]::IsNullOrEmpty($PfxPassword)) {
-        $BuildArgs += "-p:PackageCertificatePassword=$PfxPassword"
-    }
-}
-else {
-    $BuildArgs += "-p:AppxPackageSigningEnabled=false"
-    $BuildArgs += "-p:PackageCertificateKeyFile="
-}
+# パッケージは未署名で生成し、後段で signtool により署名する。
+# （MSBuild 経由の証明書取り込みはパスワード付き PFX で失敗するため使わない）
+$BuildArgs += "-p:AppxPackageSigningEnabled=false"
+$BuildArgs += "-p:PackageCertificateKeyFile="
 & dotnet @BuildArgs
 if ($LASTEXITCODE -ne 0) { throw "MSIX ビルドに失敗しました" }
 
@@ -95,7 +87,26 @@ if ($MsixFile.FullName -ne $OutMsix) {
 }
 
 if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
-    Write-Host "署名済み MSIX を出力しました: $OutMsix"
+    Write-Host "=== 5. signtool で MSIX へ署名 ==="
+    $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+    if (-not $SignTool) {
+        $KitsRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+        $SignTool = Get-ChildItem -Path $KitsRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $SignTool) {
+        throw "signtool.exe が見つかりません。Windows SDK を確認してください。"
+    }
+    $SignArgs = @("sign", "/fd", "SHA256", "/f", $PfxPath)
+    if (-not [string]::IsNullOrEmpty($PfxPassword)) {
+        $SignArgs += @("/p", $PfxPassword)
+    }
+    $SignArgs += $OutMsix
+    & $SignTool @SignArgs
+    if ($LASTEXITCODE -ne 0) { throw "signtool 署名に失敗しました" }
+    Write-Host "署名完了: $OutMsix"
 }
 else {
     Write-Host "証明書が未指定のため未署名 MSIX を出力しました: $OutMsix"
