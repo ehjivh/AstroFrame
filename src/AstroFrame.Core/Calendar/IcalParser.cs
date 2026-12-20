@@ -234,9 +234,9 @@ public static class IcalParser
                 var days = new List<int>();
                 if (!string.IsNullOrEmpty(rule.ByDay))
                 {
-                    foreach (Match m in Regex.Matches(rule.ByDay, "[A-Z]{2}"))
+                    foreach (Match match in Regex.Matches(rule.ByDay, "[A-Z]{2}"))
                     {
-                        if (WeekdayMap.TryGetValue(m.Value, out int wd)) days.Add(wd);
+                        if (WeekdayMap.TryGetValue(match.Value, out int wd)) days.Add(wd);
                     }
                 }
                 if (days.Count == 0)
