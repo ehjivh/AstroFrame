@@ -1,3 +1,5 @@
+using AstroFrame.Core.Weather;
+
 namespace AstroFrame.Core.Models;
 
 /// <summary>
@@ -116,21 +118,160 @@ public sealed record LocationProfile(
     }
 
     /// <summary>
+    /// ベースプロファイルに気象庁カタログの予報区・市区町村・気温対象地点を適用する。
+    /// </summary>
+    public static LocationProfile ApplyWeatherArea(
+        LocationProfile baseProfile,
+        string? class10Code,
+        string? municipalityCode = null,
+        string? tempAreaName = null)
+    {
+        var catalog = JmaAreaCatalog.Default;
+        var area = catalog.FindClass10(class10Code);
+        if (area is not null)
+        {
+            string resolvedMunCode = area.DefaultMunicipalityCode;
+            string resolvedMunName = area.DefaultMunicipalityName;
+
+            var explicitMun = catalog.FindMunicipality(municipalityCode);
+            if (explicitMun is not null && string.Equals(explicitMun.OfficeCode, area.OfficeCode, StringComparison.Ordinal))
+            {
+                resolvedMunCode = explicitMun.Code;
+                resolvedMunName = explicitMun.Name;
+            }
+            else if (string.Equals(baseProfile.JmaSubarea, area.Code, StringComparison.Ordinal)
+                && !string.IsNullOrWhiteSpace(baseProfile.MunicipalityCode))
+            {
+                resolvedMunCode = baseProfile.MunicipalityCode;
+                resolvedMunName = baseProfile.Municipality;
+            }
+
+            string resolvedTempArea;
+            if (!string.IsNullOrWhiteSpace(tempAreaName))
+            {
+                resolvedTempArea = tempAreaName.Trim();
+            }
+            else if (string.Equals(baseProfile.JmaSubarea, area.Code, StringComparison.Ordinal))
+            {
+                resolvedTempArea = baseProfile.JmaTempArea;
+            }
+            else
+            {
+                resolvedTempArea = FindDefaultTempAreaForSubarea(area.Code) ?? string.Empty;
+            }
+
+            return baseProfile with
+            {
+                JmaOffice = area.OfficeCode,
+                JmaSubarea = area.Code,
+                JmaTempArea = resolvedTempArea,
+                Municipality = resolvedMunName,
+                MunicipalityCode = resolvedMunCode,
+                AreaLabel = area.AreaLabel,
+                WeeklyLabel = area.WeeklyLabel,
+            };
+        }
+
+        string nextMunCode = baseProfile.MunicipalityCode;
+        string nextMunName = baseProfile.Municipality;
+        var mun = catalog.FindMunicipality(municipalityCode);
+        if (mun is not null && string.Equals(mun.OfficeCode, baseProfile.JmaOffice, StringComparison.Ordinal))
+        {
+            nextMunCode = mun.Code;
+            nextMunName = mun.Name;
+        }
+
+        string nextTempArea = !string.IsNullOrWhiteSpace(tempAreaName)
+            ? tempAreaName.Trim()
+            : baseProfile.JmaTempArea;
+
+        return baseProfile with
+        {
+            Municipality = nextMunName,
+            MunicipalityCode = nextMunCode,
+            JmaTempArea = nextTempArea,
+        };
+    }
+
+    /// <summary>
+    /// 気象庁 class10 予報区コードから LocationProfile を直接生成する。
+    /// </summary>
+    public static LocationProfile FromClass10(
+        string id,
+        string label,
+        double latitude,
+        double longitude,
+        string class10Code,
+        string? municipalityCode = null,
+        string? tempAreaName = null)
+    {
+        var catalog = JmaAreaCatalog.Default;
+        var area = catalog.FindClass10(class10Code)
+            ?? throw new ArgumentException($"未知の気象庁 class10 予報区コードです: {class10Code}", nameof(class10Code));
+
+        string munCode = area.DefaultMunicipalityCode;
+        string munName = area.DefaultMunicipalityName;
+        var explicitMun = catalog.FindMunicipality(municipalityCode);
+        if (explicitMun is not null && string.Equals(explicitMun.OfficeCode, area.OfficeCode, StringComparison.Ordinal))
+        {
+            munCode = explicitMun.Code;
+            munName = explicitMun.Name;
+        }
+
+        string resolvedTempArea = !string.IsNullOrWhiteSpace(tempAreaName)
+            ? tempAreaName.Trim()
+            : FindDefaultTempAreaForSubarea(area.Code) ?? string.Empty;
+
+        return new LocationProfile(
+            Id: id,
+            Label: label,
+            Latitude: latitude,
+            Longitude: longitude,
+            JmaOffice: area.OfficeCode,
+            JmaSubarea: area.Code,
+            JmaTempArea: resolvedTempArea,
+            Municipality: munName,
+            MunicipalityCode: munCode,
+            AreaLabel: area.AreaLabel,
+            WeeklyLabel: area.WeeklyLabel);
+    }
+
+    private static string? FindDefaultTempAreaForSubarea(string class10Code)
+    {
+        foreach (var p in Defaults)
+        {
+            if (string.Equals(p.JmaSubarea, class10Code, StringComparison.Ordinal))
+            {
+                return p.JmaTempArea;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// カスタム地点を LocationProfile へ変換する。
     /// WeatherPresetId が未指定または未知の場合は最寄りの既定プリセットの予報区を流用する。
+    /// JmaClass10Code / MunicipalityCode / JmaTempArea が指定されている場合はそれを適用する。
     /// </summary>
     public static LocationProfile ToProfile(CustomLocationEntry custom)
     {
         var basePreset = IsPresetId(custom.WeatherPresetId)
             ? GetById(custom.WeatherPresetId)
             : FindNearestPreset(custom.Latitude, custom.Longitude);
-        return basePreset with
+        var profile = basePreset with
         {
             Id = custom.Id,
             Label = custom.Label,
             Latitude = custom.Latitude,
             Longitude = custom.Longitude,
         };
+        if (!string.IsNullOrWhiteSpace(custom.JmaClass10Code)
+            || !string.IsNullOrWhiteSpace(custom.MunicipalityCode)
+            || !string.IsNullOrWhiteSpace(custom.JmaTempArea))
+        {
+            profile = ApplyWeatherArea(profile, custom.JmaClass10Code, custom.MunicipalityCode, custom.JmaTempArea);
+        }
+        return profile;
     }
 
     public static IReadOnlyList<LocationProfile> GetAll(AppSettings settings)
@@ -174,21 +315,32 @@ public sealed record LocationProfile(
     }
 
     /// <summary>
-    /// 現在の設定（プリセットまたはカスタム地点）から LocationProfile を解決する。
+    /// 現在の設定（プリセットまたはカスタム地点、および予報区上書き）から LocationProfile を解決する。
     /// </summary>
     public static LocationProfile Resolve(AppSettings settings)
     {
         var all = GetAll(settings);
+        LocationProfile? matched = null;
         if (!string.IsNullOrEmpty(settings.ProfileId))
         {
             foreach (var p in all)
             {
                 if (string.Equals(p.Id, settings.ProfileId, StringComparison.OrdinalIgnoreCase))
                 {
-                    return p;
+                    matched = p;
+                    break;
                 }
             }
         }
-        return Defaults[0];
+        matched ??= Defaults[0];
+
+        if (IsPresetId(matched.Id)
+            && settings.WeatherAreaOverrides is not null
+            && settings.WeatherAreaOverrides.TryGetValue(matched.Id, out var ov)
+            && ov is not null)
+        {
+            matched = ApplyWeatherArea(matched, ov.JmaClass10Code, ov.MunicipalityCode, ov.JmaTempArea);
+        }
+        return matched;
     }
 }

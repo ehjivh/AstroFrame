@@ -305,6 +305,135 @@ public sealed class AppStateController : INotifyPropertyChanged
         _ = RefreshAllAsync(force: true);
     }
 
+    /// <summary>
+    /// 現在の地点に予報区・警報対象市区町村・気温対象地点の上書きが設定されているか返す。
+    /// </summary>
+    public bool HasCurrentWeatherAreaOverride()
+    {
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            return Settings.WeatherAreaOverrides.ContainsKey(Settings.ProfileId);
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null) return false;
+        return !string.IsNullOrWhiteSpace(custom.JmaClass10Code)
+            || !string.IsNullOrWhiteSpace(custom.MunicipalityCode)
+            || !string.IsNullOrWhiteSpace(custom.JmaTempArea);
+    }
+
+    /// <summary>
+    /// 現在の地点の天気予報区（class10）・警報市区町村（class20）・気温対象地点を更新し、必要に応じて再取得する。
+    /// </summary>
+    public void UpdateCurrentWeatherArea(
+        string? class10Code,
+        string? municipalityCode,
+        string? tempAreaName,
+        bool clearPresetOverride = false)
+    {
+        var previous = CurrentProfile;
+
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            if (clearPresetOverride)
+            {
+                Settings.WeatherAreaOverrides.Remove(Settings.ProfileId);
+            }
+            else
+            {
+                Settings.WeatherAreaOverrides[Settings.ProfileId] = new WeatherAreaOverride
+                {
+                    JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim(),
+                    MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim(),
+                    JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim(),
+                };
+            }
+        }
+        else
+        {
+            var custom = Settings.CustomLocations.FirstOrDefault(c =>
+                string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+            if (custom is not null)
+            {
+                if (clearPresetOverride)
+                {
+                    custom.JmaClass10Code = null;
+                    custom.MunicipalityCode = null;
+                    custom.JmaTempArea = null;
+                }
+                else
+                {
+                    custom.JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim();
+                    custom.MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim();
+                    custom.JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim();
+                }
+            }
+        }
+
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    /// <summary>
+    /// 地点設定（カスタム地点編集・予報区変更等）の保存後処理を一括で行う。
+    /// </summary>
+    public void ApplyProfileMutation(LocationProfile previousProfile, bool coordinatesChanged)
+    {
+        Settings.Normalize();
+        var next = CurrentProfile;
+
+        bool resetWeather = ScheduleLogic.ShouldResetWeatherState(previousProfile, next);
+        bool resetWarnings = ScheduleLogic.ShouldResetWarningBaseline(previousProfile, next);
+
+        if (resetWarnings)
+        {
+            _knownWarningCodes.Clear();
+            _hasInitialWarningBaseline = false;
+        }
+        if (resetWeather)
+        {
+            Weather = null;
+            _lastWeatherCheckAt = null;
+            _refreshGeneration++;
+        }
+        if (coordinatesChanged)
+        {
+            NextIssPass = null;
+            AircraftList = Array.Empty<AircraftInfo>();
+            AircraftFetchedAt = null;
+            AircraftIsStale = false;
+            _lastSatelliteCheckAt = null;
+            _refreshGeneration++;
+        }
+
+        _storage.WriteText("settings.json", Settings.ToJson());
+        UpdateTheme(DateTimeOffset.Now);
+        NotifyAll();
+
+        if (resetWeather || coordinatesChanged)
+        {
+            _ = RefreshAllAsync(force: true);
+        }
+    }
+
+    /// <summary>
+    /// 現在の予報オフィスに対応する予報 JSON 内の気温エリア一覧を取得する（ローカルキャッシュ対応）。
+    /// </summary>
+    public IReadOnlyList<string> GetAvailableTempAreasForCurrentOffice()
+    {
+        var live = Weather?.Forecast?.AvailableTempAreas;
+        if (live is { Count: > 0 })
+        {
+            return live;
+        }
+        string forecastOffice = JmaWeatherParser.GetForecastOfficeCode(CurrentProfile.JmaOffice);
+        if (string.IsNullOrWhiteSpace(forecastOffice))
+        {
+            return Array.Empty<string>();
+        }
+        string? cachedJson = _storage.ReadText($"weather_forecast_{forecastOffice}.json");
+        return JmaWeatherParser.ExtractTempAreas(cachedJson);
+    }
+
     public void NavigateTo(string screenId, bool isManual)
     {
         if (!ScheduleLogic.AllScreens.Contains(screenId)) return;

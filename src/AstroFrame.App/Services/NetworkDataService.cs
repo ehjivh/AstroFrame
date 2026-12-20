@@ -38,9 +38,10 @@ public sealed class NetworkDataService
 
         try
         {
-            string forecastFile = $"weather_forecast_{profile.JmaOffice}.json";
+            string forecastOffice = JmaWeatherParser.GetForecastOfficeCode(profile.JmaOffice);
+            string forecastFile = $"weather_forecast_{forecastOffice}.json";
             string warningFile = $"weather_warning_{profile.JmaOffice}.json";
-            string forecastTimeFile = $"weather_forecast_{profile.JmaOffice}.time";
+            string forecastTimeFile = $"weather_forecast_{forecastOffice}.time";
             string warningTimeFile = $"weather_warning_{profile.JmaOffice}.time";
 
             int intervalSeconds = AppSettings.NormalizeRefreshInterval(intervalMinutes, AppSettings.MinWeatherRefreshIntervalMinutes) * 60;
@@ -72,6 +73,10 @@ public sealed class NetworkDataService
             if (allowFetch && (force || warningJson is null || !warningAt.HasValue || (now - warningAt.Value).TotalSeconds >= intervalSeconds))
             {
                 var (body, err) = await TryGetStringAsync(JmaWeatherParser.GetWarningUrl(profile.JmaOffice));
+                if (body is null && !string.Equals(forecastOffice, profile.JmaOffice, StringComparison.Ordinal))
+                {
+                    (body, err) = await TryGetStringAsync(JmaWeatherParser.GetWarningUrl(forecastOffice));
+                }
                 if (body is not null)
                 {
                     warningJson = body;
@@ -86,7 +91,7 @@ public sealed class NetworkDataService
                 }
             }
 
-            var forecast = JmaWeatherParser.ParseForecast(forecastJson, profile.JmaSubarea, profile.JmaTempArea);
+            var forecast = JmaWeatherParser.ParseForecast(forecastJson, profile.JmaSubarea, profile.JmaTempArea, profile.JmaOffice);
             var warnings = JmaWeatherParser.ParseWarnings(warningJson, profile.MunicipalityCode);
             return new WeatherSnapshot(forecast, warnings, forecastAt, warningAt, stale, error);
         }

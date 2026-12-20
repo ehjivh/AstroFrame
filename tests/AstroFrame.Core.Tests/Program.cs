@@ -980,6 +980,250 @@ RunTest("写真プレイリスト: 空フォルダ安全・連続重複回避", 
     }
 });
 
+// 13. 気象庁予報区カタログ（オフライン同梱データ）
+RunTest("気象庁予報区カタログ: 件数・出典・整合性・既存9プリセット一致", () =>
+{
+    var cat = JmaAreaCatalog.Default;
+    AssertEqual(cat.Centers.Count, 11, "centers件数");
+    AssertEqual(cat.Offices.Count, 58, "offices件数");
+    AssertEqual(cat.Class10Areas.Count, 142, "class10s件数");
+    AssertEqual(cat.Municipalities.Count, 1805, "class20s件数");
+
+    AssertEqual(JmaAreaCatalog.SourceName, "気象庁", "出典名");
+    Assert(JmaAreaCatalog.SourceLicense.Contains("公共データ利用規約（第1.0版）", StringComparison.Ordinal), "利用規約明記");
+    AssertEqual(JmaAreaCatalog.FetchedDate, "2026-12-20", "取得日");
+
+    foreach (var area in cat.Class10Areas)
+    {
+        Assert(cat.FindOffice(area.OfficeCode) is not null, $"親office存在: {area.Code} -> {area.OfficeCode}");
+        Assert(!string.IsNullOrWhiteSpace(area.AreaLabel), $"AreaLabel非空: {area.Code}");
+        Assert(!string.IsNullOrWhiteSpace(area.WeeklyLabel), $"WeeklyLabel非空: {area.Code}");
+        Assert(!string.IsNullOrWhiteSpace(area.DefaultMunicipalityCode), $"代表市区町村コード非空: {area.Code}");
+        Assert(area.MunicipalityCodes.Count > 0, $"紐づく市区町村1件以上: {area.Code}");
+    }
+
+    foreach (var preset in LocationProfile.Defaults)
+    {
+        var office = cat.FindOffice(preset.JmaOffice);
+        var c10 = cat.FindClass10(preset.JmaSubarea);
+        var mun = cat.FindMunicipality(preset.MunicipalityCode);
+        Assert(office is not null, $"プリセットoffice一致: {preset.Id} ({preset.JmaOffice})");
+        Assert(c10 is not null && c10.OfficeCode == preset.JmaOffice, $"プリセットclass10一致: {preset.Id} ({preset.JmaSubarea})");
+        Assert(mun is not null && mun.OfficeCode == preset.JmaOffice, $"プリセット市区町村一致: {preset.Id} ({preset.MunicipalityCode})");
+        AssertEqual(c10!.DefaultMunicipalityCode, preset.MunicipalityCode, $"プリセット代表市区町村一致: {preset.Id}");
+    }
+
+    // 配信オフィスコード読み替え（十勝・奄美）
+    AssertEqual(JmaWeatherParser.GetForecastOfficeCode("014030"), "014100", "十勝は014100へ読み替え");
+    AssertEqual(JmaWeatherParser.GetForecastOfficeCode("460040"), "460100", "奄美は460100へ読み替え");
+    AssertEqual(JmaWeatherParser.GetForecastOfficeCode("300000"), "300000", "和歌山はそのまま");
+    Assert(JmaWeatherParser.GetForecastUrl("014030").EndsWith("/014100.json", StringComparison.Ordinal), "十勝予報URL");
+    Assert(JmaWeatherParser.GetForecastUrl("460040").EndsWith("/460100.json", StringComparison.Ordinal), "奄美予報URL");
+});
+
+RunTest("気象庁予報区カタログ: 検索と優先順位・市区町村検索", () =>
+{
+    var cat = JmaAreaCatalog.Default;
+    AssertEqual(cat.SearchClass10(null).Count, 142, "null検索は全142件");
+    AssertEqual(cat.SearchClass10("   ").Count, 142, "空白検索は全142件");
+    AssertEqual(cat.SearchClass10("和歌山").Count, 2, "和歌山は2件");
+    AssertEqual(cat.SearchClass10("北海道").Count, 16, "北海道は16件");
+    AssertEqual(cat.SearchClass10("近畿").Count, 11, "近畿は11件");
+
+    var kyotoHits = cat.SearchClass10("京都");
+    Assert(kyotoHits.Count >= 2, "京都検索が2件以上");
+    AssertEqual(kyotoHits[0].OfficeCode, "260000", "京都検索1位が京都府");
+    AssertEqual(kyotoHits[1].OfficeCode, "260000", "京都検索2位が京都府");
+
+    var andHits = cat.SearchClass10("和歌山　南部");
+    AssertEqual(andHits.Count, 1, "全角スペースAND検索");
+    AssertEqual(andHits[0].Code, "300020", "和歌山県南部");
+
+    var nahaHits = cat.SearchClass10("那覇");
+    Assert(nahaHits.Any(a => a.Code == "471010"), "市区町村名（那覇）で沖縄本島中南部がヒット");
+
+    var karuizawaHits = cat.SearchClass10("軽井沢");
+    Assert(karuizawaHits.Any(a => a.Code == "200020"), "市区町村名（軽井沢）で長野県中部がヒット");
+
+    var wkMuns = cat.GetMunicipalitiesForClass10("300010");
+    Assert(wkMuns.Count > 0 && wkMuns[0].Code == "3020100", "和歌山県北部の先頭が和歌山市");
+
+    var tanabeHits = cat.SearchMunicipalities("たなべ", "300020");
+    Assert(tanabeHits.Any(m => m.Code == "3020601"), "かな検索で田辺市田辺がヒット");
+});
+
+RunTest("予報区選択からLocationProfile生成・気温エリア選択・設定永続化", () =>
+{
+    var kyoto = LocationProfile.FromClass10("obs_kyoto", "京都観測地", 35.01, 135.76, "260010");
+    AssertEqual(kyoto.JmaOffice, "260000", "京都office");
+    AssertEqual(kyoto.JmaSubarea, "260010", "京都subarea");
+    AssertEqual(kyoto.AreaLabel, "京都府南部", "京都AreaLabel");
+    AssertEqual(kyoto.WeeklyLabel, "京都府", "京都WeeklyLabel");
+    AssertEqual(kyoto.MunicipalityCode, "2610000", "京都代表市区町村コード");
+    AssertEqual(kyoto.Municipality, "京都市", "京都代表市区町村名");
+    AssertEqual(kyoto.JmaTempArea, string.Empty, "未登録プリセットの気温地点は空（先頭代表）");
+
+    var wkSouth = LocationProfile.FromClass10("obs_shionomisaki", "紀南観測地", 33.45, 135.76, "300020", "3020601", "潮岬");
+    AssertEqual(wkSouth.JmaOffice, "300000", "紀南office");
+    AssertEqual(wkSouth.JmaSubarea, "300020", "紀南subarea");
+    AssertEqual(wkSouth.MunicipalityCode, "3020601", "紀南市区町村コード");
+    AssertEqual(wkSouth.JmaTempArea, "潮岬", "紀南気温地点");
+
+    // プリセットへの予報区上書きと Resolve
+    var s = new AppSettings { ProfileId = "wakayama" };
+    s.WeatherAreaOverrides["wakayama"] = new WeatherAreaOverride
+    {
+        JmaClass10Code = "300020",
+        MunicipalityCode = "3020601",
+        JmaTempArea = "潮岬",
+    };
+    s.CustomLocations.Add(new CustomLocationEntry
+    {
+        Id = "custom_tokachi",
+        Label = "十勝観測地",
+        Latitude = 42.92,
+        Longitude = 143.20,
+        JmaClass10Code = "014030",
+    });
+    s.Normalize();
+
+    var overriddenWakayama = LocationProfile.Resolve(s);
+    AssertEqual(overriddenWakayama.JmaSubarea, "300020", "プリセット上書きsubarea");
+    AssertEqual(overriddenWakayama.AreaLabel, "和歌山県南部", "プリセット上書きAreaLabel");
+    AssertEqual(overriddenWakayama.MunicipalityCode, "3020601", "プリセット上書き市区町村");
+    AssertEqual(overriddenWakayama.JmaTempArea, "潮岬", "プリセット上書き気温地点");
+
+    s.ProfileId = "custom_tokachi";
+    var resolvedTokachi = LocationProfile.Resolve(s);
+    AssertEqual(resolvedTokachi.JmaOffice, "014030", "十勝office");
+    AssertEqual(resolvedTokachi.AreaLabel, "十勝地方", "十勝AreaLabel");
+
+    // JSON 往復・CopyFrom・Backup 往復
+    var rt = AppSettings.FromJson(s.ToJson());
+    Assert(rt.WeatherAreaOverrides.ContainsKey("wakayama"), "JSON往復 プリセット上書き保持");
+    AssertEqual(rt.WeatherAreaOverrides["wakayama"].JmaClass10Code, "300020", "JSON往復 上書きclass10");
+    AssertEqual(rt.CustomLocations[0].JmaClass10Code, "014030", "JSON往復 カスタムclass10");
+
+    var copy = new AppSettings();
+    copy.CopyFrom(rt);
+    rt.WeatherAreaOverrides["wakayama"].JmaTempArea = "変更後";
+    AssertEqual(copy.WeatherAreaOverrides["wakayama"].JmaTempArea, "潮岬", "CopyFromが予報区上書きをディープコピー");
+
+    string backupJson = AppDataBackup.Serialize(copy, "", "");
+    Assert(AppDataBackup.TryDeserialize(backupJson, out var restoredBackup, out _) && restoredBackup is not null, "バックアップ往復成功");
+    AssertEqual(restoredBackup!.Settings.WeatherAreaOverrides["wakayama"].JmaTempArea, "潮岬", "バックアップ往復 予報区上書き");
+
+    // 複数気温エリアを持つ予報 JSON からの抽出と代表地点・明示地点の選択
+    const string multiTempForecastJson = """
+        [
+          {
+            "publishingOffice": "和歌山地方気象台",
+            "reportDatetime": "2026-12-20T17:00:00+09:00",
+            "timeSeries": [
+              {
+                "timeDefines": ["2026-12-20T17:00:00+09:00", "2026-12-21T00:00:00+09:00"],
+                "areas": [
+                  { "area": { "name": "北部", "code": "300010" }, "weatherCodes": ["100", "101"], "weathers": ["晴れ", "晴れ時々くもり"], "winds": ["北西", "北"] },
+                  { "area": { "name": "南部", "code": "300020" }, "weatherCodes": ["101", "200"], "weathers": ["晴れ時々くもり", "くもり"], "winds": ["西", "北西"] }
+                ]
+              },
+              {
+                "timeDefines": ["2026-12-21T00:00:00+09:00"],
+                "areas": [
+                  { "area": { "name": "北部", "code": "300010" }, "pops": ["10"] },
+                  { "area": { "name": "南部", "code": "300020" }, "pops": ["30"] }
+                ]
+              },
+              {
+                "timeDefines": ["2026-12-21T00:00:00+09:00", "2026-12-21T09:00:00+09:00"],
+                "areas": [
+                  { "area": { "name": "和歌山", "code": "65042" }, "temps": ["4", "11"] },
+                  { "area": { "name": "潮岬", "code": "65356" }, "temps": ["9", "15"] }
+                ]
+              }
+            ]
+          }
+        ]
+        """;
+    var tempAreas = JmaWeatherParser.ExtractTempAreas(multiTempForecastJson);
+    AssertEqual(tempAreas.Count, 2, "気温エリア抽出件数");
+    AssertEqual(tempAreas[0], "和歌山", "先頭気温エリア");
+    AssertEqual(tempAreas[1], "潮岬", "2件目気温エリア");
+
+    var fcDefaultTemp = JmaWeatherParser.ParseForecast(multiTempForecastJson, "300020", "");
+    Assert(fcDefaultTemp is not null, "空気温エリア名で解析成功");
+    AssertEqual(fcDefaultTemp!.SelectedTempArea, "和歌山", "未指定時は先頭（代表地点）を選択");
+    AssertEqual(fcDefaultTemp.Days[1].TempMin, 4, "代表地点の最低気温");
+
+    var fcExplicitTemp = JmaWeatherParser.ParseForecast(multiTempForecastJson, "300020", "潮岬");
+    Assert(fcExplicitTemp is not null, "明示気温エリア名で解析成功");
+    AssertEqual(fcExplicitTemp!.SelectedTempArea, "潮岬", "明示指定時は潮岬を選択");
+    AssertEqual(fcExplicitTemp.Days[1].TempMin, 9, "潮岬の最低気温");
+    AssertEqual(fcExplicitTemp.Days[1].TempMax, 15, "潮岬の最高気温");
+});
+
+RunTest("旧設定互換（第5版以前）と不正予報区コードの正規化", () =>
+{
+    const string legacyV5Json = """
+        {
+          "profileId": "custom_old",
+          "customLocations": [
+            {
+              "id": "custom_old",
+              "label": "旧カスタム（自動）",
+              "latitude": 35.60,
+              "longitude": 139.70
+            },
+            {
+              "id": "custom_old_osaka",
+              "label": "旧カスタム（明示大阪）",
+              "latitude": 35.00,
+              "longitude": 135.75,
+              "weatherPresetId": "osaka"
+            }
+          ],
+          "theme": "auto"
+        }
+        """;
+    var loaded = AppSettings.FromJson(legacyV5Json);
+    AssertEqual(loaded.WeatherAreaOverrides.Count, 0, "旧設定の予報区上書きは空");
+    AssertEqual(LocationProfile.Resolve(loaded).JmaOffice, "130000", "旧自動カスタムは東京流用を維持");
+
+    loaded.ProfileId = "custom_old_osaka";
+    AssertEqual(LocationProfile.Resolve(loaded).JmaOffice, "270000", "旧明示プリセットカスタムは大阪流用を維持");
+
+    // 不正 class10 や別 office の市区町村コードは安全に除去される
+    const string invalidCodesJson = """
+        {
+          "profileId": "wakayama",
+          "weatherAreaOverrides": {
+            "wakayama": {
+              "jmaClass10Code": "999999",
+              "municipalityCode": "1310100",
+              "jmaTempArea": "   "
+            },
+            "unknown_preset": {
+              "jmaClass10Code": "260010"
+            }
+          },
+          "customLocations": [
+            {
+              "id": "custom_bad",
+              "label": "不正コード検証",
+              "latitude": 34.23,
+              "longitude": 135.17,
+              "jmaClass10Code": "BAD",
+              "municipalityCode": "1310100"
+            }
+          ]
+        }
+        """;
+    var sanitized = AppSettings.FromJson(invalidCodesJson);
+    AssertEqual(sanitized.WeatherAreaOverrides.Count, 0, "不正・全null上書きは除去される");
+    Assert(sanitized.CustomLocations[0].JmaClass10Code is null, "不正class10コードはnull");
+    Assert(sanitized.CustomLocations[0].MunicipalityCode is null, "別office市区町村コードはnull");
+});
+
 Console.WriteLine();
 Console.WriteLine($"結果: 成功 {passed} 件 / 失敗 {failed} 件");
 return failed == 0 ? 0 : 1;

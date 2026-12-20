@@ -5,6 +5,7 @@ using AstroFrame.Core.Calendar;
 using AstroFrame.Core.Export;
 using AstroFrame.Core.Models;
 using AstroFrame.Core.SwitchBot;
+using AstroFrame.Core.Weather;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -20,20 +21,28 @@ namespace AstroFrame.App.Views;
 public sealed partial class SettingsView : UserControl
 {
     private const string AutoWeatherPresetTag = "__auto__";
+    private const string Class10TagPrefix = "c10:";
+
+    private sealed record WeatherAreaOption(string Code, string DisplayText);
 
     private readonly AppStateController _state = AppStateController.Instance;
     private int _tab = 1;
     private bool _loading;
     private string? _latestReleaseUrl;
     private string? _lastProfileListSignature;
+    private string? _lastWeatherAreaQuery;
+    private string? _lastMunicipalitySignature;
+    private string? _lastTempAreaSignature;
+    private string? _editingCustomLocationId;
     private IReadOnlyList<SwitchBotDiscoveredDevice> _discoveredSwitchBotDevices = Array.Empty<SwitchBotDiscoveredDevice>();
 
     public SettingsView()
     {
         InitializeComponent();
-        PopulateWeatherAreaPresets();
+        PopulateCustomWeatherAreaChoices(query: null, selectedTag: AutoWeatherPresetTag);
         PopulateFontChoices();
         PopulateProfilesIfChanged(force: true);
+        PopulateWeatherAreaListIfChanged(force: true);
         LoadValues();
     }
 
@@ -69,27 +78,247 @@ public sealed partial class SettingsView : UserControl
         }
     }
 
-    private void PopulateWeatherAreaPresets()
+    private void PopulateCustomWeatherAreaChoices(string? query, string? selectedTag)
     {
+        string? preserveTag = selectedTag ?? GetSelectedTag(CustomWeatherAreaCombo) ?? AutoWeatherPresetTag;
+        var matches = JmaAreaCatalog.Default.SearchClass10(query);
+
+        CustomWeatherAreaCombo.IsDropDownOpen = false;
+        CustomWeatherAreaCombo.SelectedIndex = -1;
         CustomWeatherAreaCombo.Items.Clear();
         CustomWeatherAreaCombo.Items.Add(new ComboBoxItem
         {
-            Content = "自動（緯度・経度から最寄りのプリセットを使用）",
+            Content = "自動（緯度・経度から最寄りのプリセットを流用）",
             Tag = AutoWeatherPresetTag,
         });
-        foreach (var p in LocationProfile.Defaults)
+        foreach (var area in matches)
         {
             CustomWeatherAreaCombo.Items.Add(new ComboBoxItem
             {
-                Content = $"{p.Label}（{p.AreaLabel}）",
-                Tag = p.Id,
+                Content = JmaAreaCatalog.FormatClass10Display(area),
+                Tag = Class10TagPrefix + area.Code,
             });
         }
-        CustomWeatherAreaCombo.SelectedIndex = 0;
+
+        // 絞り込み結果に現在の選択が含まれない場合も選択を保持する
+        if (!string.IsNullOrEmpty(preserveTag)
+            && preserveTag.StartsWith(Class10TagPrefix, StringComparison.Ordinal)
+            && !matches.Any(a => string.Equals(Class10TagPrefix + a.Code, preserveTag, StringComparison.OrdinalIgnoreCase)))
+        {
+            var preserved = JmaAreaCatalog.Default.FindClass10(preserveTag[Class10TagPrefix.Length..]);
+            if (preserved is not null)
+            {
+                CustomWeatherAreaCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = JmaAreaCatalog.FormatClass10Display(preserved),
+                    Tag = Class10TagPrefix + preserved.Code,
+                });
+            }
+        }
+
+        SelectByTag(CustomWeatherAreaCombo, preserveTag);
+        PopulateCustomMunicipalityChoices(GetSelectedCustomClass10Code(), selectedMunicipalityCode: null);
+    }
+
+    private string? GetSelectedCustomClass10Code()
+    {
+        string? tag = GetSelectedTag(CustomWeatherAreaCombo);
+        if (string.IsNullOrEmpty(tag) || !tag.StartsWith(Class10TagPrefix, StringComparison.Ordinal))
+        {
+            return null;
+        }
+        return tag[Class10TagPrefix.Length..];
+    }
+
+    private void PopulateCustomMunicipalityChoices(string? class10Code, string? selectedMunicipalityCode)
+    {
+        if (string.IsNullOrWhiteSpace(class10Code))
+        {
+            CustomMunicipalityCombo.Visibility = Visibility.Collapsed;
+            CustomMunicipalityCombo.SelectedIndex = -1;
+            CustomMunicipalityCombo.Items.Clear();
+            return;
+        }
+
+        var muns = JmaAreaCatalog.Default.GetMunicipalitiesForClass10(class10Code);
+        CustomMunicipalityCombo.IsDropDownOpen = false;
+        CustomMunicipalityCombo.SelectedIndex = -1;
+        CustomMunicipalityCombo.Items.Clear();
+        CustomMunicipalityCombo.Items.Add(new ComboBoxItem
+        {
+            Content = "代表市区町村（自動）",
+            Tag = AutoWeatherPresetTag,
+        });
+        foreach (var mun in muns)
+        {
+            CustomMunicipalityCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{mun.Name}（{mun.Code}）",
+                Tag = mun.Code,
+            });
+        }
+        CustomMunicipalityCombo.Visibility = muns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SelectByTag(CustomMunicipalityCombo, string.IsNullOrWhiteSpace(selectedMunicipalityCode) ? AutoWeatherPresetTag : selectedMunicipalityCode);
+    }
+
+    private void PopulateWeatherAreaListIfChanged(bool force)
+    {
+        string query = WeatherAreaSearchBox.Text ?? string.Empty;
+        if (!force && string.Equals(query, _lastWeatherAreaQuery, StringComparison.Ordinal) && WeatherAreaListView.Items.Count > 0)
+        {
+            SyncWeatherAreaSelection();
+            return;
+        }
+        _lastWeatherAreaQuery = query;
+
+        var matches = JmaAreaCatalog.Default.SearchClass10(query);
+        var options = matches
+            .Select(a => new WeatherAreaOption(a.Code, JmaAreaCatalog.FormatClass10Display(a)))
+            .ToList();
+
+        WeatherAreaListView.SelectedIndex = -1;
+        WeatherAreaListView.ItemsSource = options;
+        WeatherAreaMatchCountText.Text = string.IsNullOrWhiteSpace(query)
+            ? $"全 {JmaAreaCatalog.Default.Class10Areas.Count} 件を表示中（{JmaAreaCatalog.SourceName}・{JmaAreaCatalog.FetchedDate} 取得・オフライン同梱）"
+            : $"該当 {options.Count} 件 / 全 {JmaAreaCatalog.Default.Class10Areas.Count} 件";
+
+        SyncWeatherAreaSelection();
+    }
+
+    private void SyncWeatherAreaSelection()
+    {
+        if (WeatherAreaListView.ItemsSource is not IReadOnlyList<WeatherAreaOption> options)
+        {
+            return;
+        }
+        string currentSubarea = _state.CurrentProfile.JmaSubarea;
+        int matchIdx = -1;
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (string.Equals(options[i].Code, currentSubarea, StringComparison.Ordinal))
+            {
+                matchIdx = i;
+                break;
+            }
+        }
+        if (WeatherAreaListView.SelectedIndex != matchIdx)
+        {
+            WeatherAreaListView.SelectedIndex = matchIdx;
+        }
+    }
+
+    private void PopulateMunicipalitiesIfChanged(bool force)
+    {
+        var profile = _state.CurrentProfile;
+        string query = MunicipalitySearchBox.Text ?? string.Empty;
+        string sig = $"{profile.JmaSubarea}|{query}";
+
+        if (!force && string.Equals(sig, _lastMunicipalitySignature, StringComparison.Ordinal) && MunicipalityCombo.Items.Count > 0)
+        {
+            SelectByTag(MunicipalityCombo, profile.MunicipalityCode);
+            return;
+        }
+        _lastMunicipalitySignature = sig;
+
+        var muns = JmaAreaCatalog.Default.SearchMunicipalities(query, profile.JmaSubarea);
+        MunicipalityCombo.IsDropDownOpen = false;
+        MunicipalityCombo.SelectedIndex = -1;
+        MunicipalityCombo.Items.Clear();
+
+        bool containsCurrent = false;
+        foreach (var mun in muns)
+        {
+            if (string.Equals(mun.Code, profile.MunicipalityCode, StringComparison.Ordinal))
+            {
+                containsCurrent = true;
+            }
+            MunicipalityCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{mun.Name}（{mun.Code}）",
+                Tag = mun.Code,
+            });
+        }
+        if (!containsCurrent && !string.IsNullOrWhiteSpace(profile.MunicipalityCode))
+        {
+            MunicipalityCombo.Items.Insert(0, new ComboBoxItem
+            {
+                Content = $"{profile.Municipality}（{profile.MunicipalityCode}）",
+                Tag = profile.MunicipalityCode,
+            });
+        }
+        SelectByTag(MunicipalityCombo, profile.MunicipalityCode);
+    }
+
+    private void PopulateTempAreasIfChanged(bool force)
+    {
+        var profile = _state.CurrentProfile;
+        var available = _state.GetAvailableTempAreasForCurrentOffice();
+        string sig = $"{profile.JmaOffice}|{string.Join(",", available)}|{profile.JmaTempArea}";
+
+        if (!force && string.Equals(sig, _lastTempAreaSignature, StringComparison.Ordinal) && TempAreaCombo.Items.Count > 0)
+        {
+            SelectTempAreaTag();
+            return;
+        }
+        _lastTempAreaSignature = sig;
+
+        TempAreaCombo.IsDropDownOpen = false;
+        TempAreaCombo.SelectedIndex = -1;
+        TempAreaCombo.Items.Clear();
+        TempAreaCombo.Items.Add(new ComboBoxItem
+        {
+            Content = "代表地点（自動・予報JSONの先頭エリアを使用）",
+            Tag = AutoWeatherPresetTag,
+        });
+
+        var added = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in available)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !added.Add(name)) continue;
+            TempAreaCombo.Items.Add(new ComboBoxItem
+            {
+                Content = name,
+                Tag = name,
+            });
+        }
+        if (!string.IsNullOrWhiteSpace(profile.JmaTempArea) && added.Add(profile.JmaTempArea))
+        {
+            TempAreaCombo.Items.Add(new ComboBoxItem
+            {
+                Content = $"{profile.JmaTempArea}（現在の指定）",
+                Tag = profile.JmaTempArea,
+            });
+        }
+
+        SelectTempAreaTag();
+
+        if (available.Count == 0)
+        {
+            TempAreaNoteText.Text = "※予報データ取得後に気温エリア一覧を選択できます（未取得時は代表地点を使用）。";
+        }
+        else if (available.Count == 1)
+        {
+            TempAreaNoteText.Text = $"この予報区の気温エリアは「{available[0]}」のみです。";
+        }
+        else
+        {
+            TempAreaNoteText.Text = $"予報JSON内の {available.Count} 地点から選択できます。未指定時は先頭の「{available[0]}」を使います。";
+        }
+    }
+
+    private void SelectTempAreaTag()
+    {
+        string target = string.IsNullOrWhiteSpace(_state.CurrentProfile.JmaTempArea)
+            ? AutoWeatherPresetTag
+            : _state.CurrentProfile.JmaTempArea;
+        SelectByTag(TempAreaCombo, target);
     }
 
     private string BuildProfileListSignature() =>
-        string.Join("|", _state.Settings.CustomLocations.Select(c => $"{c.Id}:{c.Label}:{c.WeatherPresetId}"));
+        string.Join("|", _state.Settings.CustomLocations.Select(c => $"{c.Id}:{c.Label}:{c.WeatherPresetId}:{c.JmaClass10Code}:{c.MunicipalityCode}:{c.JmaTempArea}"))
+        + "##"
+        + string.Join("|", _state.Settings.WeatherAreaOverrides.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(kv => $"{kv.Key}:{kv.Value.JmaClass10Code}:{kv.Value.MunicipalityCode}:{kv.Value.JmaTempArea}"));
 
     /// <summary>
     /// 地点一覧の構成が変化したときのみ ComboBox.Items を再構築する。
@@ -109,18 +338,23 @@ public sealed partial class SettingsView : UserControl
         ProfileCombo.Items.Clear();
         foreach (var p in LocationProfile.Defaults)
         {
+            var resolvedPreset = _state.Settings.WeatherAreaOverrides.TryGetValue(p.Id, out var ov) && ov is not null
+                ? LocationProfile.ApplyWeatherArea(p, ov.JmaClass10Code, ov.MunicipalityCode, ov.JmaTempArea)
+                : p;
             ProfileCombo.Items.Add(new ComboBoxItem
             {
-                Content = $"{p.Label}（{p.AreaLabel}）",
-                Tag = p.Id,
+                Content = $"{resolvedPreset.Label}（{resolvedPreset.AreaLabel}）",
+                Tag = resolvedPreset.Id,
             });
         }
         foreach (var custom in _state.Settings.CustomLocations)
         {
             var resolved = LocationProfile.ToProfile(custom);
-            string areaSource = string.IsNullOrWhiteSpace(custom.WeatherPresetId)
-                ? $"最寄り:{resolved.AreaLabel}"
-                : resolved.AreaLabel;
+            string areaSource = !string.IsNullOrWhiteSpace(custom.JmaClass10Code)
+                ? resolved.AreaLabel
+                : string.IsNullOrWhiteSpace(custom.WeatherPresetId)
+                    ? $"最寄り:{resolved.AreaLabel}"
+                    : resolved.AreaLabel;
             ProfileCombo.Items.Add(new ComboBoxItem
             {
                 Content = $"{resolved.Label}（{areaSource}）",
@@ -147,6 +381,9 @@ public sealed partial class SettingsView : UserControl
     {
         var s = _state.Settings;
         SelectByTag(ProfileCombo, s.ProfileId);
+        PopulateWeatherAreaListIfChanged(force: false);
+        PopulateMunicipalitiesIfChanged(force: false);
+        PopulateTempAreasIfChanged(force: false);
         UpdateSelectedLocationInfo();
 
         SelectByTag(HomeContentCombo, s.HomeContent);
@@ -270,9 +507,13 @@ public sealed partial class SettingsView : UserControl
     {
         var p = _state.CurrentProfile;
         bool isCustom = !LocationProfile.IsPresetId(_state.Settings.ProfileId);
+        EditCustomLocationBtn.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
         DeleteCustomLocationBtn.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
-        string kind = isCustom ? "カスタム地点・予報区は流用" : "既定プリセット";
-        SelectedLocationInfoText.Text = $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}　[{kind}]";
+        ResetWeatherAreaBtn.Visibility = _state.HasCurrentWeatherAreaOverride() ? Visibility.Visible : Visibility.Collapsed;
+        string kind = isCustom ? "カスタム地点" : "既定プリセット";
+        string tempLabel = string.IsNullOrWhiteSpace(p.JmaTempArea) ? "代表地点（自動）" : p.JmaTempArea;
+        SelectedLocationInfoText.Text =
+            $"現在: {p.Label}（北緯 {p.Latitude:F2}° / 東経 {p.Longitude:F2}°）　天気予報区: {p.AreaLabel}（週間: {p.WeeklyLabel}）　警報: {p.Municipality}　気温: {tempLabel}　[{kind}]";
     }
 
     private void ApplyPalette()
@@ -306,8 +547,12 @@ public sealed partial class SettingsView : UserControl
 
         var controlsToTint = new Control[]
         {
-            ProfileCombo, DeleteCustomLocationBtn, CustomNameBox, CustomLatBox, CustomLonBox,
-            CustomWeatherAreaCombo, GetCurrentLocationBtn, AddCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
+            ProfileCombo, EditCustomLocationBtn, DeleteCustomLocationBtn,
+            ResetWeatherAreaBtn, WeatherAreaSearchBox, WeatherAreaListView,
+            MunicipalitySearchBox, MunicipalityCombo, TempAreaCombo,
+            CustomNameBox, CustomLatBox, CustomLonBox, CustomWeatherAreaSearchBox,
+            CustomWeatherAreaCombo, CustomMunicipalityCombo, GetCurrentLocationBtn,
+            AddCustomLocationBtn, CancelEditCustomLocationBtn, HomeContentCombo, PhotoDirBox, SavePhotoDirBtn,
             PhotoIntervalCombo, ThemeCombo, FontCombo, RedModeCheck, StartFullScreenCheck, AutoSwitchCheck,
             AutostartCheck, ExportBackupBtn, ImportBackupBtn, CheckUpdateBtn, OpenReleaseBtn, ClockAnalogCheck, ShowExportButtonsCheck,
             ExportFormatCombo, StarLinesCheck, StarConstellationNamesCheck, StarNamesCheck,
@@ -334,6 +579,10 @@ public sealed partial class SettingsView : UserControl
                 ctrl.ClearValue(BackgroundProperty);
                 ctrl.ClearValue(BorderBrushProperty);
             }
+        }
+        if (!_state.IsRedMode)
+        {
+            WeatherAreaListView.BorderBrush = lineBrush;
         }
 
         RebuildCalendarList();
@@ -396,8 +645,205 @@ public sealed partial class SettingsView : UserControl
         if (string.IsNullOrEmpty(id)) return;
         if (string.Equals(id, _state.Settings.ProfileId, StringComparison.OrdinalIgnoreCase)) return;
 
+        if (_editingCustomLocationId is not null)
+        {
+            ExitCustomLocationEditMode();
+        }
         _state.SwitchProfile(id);
+        SyncLocationWeatherUiAfterChange();
+    }
+
+    private void SyncLocationWeatherUiAfterChange()
+    {
+        _loading = true;
+        try
+        {
+            PopulateProfilesIfChanged(force: true);
+            SelectByTag(ProfileCombo, _state.Settings.ProfileId);
+            PopulateWeatherAreaListIfChanged(force: false);
+            PopulateMunicipalitiesIfChanged(force: true);
+            PopulateTempAreasIfChanged(force: true);
+        }
+        finally
+        {
+            _loading = false;
+        }
         UpdateSelectedLocationInfo();
+    }
+
+    private void OnWeatherAreaSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            PopulateWeatherAreaListIfChanged(force: true);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnWeatherAreaSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        if (WeatherAreaListView.SelectedItem is not WeatherAreaOption option) return;
+        if (string.Equals(option.Code, _state.CurrentProfile.JmaSubarea, StringComparison.Ordinal)) return;
+
+        var area = JmaAreaCatalog.Default.FindClass10(option.Code);
+        if (area is null) return;
+
+        _state.UpdateCurrentWeatherArea(area.Code, area.DefaultMunicipalityCode, tempAreaName: null);
+        SyncLocationWeatherUiAfterChange();
+    }
+
+    private void OnMunicipalitySearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            PopulateMunicipalitiesIfChanged(force: true);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnMunicipalityChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        string? munCode = GetSelectedTag(MunicipalityCombo);
+        if (string.IsNullOrWhiteSpace(munCode)) return;
+        if (string.Equals(munCode, _state.CurrentProfile.MunicipalityCode, StringComparison.Ordinal)) return;
+
+        var current = _state.CurrentProfile;
+        string? tempOverride = string.IsNullOrWhiteSpace(current.JmaTempArea) ? null : current.JmaTempArea;
+        _state.UpdateCurrentWeatherArea(current.JmaSubarea, munCode, tempOverride);
+        SyncLocationWeatherUiAfterChange();
+    }
+
+    private void OnTempAreaChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        string? tag = GetSelectedTag(TempAreaCombo);
+        if (string.IsNullOrEmpty(tag)) return;
+
+        string? tempAreaName = tag == AutoWeatherPresetTag ? null : tag;
+        string currentTemp = _state.CurrentProfile.JmaTempArea ?? string.Empty;
+        if (string.Equals(tempAreaName ?? string.Empty, currentTemp, StringComparison.Ordinal)) return;
+
+        var current = _state.CurrentProfile;
+        _state.UpdateCurrentWeatherArea(current.JmaSubarea, current.MunicipalityCode, tempAreaName);
+        SyncLocationWeatherUiAfterChange();
+    }
+
+    private void OnResetWeatherAreaClick(object sender, RoutedEventArgs e)
+    {
+        _state.UpdateCurrentWeatherArea(null, null, null, clearPresetOverride: true);
+        SyncLocationWeatherUiAfterChange();
+    }
+
+    private void OnCustomWeatherAreaSearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            string? selectedMun = GetSelectedTag(CustomMunicipalityCombo);
+            string? selectedAreaTag = GetSelectedTag(CustomWeatherAreaCombo);
+            PopulateCustomWeatherAreaChoices(CustomWeatherAreaSearchBox.Text, selectedAreaTag);
+            string? class10Code = GetSelectedCustomClass10Code();
+            if (!string.IsNullOrEmpty(class10Code) && !string.IsNullOrEmpty(selectedMun) && selectedMun != AutoWeatherPresetTag)
+            {
+                SelectByTag(CustomMunicipalityCombo, selectedMun);
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnCustomWeatherAreaChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            PopulateCustomMunicipalityChoices(GetSelectedCustomClass10Code(), selectedMunicipalityCode: null);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OnEditCustomLocationClick(object sender, RoutedEventArgs e)
+    {
+        string currentId = _state.Settings.ProfileId;
+        var entry = _state.Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, currentId, StringComparison.OrdinalIgnoreCase));
+        if (entry is null) return;
+
+        _editingCustomLocationId = entry.Id;
+        CustomLocationFormTitle.Text = $"地点を編集: {entry.Label}";
+        AddCustomLocationBtn.Content = "変更を保存";
+        CancelEditCustomLocationBtn.Visibility = Visibility.Visible;
+
+        _loading = true;
+        try
+        {
+            CustomNameBox.Text = entry.Label;
+            CustomLatBox.Text = entry.Latitude.ToString("F4", CultureInfo.InvariantCulture);
+            CustomLonBox.Text = entry.Longitude.ToString("F4", CultureInfo.InvariantCulture);
+            CustomWeatherAreaSearchBox.Text = string.Empty;
+
+            string areaTag = !string.IsNullOrWhiteSpace(entry.JmaClass10Code)
+                ? Class10TagPrefix + entry.JmaClass10Code
+                : AutoWeatherPresetTag;
+            if (areaTag == AutoWeatherPresetTag && LocationProfile.IsPresetId(entry.WeatherPresetId))
+            {
+                areaTag = Class10TagPrefix + LocationProfile.GetById(entry.WeatherPresetId).JmaSubarea;
+            }
+            PopulateCustomWeatherAreaChoices(query: null, selectedTag: areaTag);
+            PopulateCustomMunicipalityChoices(GetSelectedCustomClass10Code(), entry.MunicipalityCode);
+        }
+        finally
+        {
+            _loading = false;
+        }
+        CustomLocationStatusText.Text = "内容を編集して「変更を保存」を押してください。";
+    }
+
+    private void OnCancelEditCustomLocationClick(object sender, RoutedEventArgs e)
+    {
+        ExitCustomLocationEditMode();
+        CustomLocationStatusText.Text = "編集をキャンセルしました。";
+    }
+
+    private void ExitCustomLocationEditMode()
+    {
+        _editingCustomLocationId = null;
+        CustomLocationFormTitle.Text = "地点を追加";
+        AddCustomLocationBtn.Content = "地点を追加して選択";
+        CancelEditCustomLocationBtn.Visibility = Visibility.Collapsed;
+
+        _loading = true;
+        try
+        {
+            CustomNameBox.Text = string.Empty;
+            CustomLatBox.Text = string.Empty;
+            CustomLonBox.Text = string.Empty;
+            CustomWeatherAreaSearchBox.Text = string.Empty;
+            PopulateCustomWeatherAreaChoices(query: null, selectedTag: AutoWeatherPresetTag);
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     private async void OnGetCurrentLocationClick(object sender, RoutedEventArgs e)
@@ -460,10 +906,48 @@ public sealed partial class SettingsView : UserControl
             return;
         }
 
-        string? presetTag = GetSelectedTag(CustomWeatherAreaCombo);
-        string? weatherPresetId = presetTag == AutoWeatherPresetTag || string.IsNullOrWhiteSpace(presetTag)
-            ? null
-            : presetTag;
+        string? class10Code = GetSelectedCustomClass10Code();
+        string? munTag = GetSelectedTag(CustomMunicipalityCombo);
+        string? municipalityCode = !string.IsNullOrWhiteSpace(class10Code)
+            && !string.IsNullOrWhiteSpace(munTag)
+            && munTag != AutoWeatherPresetTag
+            ? munTag
+            : null;
+
+        if (_editingCustomLocationId is not null)
+        {
+            var existing = _state.Settings.CustomLocations.FirstOrDefault(c =>
+                string.Equals(c.Id, _editingCustomLocationId, StringComparison.OrdinalIgnoreCase));
+            if (existing is not null)
+            {
+                var previousProfile = _state.CurrentProfile;
+                bool coordsChanged = Math.Abs(existing.Latitude - lat) > 1e-6 || Math.Abs(existing.Longitude - lon) > 1e-6;
+                bool areaChanged = !string.Equals(existing.JmaClass10Code, class10Code, StringComparison.Ordinal);
+
+                existing.Label = name;
+                existing.Latitude = lat;
+                existing.Longitude = lon;
+                existing.WeatherPresetId = null;
+                existing.JmaClass10Code = class10Code;
+                existing.MunicipalityCode = municipalityCode;
+                if (areaChanged)
+                {
+                    existing.JmaTempArea = null;
+                }
+
+                var updatedResolved = LocationProfile.ToProfile(existing);
+                string editAreaNote = class10Code is null
+                    ? $"最寄りの「{updatedResolved.AreaLabel}」を流用"
+                    : $"「{updatedResolved.AreaLabel}」（警報: {updatedResolved.Municipality}）を使用";
+                CustomLocationStatusText.Text = $"「{existing.Label}」を更新しました（予報区: {editAreaNote}）。";
+
+                ExitCustomLocationEditMode();
+                _state.ApplyProfileMutation(previousProfile, coordsChanged);
+                SyncLocationWeatherUiAfterChange();
+                return;
+            }
+            ExitCustomLocationEditMode();
+        }
 
         string id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
         int seq = 1;
@@ -479,33 +963,33 @@ public sealed partial class SettingsView : UserControl
             Label = name,
             Latitude = lat,
             Longitude = lon,
-            WeatherPresetId = weatherPresetId,
+            WeatherPresetId = null,
+            JmaClass10Code = class10Code,
+            MunicipalityCode = municipalityCode,
         };
         _state.Settings.CustomLocations.Add(entry);
 
         var resolved = LocationProfile.ToProfile(entry);
-        string areaNote = weatherPresetId is null
+        string areaNote = class10Code is null
             ? $"最寄りの「{resolved.AreaLabel}」を流用"
-            : $"「{resolved.AreaLabel}」を使用";
+            : $"「{resolved.AreaLabel}」（警報: {resolved.Municipality}）を使用";
         CustomLocationStatusText.Text = $"「{entry.Label}」を追加しました（予報区: {areaNote}）。";
-
-        CustomNameBox.Text = string.Empty;
-        CustomLatBox.Text = string.Empty;
-        CustomLonBox.Text = string.Empty;
-        CustomWeatherAreaCombo.SelectedIndex = 0;
 
         _loading = true;
         try
         {
-            _state.SwitchProfile(entry.Id);
-            PopulateProfilesIfChanged(force: true);
-            SelectByTag(ProfileCombo, _state.Settings.ProfileId);
+            CustomNameBox.Text = string.Empty;
+            CustomLatBox.Text = string.Empty;
+            CustomLonBox.Text = string.Empty;
+            CustomWeatherAreaSearchBox.Text = string.Empty;
+            PopulateCustomWeatherAreaChoices(query: null, selectedTag: AutoWeatherPresetTag);
         }
         finally
         {
             _loading = false;
         }
-        UpdateSelectedLocationInfo();
+        _state.SwitchProfile(entry.Id);
+        SyncLocationWeatherUiAfterChange();
     }
 
     private void OnDeleteCustomLocationClick(object sender, RoutedEventArgs e)
@@ -517,20 +1001,14 @@ public sealed partial class SettingsView : UserControl
             string.Equals(c.Id, currentId, StringComparison.OrdinalIgnoreCase));
         if (removed == 0) return;
 
+        if (_editingCustomLocationId is not null)
+        {
+            ExitCustomLocationEditMode();
+        }
         CustomLocationStatusText.Text = "選択していたカスタム地点を削除しました。";
 
-        _loading = true;
-        try
-        {
-            _state.SwitchProfile("wakayama");
-            PopulateProfilesIfChanged(force: true);
-            SelectByTag(ProfileCombo, _state.Settings.ProfileId);
-        }
-        finally
-        {
-            _loading = false;
-        }
-        UpdateSelectedLocationInfo();
+        _state.SwitchProfile("wakayama");
+        SyncLocationWeatherUiAfterChange();
     }
 
     private void OnBasicCheckClick(object sender, RoutedEventArgs e) => SaveBasicSettings();

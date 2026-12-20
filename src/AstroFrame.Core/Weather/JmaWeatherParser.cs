@@ -33,7 +33,9 @@ public sealed record WeatherForecast(
     string? ReportDatetime,
     string? PublishingOffice,
     IReadOnlyList<DayForecast> Days,
-    IReadOnlyList<WeeklyForecastDay> Weekly);
+    IReadOnlyList<WeeklyForecastDay> Weekly,
+    IReadOnlyList<string>? AvailableTempAreas = null,
+    string? SelectedTempArea = null);
 
 public sealed record WeatherWarning(string Code, string Name);
 
@@ -68,8 +70,19 @@ public static class JmaWeatherParser
     public const int WarningIntervalSeconds = 1800;
     public static readonly TimeSpan OldDataThreshold = TimeSpan.FromHours(2);
 
+    /// <summary>
+    /// 気象庁予報 JSON の配信オフィスコードへ読み替える。
+    /// 十勝地方（014030）は釧路・根室地方（014100）、奄美地方（460040）は鹿児島県（460100）の JSON に統合されている。
+    /// </summary>
+    public static string GetForecastOfficeCode(string officeCode) => officeCode switch
+    {
+        "014030" => "014100",
+        "460040" => "460100",
+        _ => officeCode,
+    };
+
     public static string GetForecastUrl(string officeCode) =>
-        $"https://www.jma.go.jp/bosai/forecast/data/forecast/{officeCode}.json";
+        $"https://www.jma.go.jp/bosai/forecast/data/forecast/{GetForecastOfficeCode(officeCode)}.json";
 
     public static string GetWarningUrl(string officeCode) =>
         $"https://www.jma.go.jp/bosai/warning/data/r8/{officeCode}.json";
@@ -205,7 +218,71 @@ public static class JmaWeatherParser
         return result;
     }
 
-    public static WeatherForecast? ParseForecast(string? json, string subareaCode, string tempAreaName)
+    /// <summary>
+    /// 予報 JSON 内の気温エリア名一覧（代表地点順・重複除去）を抽出する。
+    /// 不正または空 JSON の場合は空配列を返す。
+    /// </summary>
+    public static IReadOnlyList<string> ExtractTempAreas(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return ExtractTempAreasFromRoot(doc.RootElement);
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    private static IReadOnlyList<string> ExtractTempAreasFromRoot(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void CollectFromTimeSeries(JsonElement timeSeries)
+        {
+            if (!timeSeries.TryGetProperty("areas", out var areas) || areas.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+            foreach (var area in areas.EnumerateArray())
+            {
+                if (!area.TryGetProperty("area", out var info)) continue;
+                string? name = GetString(info, "name");
+                if (!string.IsNullOrWhiteSpace(name) && seen.Add(name))
+                {
+                    result.Add(name);
+                }
+            }
+        }
+
+        if (root[0].TryGetProperty("timeSeries", out var ts)
+            && ts.ValueKind == JsonValueKind.Array
+            && ts.GetArrayLength() > 2)
+        {
+            CollectFromTimeSeries(ts[2]);
+        }
+
+        if (result.Count == 0
+            && root.GetArrayLength() > 1
+            && root[1].TryGetProperty("timeSeries", out var wtsArr)
+            && wtsArr.ValueKind == JsonValueKind.Array
+            && wtsArr.GetArrayLength() > 1)
+        {
+            CollectFromTimeSeries(wtsArr[1]);
+        }
+
+        return result;
+    }
+
+    public static WeatherForecast? ParseForecast(string? json, string subareaCode, string tempAreaName, string? officeCode = null)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         try
@@ -219,6 +296,8 @@ public static class JmaWeatherParser
             string? office = GetString(first, "publishingOffice");
             var days = new List<DayForecast>();
             var weekly = new List<WeeklyForecastDay>();
+            var availableTempAreas = ExtractTempAreasFromRoot(root);
+            string? selectedTempArea = null;
 
             if (first.TryGetProperty("timeSeries", out var ts) && ts.ValueKind == JsonValueKind.Array)
             {
@@ -275,6 +354,10 @@ public static class JmaWeatherParser
                 {
                     var tempTs = ts[2];
                     var area = FindArea(tempTs, null, tempAreaName);
+                    if (area.HasValue && area.Value.TryGetProperty("area", out var tempAreaInfo))
+                    {
+                        selectedTempArea = GetString(tempAreaInfo, "name");
+                    }
                     if (area.HasValue && tempTs.TryGetProperty("timeDefines", out var tds))
                     {
                         for (int i = 0; i < tds.GetArrayLength(); i++)
@@ -305,10 +388,12 @@ public static class JmaWeatherParser
             {
                 JsonElement? wts = wtsArr.GetArrayLength() > 0 ? wtsArr[0] : null;
                 JsonElement? tts = wtsArr.GetArrayLength() > 1 ? wtsArr[1] : null;
-                JsonElement? wArea = wts.HasValue && wts.Value.TryGetProperty("areas", out var wa) && wa.ValueKind == JsonValueKind.Array && wa.GetArrayLength() > 0
-                    ? wa[0]
-                    : null;
-                JsonElement? tArea = tts.HasValue ? FindArea(tts.Value, null, tempAreaName) : null;
+                JsonElement? wArea = wts.HasValue ? FindWeeklyArea(wts.Value, subareaCode, officeCode) : null;
+                JsonElement? tArea = tts.HasValue ? FindArea(tts.Value, null, selectedTempArea ?? tempAreaName) : null;
+                if (selectedTempArea is null && tArea.HasValue && tArea.Value.TryGetProperty("area", out var wtAreaInfo))
+                {
+                    selectedTempArea = GetString(wtAreaInfo, "name");
+                }
 
                 if (wts.HasValue && wArea.HasValue && wts.Value.TryGetProperty("timeDefines", out var tds))
                 {
@@ -326,7 +411,7 @@ public static class JmaWeatherParser
                 }
             }
 
-            return new WeatherForecast(report, office, days, weekly);
+            return new WeatherForecast(report, office, days, weekly, availableTempAreas, selectedTempArea);
         }
         catch
         {
@@ -429,6 +514,35 @@ public static class JmaWeatherParser
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         return int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : null;
+    }
+
+    private static JsonElement? FindWeeklyArea(JsonElement timeSeries, string? subareaCode, string? officeCode)
+    {
+        if (!timeSeries.TryGetProperty("areas", out var areas) || areas.ValueKind != JsonValueKind.Array || areas.GetArrayLength() == 0)
+        {
+            return null;
+        }
+        if (!string.IsNullOrEmpty(subareaCode))
+        {
+            foreach (var area in areas.EnumerateArray())
+            {
+                if (area.TryGetProperty("area", out var info) && GetString(info, "code") == subareaCode)
+                {
+                    return area;
+                }
+            }
+        }
+        if (!string.IsNullOrEmpty(officeCode))
+        {
+            foreach (var area in areas.EnumerateArray())
+            {
+                if (area.TryGetProperty("area", out var info) && GetString(info, "code") == officeCode)
+                {
+                    return area;
+                }
+            }
+        }
+        return areas[0];
     }
 
     private static JsonElement? FindArea(JsonElement timeSeries, string? code, string? name)

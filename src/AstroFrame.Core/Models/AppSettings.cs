@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AstroFrame.Core.Weather;
 
 namespace AstroFrame.Core.Models;
 
@@ -22,8 +23,22 @@ public sealed class CalendarEntry
 }
 
 /// <summary>
+/// 既定プリセットに対する気象庁予報区の上書き設定。
+/// </summary>
+public sealed class WeatherAreaOverride
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JmaClass10Code { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MunicipalityCode { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JmaTempArea { get; set; }
+}
+
+/// <summary>
 /// 利用者が追加したカスタム地点。
 /// WeatherPresetId が未指定のときは緯度・経度から最も近い既定プリセットの予報区を流用する。
+/// JmaClass10Code 等が指定されている場合は気象庁カタログの該当予報区・市区町村・気温地点を優先する。
 /// </summary>
 public sealed class CustomLocationEntry
 {
@@ -33,6 +48,15 @@ public sealed class CustomLocationEntry
     public double Longitude { get; set; }
     /// <summary>天気取得に流用するプリセット ID。null/空文字のときは緯度・経度から最寄りプリセットを自動選択する。</summary>
     public string? WeatherPresetId { get; set; }
+    /// <summary>気象庁 class10 予報区コード（任意）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JmaClass10Code { get; set; }
+    /// <summary>気象庁 class20 市区町村コード（任意・警報/注意報対象）。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? MunicipalityCode { get; set; }
+    /// <summary>予報 JSON 内の気温エリア名（任意）。未指定時は代表地点を使用。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JmaTempArea { get; set; }
 }
 
 /// <summary>
@@ -85,6 +109,7 @@ public sealed class AppSettings
 
     public string ProfileId { get; set; } = "wakayama";
     public List<CustomLocationEntry> CustomLocations { get; set; } = new();
+    public Dictionary<string, WeatherAreaOverride> WeatherAreaOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     // 旧 settings.json 移行用（読み込み互換のみ維持し、保存時は書き出さない）
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -192,8 +217,26 @@ public sealed class AppSettings
                 Latitude = c.Latitude,
                 Longitude = c.Longitude,
                 WeatherPresetId = c.WeatherPresetId,
+                JmaClass10Code = c.JmaClass10Code,
+                MunicipalityCode = c.MunicipalityCode,
+                JmaTempArea = c.JmaTempArea,
             })
             .ToList();
+
+        WeatherAreaOverrides = new Dictionary<string, WeatherAreaOverride>(StringComparer.OrdinalIgnoreCase);
+        if (source.WeatherAreaOverrides is not null)
+        {
+            foreach (var (key, ov) in source.WeatherAreaOverrides)
+            {
+                if (string.IsNullOrWhiteSpace(key) || ov is null) continue;
+                WeatherAreaOverrides[key] = new WeatherAreaOverride
+                {
+                    JmaClass10Code = ov.JmaClass10Code,
+                    MunicipalityCode = ov.MunicipalityCode,
+                    JmaTempArea = ov.JmaTempArea,
+                };
+            }
+        }
 
         UseManualCoordinates = source.UseManualCoordinates;
         ManualLatitude = source.ManualLatitude;
@@ -313,6 +356,9 @@ public sealed class AppSettings
     public void Normalize()
     {
         CustomLocations ??= new();
+        WeatherAreaOverrides = WeatherAreaOverrides is null
+            ? new Dictionary<string, WeatherAreaOverride>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, WeatherAreaOverride>(WeatherAreaOverrides, StringComparer.OrdinalIgnoreCase);
         SwitchBotDevices ??= new();
         GoogleCalendars ??= new();
 
@@ -391,6 +437,16 @@ public sealed class AppSettings
                 ? null
                 : LocationProfile.IsPresetId(entry.WeatherPresetId) ? entry.WeatherPresetId.Trim() : null;
 
+            var basePreset = LocationProfile.IsPresetId(weatherPreset)
+                ? LocationProfile.GetById(weatherPreset)
+                : LocationProfile.FindNearestPreset(entry.Latitude, entry.Longitude);
+
+            var (normClass10, normMun, normTemp) = NormalizeWeatherAreaSelection(
+                entry.JmaClass10Code,
+                entry.MunicipalityCode,
+                entry.JmaTempArea,
+                basePreset.JmaOffice);
+
             cleaned.Add(new CustomLocationEntry
             {
                 Id = id,
@@ -398,9 +454,36 @@ public sealed class AppSettings
                 Latitude = entry.Latitude,
                 Longitude = entry.Longitude,
                 WeatherPresetId = weatherPreset,
+                JmaClass10Code = normClass10,
+                MunicipalityCode = normMun,
+                JmaTempArea = normTemp,
             });
         }
         CustomLocations = cleaned;
+
+        // 既定プリセットの予報区上書き設定を正規化
+        var cleanedOverrides = new Dictionary<string, WeatherAreaOverride>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (rawKey, ov) in WeatherAreaOverrides)
+        {
+            if (string.IsNullOrWhiteSpace(rawKey) || ov is null) continue;
+            if (!LocationProfile.IsPresetId(rawKey)) continue;
+
+            var preset = LocationProfile.GetById(rawKey);
+            var (normClass10, normMun, normTemp) = NormalizeWeatherAreaSelection(
+                ov.JmaClass10Code,
+                ov.MunicipalityCode,
+                ov.JmaTempArea,
+                preset.JmaOffice);
+
+            if (normClass10 is null && normMun is null && normTemp is null) continue;
+            cleanedOverrides[preset.Id] = new WeatherAreaOverride
+            {
+                JmaClass10Code = normClass10,
+                MunicipalityCode = normMun,
+                JmaTempArea = normTemp,
+            };
+        }
+        WeatherAreaOverrides = cleanedOverrides;
 
         // 選択中地点が既定プリセットにもカスタム地点にも無ければ和歌山県へ戻す
         if (!LocationProfile.IsPresetId(ProfileId)
@@ -461,5 +544,30 @@ public sealed class AppSettings
         AircraftRefreshIntervalMinutes = NormalizeRefreshInterval(AircraftRefreshIntervalMinutes, MinAircraftRefreshIntervalMinutes);
         SwitchBotRefreshIntervalMinutes = NormalizeRefreshInterval(SwitchBotRefreshIntervalMinutes, MinSwitchBotRefreshIntervalMinutes);
         CalendarRefreshIntervalMinutes = NormalizeRefreshInterval(CalendarRefreshIntervalMinutes, MinCalendarRefreshIntervalMinutes);
+    }
+
+    private static (string? Class10Code, string? MunicipalityCode, string? TempArea) NormalizeWeatherAreaSelection(
+        string? rawClass10,
+        string? rawMunicipality,
+        string? rawTempArea,
+        string fallbackOfficeCode)
+    {
+        var catalog = JmaAreaCatalog.Default;
+        var area = catalog.FindClass10(rawClass10);
+        string? class10Code = area?.Code;
+        string targetOffice = area?.OfficeCode ?? fallbackOfficeCode;
+
+        string? municipalityCode = null;
+        if (!string.IsNullOrWhiteSpace(rawMunicipality))
+        {
+            var mun = catalog.FindMunicipality(rawMunicipality);
+            if (mun is not null && string.Equals(mun.OfficeCode, targetOffice, StringComparison.OrdinalIgnoreCase))
+            {
+                municipalityCode = mun.Code;
+            }
+        }
+
+        string? tempArea = string.IsNullOrWhiteSpace(rawTempArea) ? null : rawTempArea.Trim();
+        return (class10Code, municipalityCode, tempArea);
     }
 }
