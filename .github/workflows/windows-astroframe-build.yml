@@ -1,17 +1,17 @@
 name: Build AstroFrame for Windows
 
 on:
-  #push:
-  #  branches: [ main ]
-  #  tags: [ 'v*' ]
-  #pull_request:
-  #  branches: [ main ]
+  # push:
+  #   branches: [ main ]
+  #   tags: [ 'v*' ]
+  # pull_request:
+  #   branches: [ main ]
   workflow_dispatch:
-  inputs:
-    build_store_package:
-      description: "Store提出用パッケージ（.msixupload）も生成する"
-      type: boolean
-      default: false
+    inputs:
+      build_store_package:
+        description: 'Store提出用パッケージ（.msixupload）も生成する'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,7 +27,7 @@ jobs:
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "11.0.x"
+          dotnet-version: '11.0.x'
 
       - name: Generate placeholder assets if missing
         shell: pwsh
