@@ -160,6 +160,11 @@ if ! dotnet publish "$MAC_CSPROJ" \
     -c "$CONFIGURATION" \
     -r "$RID" \
     --self-contained true \
+    -p:PublishTrimmed=true \
+    -p:TrimMode=partial \
+    -p:DebugType=none \
+    -p:DebugSymbols=false \
+    -p:SatelliteResourceLanguages=ja \
     -p:Version="$VERSION" \
     -o "$PUBLISH_DIR"; then
     die "dotnet publish に失敗しました。"
