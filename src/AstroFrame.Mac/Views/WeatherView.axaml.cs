@@ -226,7 +226,7 @@ public partial class WeatherView : UserControl
         IReadOnlyList<WeeklyForecastDay>? weekly,
         IBrush fgBrush,
         IBrush subBrush,
-        Theme.ThemePalette palette)
+        global::AstroFrame.Mac.Theme.ThemePalette palette)
     {
         var cols = new[] { WeeklyCol0, WeeklyCol1, WeeklyCol2, WeeklyCol3, WeeklyCol4, WeeklyCol5, WeeklyCol6 };
         var dates = new[] { WeeklyDate0, WeeklyDate1, WeeklyDate2, WeeklyDate3, WeeklyDate4, WeeklyDate5, WeeklyDate6 };
@@ -308,21 +308,21 @@ public partial class WeatherView : UserControl
 
         var top = groups[0];
         var topStyle = top.Style;
-        WarningBanner.Background = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Background));
-        WarningBanner.BorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Border));
-        WarningText.Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground));
+        WarningBanner.Background = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Background));
+        WarningBanner.BorderBrush = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Border));
+        WarningText.Foreground = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Foreground));
         WarningText.Text = $"【{topStyle.Label}】{municipality} 発表中：{string.Join("・", top.Warnings.Select(w => w.Name))}";
 
         if (groups.Count > 1)
         {
-            var innerBorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground, 180));
+            var innerBorderBrush = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Foreground, 180));
             for (int i = 1; i < groups.Count; i++)
             {
                 var group = groups[i];
                 var style = group.Style;
                 var strip = new Border
                 {
-                    Background = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Background)),
+                    Background = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(style.Background)),
                     BorderBrush = innerBorderBrush,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(4),
@@ -330,7 +330,7 @@ public partial class WeatherView : UserControl
                     Child = new SelectableTextBlock
                     {
                         Text = $"【{style.Label}】{string.Join("・", group.Warnings.Select(w => w.Name))}",
-                        Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Foreground)),
+                        Foreground = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(style.Foreground)),
                         FontSize = 14,
                         FontWeight = FontWeight.Bold,
                         TextWrapping = TextWrapping.Wrap,

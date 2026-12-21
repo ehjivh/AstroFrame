@@ -144,7 +144,7 @@ public partial class HomeView : UserControl
         UpdateLeftPane(now, profile, palette);
     }
 
-    private void UpdateLeftPane(DateTimeOffset now, AstroFrame.Core.Models.LocationProfile profile, Theme.ThemePalette palette)
+    private void UpdateLeftPane(DateTimeOffset now, AstroFrame.Core.Models.LocationProfile profile, global::AstroFrame.Mac.Theme.ThemePalette palette)
     {
         string content = _state.Settings.HomeContent;
         bool usePhoto = content == "photo" && _state.Photos.PhotoCount > 0;
@@ -246,21 +246,21 @@ public partial class HomeView : UserControl
 
         var top = groups[0];
         var topStyle = top.Style;
-        WarningBanner.Background = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Background));
-        WarningBanner.BorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Border));
-        WarningText.Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground));
+        WarningBanner.Background = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Background));
+        WarningBanner.BorderBrush = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Border));
+        WarningText.Foreground = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Foreground));
         WarningText.Text = $"【{topStyle.Label}】{municipality}: {string.Join("・", top.Warnings.Select(w => w.Name))}";
 
         if (groups.Count > 1)
         {
-            var innerBorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground, 180));
+            var innerBorderBrush = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(topStyle.Foreground, 180));
             for (int i = 1; i < groups.Count; i++)
             {
                 var group = groups[i];
                 var style = group.Style;
                 var strip = new Border
                 {
-                    Background = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Background)),
+                    Background = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(style.Background)),
                     BorderBrush = innerBorderBrush,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(3),
@@ -268,7 +268,7 @@ public partial class HomeView : UserControl
                     Child = new SelectableTextBlock
                     {
                         Text = $"【{style.Label}】{string.Join("・", group.Warnings.Select(w => w.Name))}",
-                        Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Foreground)),
+                        Foreground = new SolidColorBrush(global::AstroFrame.Mac.Theme.ThemePalette.ToColor(style.Foreground)),
                         FontSize = 13,
                         FontWeight = FontWeight.Bold,
                         TextWrapping = TextWrapping.Wrap,
