@@ -8,6 +8,7 @@ obj/
 *.userosscache
 *.sln.docstates
 *.log
+*.DS_Store
 
 # MSIX / パッケージング成果物
 AppPackages/

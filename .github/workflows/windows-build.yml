@@ -1,0 +1,82 @@
+# GitHub Actions ワークフロー案: AstroFrame for Windows インストーラー exe 生成
+#
+# 【重要】配置先: .github/workflows/windows-build.yml
+# GitHub App の workflows 権限不足のため、本リポジトリでは packaging/windows-build.yml に
+# 案として配置しています。リポジトリ管理者が手動で .github/workflows/windows-build.yml へ配置してください。
+#
+# - 実行トリガーは手動実行（workflow_dispatch）のみです。push / pull_request では実行しません。
+# - GitHub Releases への自動作成・添付は行いません。artifact を確認のうえ手動で Releases へ添付してください。
+
+name: Build AstroFrame for Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '表示バージョン（省略時は src/AstroFrame.Core/Models/AppSettings.cs の CurrentVersion を使用）'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Show .NET environment
+        run: dotnet --info
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            $nsisDir = Join-Path ${env:ProgramFiles(x86)} "NSIS"
+            if (-not (Test-Path (Join-Path $nsisDir "makensis.exe"))) {
+              choco install nsis -y
+              if ($LASTEXITCODE -ne 0) {
+                throw "NSIS のインストールに失敗しました（終了コード: $LASTEXITCODE）"
+              }
+            }
+            if (Test-Path (Join-Path $nsisDir "makensis.exe")) {
+              Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
+            }
+          }
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis) {
+            $makensis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+          }
+          & $makensis /VERSION
+
+      - name: Run AstroFrame.Core self-tests
+        run: dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
+
+      - name: Build unpackaged app and NSIS installer
+        shell: powershell
+        env:
+          ASTROFRAME_VERSION: ${{ inputs.version }}
+        run: |
+          $params = @{ SkipTests = $true }
+          if (-not [string]::IsNullOrWhiteSpace($env:ASTROFRAME_VERSION)) {
+            $params.Version = $env:ASTROFRAME_VERSION
+          }
+          & .\packaging\build-installer.ps1 @params
+
+      - name: Upload installer exe and SHA-256 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstroFrame-Windows-x64
+          path: |
+            dist/windows/AstroFrame-*-windows-x64-setup.exe
+            dist/windows/AstroFrame-*-windows-x64-setup.exe.sha256
+          if-no-files-found: error

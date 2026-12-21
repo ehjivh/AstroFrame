@@ -1,0 +1,135 @@
+# GitHub Actions ワークフロー案: AstroFrame Windows / Mac 両 OS 同時ビルド（2ジョブ構成）
+#
+# 【重要】配置先: .github/workflows/release-build-all.yml
+# GitHub App の workflows 権限不足のため、本リポジトリでは packaging/release-build-all.yml に
+# 案として配置しています。リポジトリ管理者が手動で .github/workflows/release-build-all.yml へ配置してください。
+#
+# - 実行トリガーは手動実行（workflow_dispatch）のみです。push / pull_request では実行しません。
+# - Windows 用と Mac 用の 2 ジョブを並列実行し、それぞれ別 artifact としてアップロードします。
+# - GitHub Releases への自動作成・添付は行いません。両 artifact を確認のうえ手動で 1 つの Release へ添付してください。
+
+name: Build AstroFrame (Windows & Mac)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '共通の表示バージョン（例: 0.1.0。省略時は各プロジェクトの既定バージョンを使用）'
+        required: false
+        type: string
+        default: ''
+      mac_build_version:
+        description: 'Mac 版ビルドバージョン CFBundleVersion（任意・省略時は表示バージョンの数値部）'
+        required: false
+        type: string
+        default: ''
+      build_windows:
+        description: 'Windows 版インストーラー exe をビルドする'
+        required: false
+        type: boolean
+        default: true
+      build_macos:
+        description: 'Mac 版 DMG をビルドする'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    if: ${{ inputs.build_windows }}
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Show .NET environment
+        run: dotnet --info
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            $nsisDir = Join-Path ${env:ProgramFiles(x86)} "NSIS"
+            if (-not (Test-Path (Join-Path $nsisDir "makensis.exe"))) {
+              choco install nsis -y
+              if ($LASTEXITCODE -ne 0) {
+                throw "NSIS のインストールに失敗しました（終了コード: $LASTEXITCODE）"
+              }
+            }
+            if (Test-Path (Join-Path $nsisDir "makensis.exe")) {
+              Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
+            }
+          }
+          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis) {
+            $makensis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+          }
+          & $makensis /VERSION
+
+      - name: Run AstroFrame.Core self-tests
+        run: dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
+
+      - name: Build unpackaged app and NSIS installer
+        shell: powershell
+        env:
+          ASTROFRAME_VERSION: ${{ inputs.version }}
+        run: |
+          $params = @{ SkipTests = $true }
+          if (-not [string]::IsNullOrWhiteSpace($env:ASTROFRAME_VERSION)) {
+            $params.Version = $env:ASTROFRAME_VERSION
+          }
+          & .\packaging\build-installer.ps1 @params
+
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstroFrame-Windows-x64
+          path: |
+            dist/windows/AstroFrame-*-windows-x64-setup.exe
+            dist/windows/AstroFrame-*-windows-x64-setup.exe.sha256
+          if-no-files-found: error
+
+  build-macos:
+    if: ${{ inputs.build_macos }}
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Show .NET environment
+        run: dotnet --info
+
+      - name: Run AstroFrame.Core self-tests
+        run: dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
+
+      - name: Build .app, ad-hoc sign, and create DMG
+        env:
+          ASTROFRAME_VERSION: ${{ inputs.version }}
+          ASTROFRAME_BUILD_VERSION: ${{ inputs.mac_build_version }}
+        run: |
+          chmod +x packaging/macos/*.sh
+          ./packaging/macos/build-dmg.sh
+
+      - name: Upload Mac DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AstroFrame-macOS-arm64
+          path: |
+            dist/macos/AstroFrame-*-macos-arm64.dmg
+            dist/macos/AstroFrame-*-macos-arm64.dmg.sha256
+          if-no-files-found: error
