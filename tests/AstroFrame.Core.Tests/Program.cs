@@ -934,12 +934,12 @@ RunTest("SwitchBot署名と応答解釈", () =>
 
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, 48, DateTimeOffset.Now)),
-        "気温 22.5℃ 湿度 48%",
-        "ホーム表示は気温・湿度の表示名付き");
+        "リビング 気温 22.5℃ 湿度 48%",
+        "ホーム表示は表示名を前に付け気温・湿度を表示");
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, null, DateTimeOffset.Now)),
-        "気温 22.5℃",
-        "湿度欠損時は気温のみ");
+        "リビング 気温 22.5℃",
+        "湿度欠損時は表示名と気温のみ");
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", null, null, null, "err")),
         "取得不可",

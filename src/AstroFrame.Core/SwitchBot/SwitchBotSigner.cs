@@ -101,7 +101,7 @@ public static class SwitchBotSigner
     }
 
     /// <summary>
-    /// ホーム画面向け SwitchBot 表示文字列（デバイス名ではなく「気温」「湿度」の表示名で示す）。
+    /// ホーム画面向け SwitchBot 表示文字列（先頭にデバイスの表示名を付け、「気温」「湿度」の表示名で示す）。
     /// </summary>
     public static string FormatHomeSummary(SwitchBotReading reading)
     {
@@ -112,7 +112,8 @@ public static class SwitchBotSigner
         string hum = reading.HumidityPercent.HasValue
             ? $" 湿度 {reading.HumidityPercent.Value:F0}%"
             : string.Empty;
-        return $"気温 {reading.TemperatureC.Value:F1}℃{hum}";
+        string label = string.IsNullOrWhiteSpace(reading.Label) ? string.Empty : $"{reading.Label} ";
+        return $"{label}気温 {reading.TemperatureC.Value:F1}℃{hum}";
     }
 
     public static string ComputeSignature(string token, string secret, string timestampMs, string nonce)
