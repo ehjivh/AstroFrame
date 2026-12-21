@@ -934,12 +934,12 @@ RunTest("SwitchBot署名と応答解釈", () =>
 
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, 48, DateTimeOffset.Now)),
-        "22.5℃ / 48%",
-        "ホーム表示は接頭辞なしで温湿度のみ");
+        "気温 22.5℃ 湿度 48%",
+        "ホーム表示は気温・湿度の表示名付き");
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", 22.5, null, DateTimeOffset.Now)),
-        "22.5℃",
-        "湿度欠損時は温度のみ");
+        "気温 22.5℃",
+        "湿度欠損時は気温のみ");
     AssertEqual(
         SwitchBotSigner.FormatHomeSummary(new SwitchBotReading("MTR1", "リビング", null, null, null, "err")),
         "取得不可",
@@ -1449,6 +1449,119 @@ RunTest("地点マッピング手動上書きフラグ: 保存・復元・旧JSO
     AssertEqual(dirty.CustomLocations[0].IsManualForecastArea, false, "不正class10でForecastフラグクリア");
     AssertEqual(dirty.CustomLocations[0].IsManualWarningMunicipality, false, "別office市区町村でWarningフラグクリア");
     AssertEqual(dirty.CustomLocations[0].IsManualTempArea, false, "空白気温地点でTempフラグクリア");
+});
+
+RunTest("気象庁警報: 警戒レベル判定・配色・最高レベル算出・グループ化", () =>
+{
+    // 特別警報 (32〜37): 名称あり・名称空のコードフォールバック
+    foreach (var code in new[] { "32", "33", "34", "35", "36", "37" })
+    {
+        var w = new WeatherWarning(code, JmaWeatherParser.GetWarningName(code));
+        AssertEqual(w.Level, WarningAlertLevel.Level5, $"特別警報 {code} プロパティ");
+        AssertEqual(JmaWeatherParser.GetWarningLevel(code, ""), WarningAlertLevel.Level5, $"特別警報 {code} コードのみ");
+    }
+
+    // 危険警報（名称接尾辞: 「警報」へ誤マッチしないこと）
+    var danger1 = new WeatherWarning("42", "大雨危険警報");
+    var danger2 = new WeatherWarning("99", "洪水危険警報");
+    AssertEqual(danger1.Level, WarningAlertLevel.Level4, "大雨危険警報");
+    AssertEqual(danger2.Level, WarningAlertLevel.Level4, "洪水危険警報");
+
+    // 警報 (02〜08): 名称あり・名称空
+    foreach (var code in new[] { "02", "03", "04", "05", "06", "07", "08" })
+    {
+        var w = new WeatherWarning(code, JmaWeatherParser.GetWarningName(code));
+        AssertEqual(w.Level, WarningAlertLevel.Level3, $"警報 {code} プロパティ");
+        AssertEqual(JmaWeatherParser.GetWarningLevel(code, ""), WarningAlertLevel.Level3, $"警報 {code} コードのみ");
+    }
+
+    // 注意報 (10, 12〜26): 名称あり・名称空
+    var advisoryCodes = new[] { "10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26" };
+    foreach (var code in advisoryCodes)
+    {
+        var w = new WeatherWarning(code, JmaWeatherParser.GetWarningName(code));
+        AssertEqual(w.Level, WarningAlertLevel.Level2, $"注意報 {code} プロパティ");
+        AssertEqual(JmaWeatherParser.GetWarningLevel(code, ""), WarningAlertLevel.Level2, $"注意報 {code} コードのみ");
+    }
+
+    // 未知コード・欠番・空文字・null
+    var unknown99 = new WeatherWarning("99", JmaWeatherParser.GetWarningName("99"));
+    AssertEqual(unknown99.Level, WarningAlertLevel.Unknown, "未知コード99");
+    AssertEqual(JmaWeatherParser.GetWarningLevel("11", ""), WarningAlertLevel.Unknown, "欠番コード11");
+    AssertEqual(JmaWeatherParser.GetWarningLevel("", ""), WarningAlertLevel.Unknown, "空コード・空名称");
+    AssertEqual(JmaWeatherParser.GetWarningLevel((WeatherWarning?)null), WarningAlertLevel.Unknown, "null WeatherWarning");
+
+    // 最高レベル算出
+    var wAdvisory = new WeatherWarning("14", "雷注意報");
+    var wAdvisory2 = new WeatherWarning("15", "強風注意報");
+    var wWarning = new WeatherWarning("03", "大雨警報");
+    var wDanger = new WeatherWarning("42", "大雨危険警報");
+    var wEmergency = new WeatherWarning("33", "大雨特別警報");
+
+    Assert(JmaWeatherParser.GetHighestWarningLevel(null) is null, "null一覧の最高レベル");
+    Assert(JmaWeatherParser.GetHighestWarningLevel(Array.Empty<WeatherWarning>()) is null, "空一覧の最高レベル");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wAdvisory }), WarningAlertLevel.Level2, "注意報のみ");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wAdvisory, wWarning }), WarningAlertLevel.Level3, "注意報+警報");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wWarning, wDanger }), WarningAlertLevel.Level4, "警報+危険警報");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wAdvisory, wDanger, wEmergency, wWarning }), WarningAlertLevel.Level5, "全レベル混在");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { unknown99 }), WarningAlertLevel.Unknown, "未知のみ");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wAdvisory, unknown99 }), WarningAlertLevel.Unknown, "注意報+未知は格下げしない");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wWarning, unknown99 }), WarningAlertLevel.Level3, "警報+未知は警報");
+    AssertEqual(JmaWeatherParser.GetHighestWarningLevel(new[] { wEmergency, unknown99 }), WarningAlertLevel.Level5, "特別警報+未知は特別警報");
+
+    // グループ化
+    AssertEqual(JmaWeatherParser.GroupWarningsByLevel(Array.Empty<WeatherWarning>()).Count, 0, "空グループ化");
+
+    var singleGroup = JmaWeatherParser.GroupWarningsByLevel(new[] { wAdvisory, wAdvisory2 });
+    AssertEqual(singleGroup.Count, 1, "単一レベルグループ数");
+    AssertEqual(singleGroup[0].Level, WarningAlertLevel.Level2, "単一レベル区分");
+    AssertEqual(singleGroup[0].Warnings.Count, 2, "単一レベル件数");
+    AssertEqual(singleGroup[0].Warnings[0].Code, "14", "単一レベル順序1");
+    AssertEqual(singleGroup[0].Warnings[1].Code, "15", "単一レベル順序2");
+
+    var mixed4 = JmaWeatherParser.GroupWarningsByLevel(new[] { wAdvisory, wWarning, wDanger, wEmergency });
+    AssertEqual(mixed4.Count, 4, "4レベル混在グループ数");
+    AssertEqual(mixed4[0].Level, WarningAlertLevel.Level5, "4レベル1位");
+    AssertEqual(mixed4[1].Level, WarningAlertLevel.Level4, "4レベル2位");
+    AssertEqual(mixed4[2].Level, WarningAlertLevel.Level3, "4レベル3位");
+    AssertEqual(mixed4[3].Level, WarningAlertLevel.Level2, "4レベル4位");
+
+    var advUnknown = JmaWeatherParser.GroupWarningsByLevel(new[] { wAdvisory, unknown99 });
+    AssertEqual(advUnknown.Count, 2, "注意報+未知グループ数");
+    AssertEqual(advUnknown[0].Level, WarningAlertLevel.Unknown, "注意報+未知でUnknown先頭");
+    AssertEqual(advUnknown[1].Level, WarningAlertLevel.Level2, "注意報+未知でLevel2次位");
+
+    var warnUnknownAdv = JmaWeatherParser.GroupWarningsByLevel(new[] { wAdvisory, unknown99, wWarning });
+    AssertEqual(warnUnknownAdv.Count, 3, "警報+未知+注意報グループ数");
+    AssertEqual(warnUnknownAdv[0].Level, WarningAlertLevel.Level3, "警報+未知+注意報 1位");
+    AssertEqual(warnUnknownAdv[1].Level, WarningAlertLevel.Unknown, "警報+未知+注意報 2位");
+    AssertEqual(warnUnknownAdv[2].Level, WarningAlertLevel.Level2, "警報+未知+注意報 3位");
+
+    // 配色定義とコントラスト文字色・ラベル
+    var s5 = WarningLevelColors.GetStyle(WarningAlertLevel.Level5);
+    AssertEqual(s5.Background.Hex, "#000000", "Level5背景");
+    AssertEqual(s5.Foreground.Hex, "#FFFFFF", "Level5文字");
+    AssertEqual(s5.Label, "警戒レベル5相当", "Level5ラベル");
+
+    var s4 = WarningLevelColors.GetStyle(WarningAlertLevel.Level4);
+    AssertEqual(s4.Background.Hex, "#AA00AA", "Level4背景");
+    AssertEqual(s4.Foreground.Hex, "#FFFFFF", "Level4文字");
+    AssertEqual(s4.Label, "警戒レベル4相当", "Level4ラベル");
+
+    var s3 = WarningLevelColors.GetStyle(WarningAlertLevel.Level3);
+    AssertEqual(s3.Background.Hex, "#FF2800", "Level3背景");
+    AssertEqual(s3.Foreground.Hex, "#FFFFFF", "Level3文字");
+    AssertEqual(s3.Label, "警戒レベル3相当", "Level3ラベル");
+
+    var s2 = WarningLevelColors.GetStyle(WarningAlertLevel.Level2);
+    AssertEqual(s2.Background.Hex, "#FAF500", "Level2背景");
+    AssertEqual(s2.Foreground.Hex, "#000000", "Level2文字");
+    AssertEqual(s2.Label, "警戒レベル2相当", "Level2ラベル");
+
+    var sU = WarningLevelColors.GetStyle(WarningAlertLevel.Unknown);
+    AssertEqual(sU.Background.Hex, "#FF2800", "Unknown背景");
+    AssertEqual(sU.Foreground.Hex, "#FFFFFF", "Unknown文字");
+    AssertEqual(sU.Label, "警戒レベル不明", "Unknownラベル");
 });
 
 Console.WriteLine();

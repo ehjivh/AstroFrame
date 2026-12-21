@@ -49,8 +49,6 @@ public sealed partial class WeatherView : UserControl
         SourceText.Foreground = subBrush;
         StaleBanner.Background = new SolidColorBrush(palette.StaleBg);
         StaleText.Foreground = new SolidColorBrush(palette.StaleFg);
-        WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
-        WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
 
         WeatherExportBtn.Visibility = _state.Settings.ShowExportButtons ? Visibility.Visible : Visibility.Collapsed;
         if (_state.IsRedMode)
@@ -79,7 +77,7 @@ public sealed partial class WeatherView : UserControl
             TomorrowIconCanvas.Invalidate();
             UpdateWeekly(null, fgBrush, subBrush);
             StaleBanner.Visibility = Visibility.Collapsed;
-            WarningBanner.Visibility = Visibility.Collapsed;
+            UpdateWarningBanner(profile.Municipality, null);
             SwitchBotAllText.Visibility = Visibility.Collapsed;
             return;
         }
@@ -107,15 +105,7 @@ public sealed partial class WeatherView : UserControl
             StaleBanner.Visibility = Visibility.Collapsed;
         }
 
-        if (weather.Warnings.Count > 0)
-        {
-            WarningBanner.Visibility = Visibility.Visible;
-            WarningText.Text = $"{profile.Municipality} 発表中：{string.Join("・", weather.Warnings.Select(w => w.Name))}";
-        }
-        else
-        {
-            WarningBanner.Visibility = Visibility.Collapsed;
-        }
+        UpdateWarningBanner(profile.Municipality, weather.Warnings);
 
         // SwitchBot 全台
         if (_state.Settings.SwitchBotEnabled && _state.SwitchBotReadings.Count > 0)
@@ -311,6 +301,63 @@ public sealed partial class WeatherView : UserControl
 
             icons[i].Invalidate();
         }
+    }
+
+    private void UpdateWarningBanner(string municipality, IReadOnlyList<WeatherWarning>? warnings)
+    {
+        var groups = JmaWeatherParser.GroupWarningsByLevel(warnings);
+        WarningSubList.Children.Clear();
+
+        if (groups.Count == 0)
+        {
+            WarningSubList.Visibility = Visibility.Collapsed;
+            WarningBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var top = groups[0];
+        var topStyle = top.Style;
+        WarningBanner.Background = new SolidColorBrush(ThemePalette.ToColor(topStyle.Background));
+        WarningBanner.BorderBrush = new SolidColorBrush(ThemePalette.ToColor(topStyle.Border));
+        WarningText.Foreground = new SolidColorBrush(ThemePalette.ToColor(topStyle.Foreground));
+        WarningText.Text = $"【{topStyle.Label}】{municipality} 発表中：{string.Join("・", top.Warnings.Select(w => w.Name))}";
+
+        if (groups.Count > 1)
+        {
+            var innerBorderBrush = new SolidColorBrush(ThemePalette.ToColor(topStyle.Foreground, 180));
+            for (int i = 1; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                var style = group.Style;
+                var strip = new Border
+                {
+                    Background = new SolidColorBrush(ThemePalette.ToColor(style.Background)),
+                    BorderBrush = innerBorderBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(10, 4, 10, 4),
+                    Child = new TextBlock
+                    {
+                        Text = $"【{style.Label}】{string.Join("・", group.Warnings.Select(w => w.Name))}",
+                        Foreground = new SolidColorBrush(ThemePalette.ToColor(style.Foreground)),
+                        FontSize = 14,
+                        FontWeight = FontWeights.Bold,
+                        TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        IsTextSelectionEnabled = true,
+                    },
+                };
+                WarningSubList.Children.Add(strip);
+            }
+            WarningSubList.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            WarningSubList.Visibility = Visibility.Collapsed;
+        }
+
+        WarningBanner.Visibility = Visibility.Visible;
     }
 
     private static string FormatDay(DayForecast d, bool includePopsLine)

@@ -46,16 +46,20 @@
                         HorizontalAlignment="Stretch"
                         Margin="16,12">
                 <Border x:Name="WarningBanner"
+                        BorderThickness="1"
                         CornerRadius="4"
                         Padding="12,7"
                         Margin="12,0"
                         IsVisible="False">
-                    <SelectableTextBlock x:Name="WarningText"
-                                         FontSize="15"
-                                         FontWeight="Bold"
-                                         TextWrapping="Wrap"
-                                         TextAlignment="Center"
-                                         HorizontalAlignment="Center" />
+                    <StackPanel Spacing="4">
+                        <SelectableTextBlock x:Name="WarningText"
+                                             FontSize="15"
+                                             FontWeight="Bold"
+                                             TextWrapping="Wrap"
+                                             TextAlignment="Center"
+                                             HorizontalAlignment="Center" />
+                        <StackPanel x:Name="WarningSubList" Spacing="4" IsVisible="False" />
+                    </StackPanel>
                 </Border>
 
                 <SelectableTextBlock x:Name="ClockText"

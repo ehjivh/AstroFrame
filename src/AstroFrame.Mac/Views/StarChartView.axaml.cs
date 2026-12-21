@@ -114,7 +114,7 @@ public partial class StarChartView : UserControl
     private void OnLabelsToggle(object? sender, RoutedEventArgs e)
     {
         if (_isUpdatingUi) return;
-        bool enable = LabelsCheck.IsChecked ?? true;
+        bool enable = LabelsCheck.IsChecked == true;
         var s = _state.Settings;
         s.StarConstellationNames = enable;
         s.StarNames = enable;

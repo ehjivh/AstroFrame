@@ -35,13 +35,16 @@
             </Border>
 
             <!-- 警報・注意報バナー -->
-            <Border x:Name="WarningBanner" CornerRadius="6" Padding="12,8" IsVisible="False">
-                <SelectableTextBlock x:Name="WarningText"
-                                     FontSize="16"
-                                     FontWeight="Bold"
-                                     TextWrapping="Wrap"
-                                     TextAlignment="Center"
-                                     HorizontalAlignment="Center" />
+            <Border x:Name="WarningBanner" BorderThickness="1" CornerRadius="6" Padding="12,8" IsVisible="False">
+                <StackPanel Spacing="4">
+                    <SelectableTextBlock x:Name="WarningText"
+                                         FontSize="16"
+                                         FontWeight="Bold"
+                                         TextWrapping="Wrap"
+                                         TextAlignment="Center"
+                                         HorizontalAlignment="Center" />
+                    <StackPanel x:Name="WarningSubList" Spacing="4" IsVisible="False" />
+                </StackPanel>
             </Border>
 
             <!-- SwitchBot 全台表示 -->

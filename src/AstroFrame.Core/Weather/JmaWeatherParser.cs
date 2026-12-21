@@ -37,7 +37,90 @@ public sealed record WeatherForecast(
     IReadOnlyList<string>? AvailableTempAreas = null,
     string? SelectedTempArea = null);
 
-public sealed record WeatherWarning(string Code, string Name);
+public readonly record struct RgbColor(byte R, byte G, byte B)
+{
+    public string Hex => $"#{R:X2}{G:X2}{B:X2}";
+}
+
+/// <summary>
+/// 気象庁「防災気象情報と警戒レベルとの対応について」に基づく警戒レベル相当区分。
+/// </summary>
+public enum WarningAlertLevel
+{
+    Unknown = 0,
+    Level2 = 2,
+    Level3 = 3,
+    Level4 = 4,
+    Level5 = 5,
+}
+
+public sealed record WarningLevelStyle(
+    WarningAlertLevel Level,
+    RgbColor Background,
+    RgbColor Foreground,
+    RgbColor Border,
+    string Label);
+
+public sealed record WarningLevelGroup(
+    WarningAlertLevel Level,
+    WarningLevelStyle Style,
+    IReadOnlyList<WeatherWarning> Warnings);
+
+/// <summary>
+/// 気象庁の防災気象情報・キキクル（CUD 推奨配色セット準拠）の警戒レベル別代表色。
+/// 赤色表示モード（暗順応）でも安全情報としてそのまま使用する。
+/// </summary>
+public static class WarningLevelColors
+{
+    public static WarningLevelStyle Level5 { get; } = new(
+        WarningAlertLevel.Level5,
+        new RgbColor(0, 0, 0),
+        new RgbColor(255, 255, 255),
+        new RgbColor(212, 212, 212),
+        "警戒レベル5相当");
+
+    public static WarningLevelStyle Level4 { get; } = new(
+        WarningAlertLevel.Level4,
+        new RgbColor(170, 0, 170),
+        new RgbColor(255, 255, 255),
+        new RgbColor(128, 0, 128),
+        "警戒レベル4相当");
+
+    public static WarningLevelStyle Level3 { get; } = new(
+        WarningAlertLevel.Level3,
+        new RgbColor(255, 40, 0),
+        new RgbColor(255, 255, 255),
+        new RgbColor(204, 32, 0),
+        "警戒レベル3相当");
+
+    public static WarningLevelStyle Level2 { get; } = new(
+        WarningAlertLevel.Level2,
+        new RgbColor(250, 245, 0),
+        new RgbColor(0, 0, 0),
+        new RgbColor(200, 190, 0),
+        "警戒レベル2相当");
+
+    public static WarningLevelStyle Unknown { get; } = new(
+        WarningAlertLevel.Unknown,
+        new RgbColor(255, 40, 0),
+        new RgbColor(255, 255, 255),
+        new RgbColor(204, 32, 0),
+        "警戒レベル不明");
+
+    public static WarningLevelStyle GetStyle(WarningAlertLevel level) => level switch
+    {
+        WarningAlertLevel.Level5 => Level5,
+        WarningAlertLevel.Level4 => Level4,
+        WarningAlertLevel.Level3 => Level3,
+        WarningAlertLevel.Level2 => Level2,
+        _ => Unknown,
+    };
+}
+
+public sealed record WeatherWarning(string Code, string Name)
+{
+    public WarningAlertLevel Level => JmaWeatherParser.GetWarningLevel(this);
+}
 
 public sealed record DateWeatherSummary(
     string Date,
@@ -137,6 +220,93 @@ public static class JmaWeatherParser
 
     public static string GetWarningName(string code) =>
         WarningNames.TryGetValue(code, out var name) ? name : $"警報・注意報{code}";
+
+    /// <summary>
+    /// 警報・注意報の名称接尾辞（特別警報／危険警報／警報／注意報）を優先し、
+    /// 判定できない場合は気象庁コード体系から警戒レベル相当区分を返す。
+    /// 未知のコード・名称は安全側に倒すため Unknown として返す。
+    /// </summary>
+    public static WarningAlertLevel GetWarningLevel(WeatherWarning? warning) =>
+        warning is null ? WarningAlertLevel.Unknown : GetWarningLevel(warning.Code, warning.Name);
+
+    public static WarningAlertLevel GetWarningLevel(string? code, string? name = null)
+    {
+        string trimmedName = name?.Trim() ?? string.Empty;
+        if (trimmedName.EndsWith("特別警報", StringComparison.Ordinal)) return WarningAlertLevel.Level5;
+        if (trimmedName.EndsWith("危険警報", StringComparison.Ordinal)) return WarningAlertLevel.Level4;
+        if (trimmedName.EndsWith("警報", StringComparison.Ordinal)) return WarningAlertLevel.Level3;
+        if (trimmedName.EndsWith("注意報", StringComparison.Ordinal)) return WarningAlertLevel.Level2;
+        return GetWarningLevelByCode(code);
+    }
+
+    private static WarningAlertLevel GetWarningLevelByCode(string? code) => code?.Trim() switch
+    {
+        "32" or "33" or "34" or "35" or "36" or "37" => WarningAlertLevel.Level5,
+        "02" or "03" or "04" or "05" or "06" or "07" or "08" => WarningAlertLevel.Level3,
+        "10" or "12" or "13" or "14" or "15" or "16" or "17" or "18" or "19" or "20" or "21" or "22" or "23" or "24" or "25" or "26"
+            => WarningAlertLevel.Level2,
+        _ => WarningAlertLevel.Unknown,
+    };
+
+    private static int GetWarningLevelPriority(WarningAlertLevel level) => level switch
+    {
+        WarningAlertLevel.Level5 => 50,
+        WarningAlertLevel.Level4 => 40,
+        WarningAlertLevel.Level3 => 30,
+        WarningAlertLevel.Unknown => 25,
+        WarningAlertLevel.Level2 => 20,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// 発表中の警報・注意報のうち最も高い警戒レベル相当区分を返す。
+    /// 未知コードは注意報（レベル2）より優先して安全側（Unknown）とする。
+    /// </summary>
+    public static WarningAlertLevel? GetHighestWarningLevel(IEnumerable<WeatherWarning>? warnings)
+    {
+        if (warnings is null) return null;
+        WarningAlertLevel? highest = null;
+        int bestPriority = int.MinValue;
+        foreach (var warning in warnings)
+        {
+            if (warning is null) continue;
+            var level = GetWarningLevel(warning);
+            int priority = GetWarningLevelPriority(level);
+            if (!highest.HasValue || priority > bestPriority)
+            {
+                highest = level;
+                bestPriority = priority;
+            }
+        }
+        return highest;
+    }
+
+    /// <summary>
+    /// 警報・注意報を警戒レベル相当区分ごとにまとめ、優先順位降順（5 → 4 → 3 → 不明 → 2）で返す。
+    /// 各グループ内の並び順は元の列挙順を維持する。
+    /// </summary>
+    public static IReadOnlyList<WarningLevelGroup> GroupWarningsByLevel(IEnumerable<WeatherWarning>? warnings)
+    {
+        if (warnings is null) return Array.Empty<WarningLevelGroup>();
+        var buckets = new Dictionary<WarningAlertLevel, List<WeatherWarning>>();
+        foreach (var warning in warnings)
+        {
+            if (warning is null) continue;
+            var level = GetWarningLevel(warning);
+            if (!buckets.TryGetValue(level, out var list))
+            {
+                list = new List<WeatherWarning>();
+                buckets[level] = list;
+            }
+            list.Add(warning);
+        }
+        if (buckets.Count == 0) return Array.Empty<WarningLevelGroup>();
+
+        return buckets
+            .OrderByDescending(kv => GetWarningLevelPriority(kv.Key))
+            .Select(kv => new WarningLevelGroup(kv.Key, WarningLevelColors.GetStyle(kv.Key), kv.Value))
+            .ToList();
+    }
 
     public static string GetIconKind(string? code)
     {

@@ -33,7 +33,7 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <CheckBox x:Name="LabelsCheck" Content="文字" IsThreeState="True" Click="OnLabelsToggle" />
+                <CheckBox x:Name="LabelsCheck" Content="文字" IsThreeState="False" Click="OnLabelsToggle" />
                 <CheckBox x:Name="LinesCheck" Content="星座線" Click="OnLinesToggle" />
                 <CheckBox x:Name="SatellitesCheck" Content="人工衛星" Click="OnSatellitesToggle" />
                 <CheckBox x:Name="AircraftCheck" Content="飛行機" Click="OnAircraftToggle" />

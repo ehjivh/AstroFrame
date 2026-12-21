@@ -27,9 +27,12 @@
                 <TextBlock x:Name="StaleText" Foreground="#FEF3C7" FontSize="14" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
             </Border>
 
-            <Border x:Name="WarningBanner" Background="#822020" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
-                <TextBlock x:Name="WarningText" Foreground="#FFEEDC" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
-                           HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+            <Border x:Name="WarningBanner" BorderThickness="1" CornerRadius="6" Padding="12,8" Visibility="Collapsed">
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="WarningText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
+                               TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />
+                    <StackPanel x:Name="WarningSubList" Spacing="4" Visibility="Collapsed" />
+                </StackPanel>
             </Border>
 
             <!-- SwitchBot 実測（枠・塗りなし） -->

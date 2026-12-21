@@ -6,7 +6,7 @@
     <Grid>
         <!-- 月カレンダー表示 -->
         <Grid x:Name="MonthPanel" RowDefinitions="Auto,Auto,Auto,*,Auto" IsVisible="True">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,14">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,*" Margin="0,0,0,14">
                 <Button x:Name="PrevMonthBtn"
                         Grid.Column="0"
                         Content="◀"
@@ -22,7 +22,7 @@
                                      FontWeight="Bold"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center" />
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Button x:Name="MonthExportBtn"
                             Content="エクスポート"
                             CornerRadius="4"
@@ -74,7 +74,7 @@
 
         <!-- 日別詳細表示 -->
         <Grid x:Name="DayDetailPanel" RowDefinitions="Auto,Auto,*,Auto" IsVisible="False">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,10">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto,*" Margin="0,0,0,10">
                 <Button x:Name="BackToMonthBtn"
                         Grid.Column="0"
                         Content="◀ カレンダー"

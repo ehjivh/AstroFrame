@@ -1,3 +1,4 @@
+using AstroFrame.Core.Weather;
 using Avalonia.Media;
 
 namespace AstroFrame.Mac.Theme;
@@ -5,6 +6,7 @@ namespace AstroFrame.Mac.Theme;
 /// <summary>
 /// ダーク／ライト／赤色表示モードの配色定義。
 /// Windows 版（AstroFrame.App.Rendering.ThemePalette）と同一の RGB 値を使用する。
+/// 警報・注意報バナーは安全情報として <see cref="WarningLevelColors"/> の警戒レベル別配色を使用し、赤色表示モードでもそのまま維持する。
 /// </summary>
 public sealed record ThemePalette(
     bool IsRedMode,
@@ -15,8 +17,6 @@ public sealed record ThemePalette(
     Color Line,
     Color Faint,
     Color Accent,
-    Color WarningBg,
-    Color WarningFg,
     Color StaleBg,
     Color StaleFg,
     Color MoonLit,
@@ -40,8 +40,6 @@ public sealed record ThemePalette(
         Line: Color.FromArgb(255, 65, 76, 92),
         Faint: Color.FromArgb(255, 100, 118, 145),
         Accent: Color.FromArgb(255, 110, 175, 255),
-        WarningBg: Color.FromArgb(255, 130, 32, 32),
-        WarningFg: Color.FromArgb(255, 255, 238, 220),
         StaleBg: Color.FromArgb(255, 120, 53, 15),
         StaleFg: Color.FromArgb(255, 254, 243, 199),
         MoonLit: Color.FromArgb(255, 245, 236, 198),
@@ -62,8 +60,6 @@ public sealed record ThemePalette(
         Line: Color.FromArgb(255, 198, 205, 214),
         Faint: Color.FromArgb(255, 140, 150, 164),
         Accent: Color.FromArgb(255, 28, 92, 190),
-        WarningBg: Color.FromArgb(255, 200, 42, 42),
-        WarningFg: Color.FromArgb(255, 255, 255, 255),
         StaleBg: Color.FromArgb(255, 254, 243, 199),
         StaleFg: Color.FromArgb(255, 120, 53, 15),
         MoonLit: Color.FromArgb(255, 238, 220, 150),
@@ -84,8 +80,6 @@ public sealed record ThemePalette(
         Line: Color.FromArgb(255, 88, 20, 18),
         Faint: Color.FromArgb(255, 120, 32, 28),
         Accent: Color.FromArgb(255, 255, 96, 76),
-        WarningBg: Color.FromArgb(255, 95, 12, 10),
-        WarningFg: Color.FromArgb(255, 255, 130, 110),
         StaleBg: Color.FromArgb(255, 58, 10, 8),
         StaleFg: Color.FromArgb(255, 235, 96, 80),
         MoonLit: Color.FromArgb(255, 220, 62, 48),
@@ -99,4 +93,7 @@ public sealed record ThemePalette(
 
     public static ThemePalette Get(bool isDark, bool isRedMode = false) =>
         isRedMode ? Red : (isDark ? Dark : Light);
+
+    public static Color ToColor(RgbColor rgb, byte alpha = 255) =>
+        Color.FromArgb(alpha, rgb.R, rgb.G, rgb.B);
 }

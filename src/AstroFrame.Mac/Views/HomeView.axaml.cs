@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using AstroFrame.Core.Astronomy;
@@ -55,9 +57,6 @@ public partial class HomeView : UserControl
         StatusNoteText.Foreground = staleFgBrush;
         LeftNoteText.Foreground = subBrush;
 
-        WarningBanner.Background = new SolidColorBrush(palette.WarningBg);
-        WarningText.Foreground = new SolidColorBrush(palette.WarningFg);
-
         PausePhotoBtn.Foreground = fgBrush;
         PausePhotoBtn.Background = surfaceBrush;
         PausePhotoBtn.BorderBrush = lineBrush;
@@ -76,19 +75,11 @@ public partial class HomeView : UserControl
         MoonTimesText.Text = $"月の出 {FmtJd(moonEv.MoonriseJd, now.Offset)} ／ 月の入 {FmtJd(moonEv.MoonsetJd, now.Offset)}";
 
         SunTimesText.Text = $"日の出 {FmtJd(sunEv.SunriseJd, now.Offset)} ／ 日の入 {FmtJd(sunEv.SunsetJd, now.Offset)}";
-        TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} 〜 {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
+        TwilightText.Text = $"天文薄明 {FmtJd(sunEv.AstronomicalDawnJd, now.Offset)} / {FmtJd(sunEv.AstronomicalDuskJd, now.Offset)}";
 
         // 警報・今日の天気
         var weather = _state.Weather;
-        if (weather is not null && weather.Warnings.Count > 0)
-        {
-            WarningBanner.IsVisible = true;
-            WarningText.Text = $"{profile.Municipality}: {string.Join("・", weather.Warnings.Select(w => w.Name))}";
-        }
-        else
-        {
-            WarningBanner.IsVisible = false;
-        }
+        UpdateWarningBanner(profile.Municipality, weather?.Warnings);
 
         if (weather?.Forecast is { Days.Count: > 0 } fc)
         {
@@ -239,6 +230,62 @@ public partial class HomeView : UserControl
     private void OnPausePhotoClick(object? sender, RoutedEventArgs e)
     {
         _state.TogglePhotoPause();
+    }
+
+    private void UpdateWarningBanner(string municipality, IReadOnlyList<WeatherWarning>? warnings)
+    {
+        var groups = JmaWeatherParser.GroupWarningsByLevel(warnings);
+        WarningSubList.Children.Clear();
+
+        if (groups.Count == 0)
+        {
+            WarningSubList.IsVisible = false;
+            WarningBanner.IsVisible = false;
+            return;
+        }
+
+        var top = groups[0];
+        var topStyle = top.Style;
+        WarningBanner.Background = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Background));
+        WarningBanner.BorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Border));
+        WarningText.Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground));
+        WarningText.Text = $"【{topStyle.Label}】{municipality}: {string.Join("・", top.Warnings.Select(w => w.Name))}";
+
+        if (groups.Count > 1)
+        {
+            var innerBorderBrush = new SolidColorBrush(Theme.ThemePalette.ToColor(topStyle.Foreground, 180));
+            for (int i = 1; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                var style = group.Style;
+                var strip = new Border
+                {
+                    Background = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Background)),
+                    BorderBrush = innerBorderBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(8, 3, 8, 3),
+                    Child = new SelectableTextBlock
+                    {
+                        Text = $"【{style.Label}】{string.Join("・", group.Warnings.Select(w => w.Name))}",
+                        Foreground = new SolidColorBrush(Theme.ThemePalette.ToColor(style.Foreground)),
+                        FontSize = 13,
+                        FontWeight = FontWeight.Bold,
+                        TextWrapping = TextWrapping.Wrap,
+                        TextAlignment = TextAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                    },
+                };
+                WarningSubList.Children.Add(strip);
+            }
+            WarningSubList.IsVisible = true;
+        }
+        else
+        {
+            WarningSubList.IsVisible = false;
+        }
+
+        WarningBanner.IsVisible = true;
     }
 
     private static string FmtJd(double? jd, TimeSpan offset) =>
