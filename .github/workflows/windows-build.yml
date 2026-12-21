@@ -1,11 +1,14 @@
-# GitHub Actions ワークフロー案: AstroFrame for Windows インストーラー exe 生成
+# GitHub Actions ワークフロー案: AstroFrame for Windows (x64 / ARM64) インストーラー exe 生成
 #
 # 【重要】配置先: .github/workflows/windows-build.yml
 # GitHub App の workflows 権限不足のため、本リポジトリでは packaging/windows-build.yml に
 # 案として配置しています。リポジトリ管理者が手動で .github/workflows/windows-build.yml へ配置してください。
 #
 # - 実行トリガーは手動実行（workflow_dispatch）のみです。push / pull_request では実行しません。
+# - x64（windows-latest）と arm64（windows-11-arm）の matrix（fail-fast: false）で並列ビルドし、
+#   それぞれ別 artifact（AstroFrame-Windows-x64 / AstroFrame-Windows-arm64）としてアップロードします。
 # - GitHub Releases への自動作成・添付は行いません。artifact を確認のうえ手動で Releases へ添付してください。
+# - 注: windows-11-arm ランナーでの NSIS 導入・ビルド、および ARM64 実機での動作は未検証です。
 
 name: Build AstroFrame for Windows
 
@@ -23,7 +26,22 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    name: Build Windows (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            rid: win-x64
+            runner: windows-latest
+            artifact_name: AstroFrame-Windows-x64
+          - arch: arm64
+            platform: ARM64
+            rid: win-arm64
+            runner: windows-11-arm
+            artifact_name: AstroFrame-Windows-arm64
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
@@ -40,23 +58,72 @@ jobs:
       - name: Install NSIS
         shell: pwsh
         run: |
-          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
-            $nsisDir = Join-Path ${env:ProgramFiles(x86)} "NSIS"
-            if (-not (Test-Path (Join-Path $nsisDir "makensis.exe"))) {
-              choco install nsis -y
-              if ($LASTEXITCODE -ne 0) {
-                throw "NSIS のインストールに失敗しました（終了コード: $LASTEXITCODE）"
+          # 注: windows-11-arm ランナー上での NSIS 導入（WoW64 経由の x86 バイナリ実行およびフォールバック経路）は CI 未検証
+          function Find-MakeNsis {
+            $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+            $candidates = @()
+            if (-not [string]::IsNullOrWhiteSpace(${env:ProgramFiles(x86)})) {
+              $candidates += (Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe")
+            }
+            if (-not [string]::IsNullOrWhiteSpace($env:ProgramFiles)) {
+              $candidates += (Join-Path $env:ProgramFiles "NSIS\makensis.exe")
+            }
+            $candidates += "C:\ProgramData\chocolatey\bin\makensis.exe"
+            if (-not [string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) {
+              $tempNsisDir = Join-Path $env:RUNNER_TEMP "nsis"
+              if (Test-Path $tempNsisDir) {
+                $found = Get-ChildItem -Path $tempNsisDir -Recurse -Filter "makensis.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($found) { $candidates += $found.FullName }
               }
             }
-            if (Test-Path (Join-Path $nsisDir "makensis.exe")) {
-              Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
+            foreach ($path in $candidates) {
+              if (Test-Path -LiteralPath $path -PathType Leaf) {
+                return $path
+              }
             }
+            return $null
           }
-          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue)?.Source
+
+          $makensis = Find-MakeNsis
+          if (-not $makensis -and (Get-Command choco -ErrorAction SilentlyContinue)) {
+            Write-Host "[info] choco で NSIS のインストールを試みます..."
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "choco による NSIS インストールに失敗しました（終了コード: $LASTEXITCODE）。代替手段を試みます。"
+            }
+            $makensis = Find-MakeNsis
+          }
+
+          if (-not $makensis -and (Get-Command winget -ErrorAction SilentlyContinue)) {
+            Write-Host "[info] winget で NSIS のインストールを試みます..."
+            winget install --id NSIS.NSIS --exact --silent --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "winget による NSIS インストールに失敗しました（終了コード: $LASTEXITCODE）。代替手段を試みます。"
+            }
+            $makensis = Find-MakeNsis
+          }
+
           if (-not $makensis) {
-            $makensis = Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe"
+            Write-Host "[info] SourceForge から NSIS 3.11 ポータブル zip をダウンロードします..."
+            $zipPath = Join-Path $env:RUNNER_TEMP "nsis.zip"
+            $extractDir = Join-Path $env:RUNNER_TEMP "nsis"
+            if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
+            Invoke-WebRequest -Uri "https://sourceforge.net/projects/nsis/files/NSIS%203/3.11/nsis-3.11.zip/download" -OutFile $zipPath -UseBasicParsing
+            Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+            $makensis = Find-MakeNsis
           }
+
+          if (-not $makensis) {
+            throw "NSIS（makensis.exe）のインストール・検出に失敗しました。"
+          }
+          $nsisDir = Split-Path -Path $makensis -Parent
+          Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
+          Write-Host "[info] makensis: $makensis"
           & $makensis /VERSION
+          if ($LASTEXITCODE -ne 0) {
+            throw "makensis /VERSION の実行に失敗しました（終了コード: $LASTEXITCODE）"
+          }
 
       - name: Run AstroFrame.Core self-tests
         run: dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c Release
@@ -66,7 +133,11 @@ jobs:
         env:
           ASTROFRAME_VERSION: ${{ inputs.version }}
         run: |
-          $params = @{ SkipTests = $true }
+          $params = @{
+            SkipTests         = $true
+            RuntimeIdentifier = '${{ matrix.rid }}'
+            Platform          = '${{ matrix.platform }}'
+          }
           if (-not [string]::IsNullOrWhiteSpace($env:ASTROFRAME_VERSION)) {
             $params.Version = $env:ASTROFRAME_VERSION
           }
@@ -75,8 +146,8 @@ jobs:
       - name: Upload installer exe and SHA-256 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AstroFrame-Windows-x64
+          name: ${{ matrix.artifact_name }}
           path: |
-            dist/windows/AstroFrame-*-windows-x64-setup.exe
-            dist/windows/AstroFrame-*-windows-x64-setup.exe.sha256
+            dist/windows/AstroFrame-*-windows-${{ matrix.arch }}-setup.exe
+            dist/windows/AstroFrame-*-windows-${{ matrix.arch }}-setup.exe.sha256
           if-no-files-found: error
