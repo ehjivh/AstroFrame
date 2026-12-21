@@ -131,6 +131,21 @@ if ($LASTEXITCODE -ne 0) {
     throw "unpackaged publish に失敗しました（終了コード: $LASTEXITCODE）"
 }
 
+# unpackaged publish では resources.pri が obj 配下に生成されても
+# publish 出力へコピーされない場合があるため、不足時は obj から補う。
+$priDest = Join-Path $OutputDir "resources.pri"
+if (-not (Test-Path -LiteralPath $priDest -PathType Leaf)) {
+    $objDir = Join-Path $RepoRoot "src\AstroFrame.App\obj"
+    $priSource = Get-ChildItem -LiteralPath $objDir -Filter "*.pri" -File -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.Length -gt 0 } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if ($null -ne $priSource) {
+        Copy-Item -LiteralPath $priSource.FullName -Destination $priDest -Force
+        Write-Host "[info] resources.pri を obj から補いました: $($priSource.FullName)"
+    }
+}
+
 Write-Host "=== 5. publish 出力の整合性検証 ==="
 $requiredFiles = @(
     "AstroFrame.App.exe",

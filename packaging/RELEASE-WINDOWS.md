@@ -99,7 +99,7 @@ cp packaging/macos/macos-build.yml .github/workflows/macos-build.yml
 cp packaging/release-build-all.yml .github/workflows/release-build-all.yml
 ```
 
-`build-windows`（`windows-latest`）と `build-macos`（`macos-14`）の 2 ジョブを並列実行し、`version` 入力を共通で渡せる。片方の OS だけビルドしたい場合は `build_windows` / `build_macos` の boolean 入力で切り替えられる。
+`build-windows`（`windows-latest`）と `build-macos`（`macos-15`）の 2 ジョブを並列実行し、`version` 入力を共通で渡せる。片方の OS だけビルドしたい場合は `build_windows` / `build_macos` の boolean 入力で切り替えられる。
 
 ### OS 別案と 2 ジョブ統合案の比較と推奨
 

@@ -228,7 +228,7 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
   - `src/AstroFrame.Mac/AstroFrame.Mac.csproj`: `<Version>0.1.0</Version>` を追加（`AppSettings.CurrentVersion` および `Info.plist` と整合）。
   - `.app` バンドル生成スクリプト: `packaging/macos/build-app.sh`（`osx-arm64` 自己完結型 `dotnet publish`、`Contents/MacOS/` 配置、`PkgInfo` 生成、`build-icon.sh` 呼び出し、`Info.plist` 配置・`PlistBuddy` によるバージョン反映・`plutil -lint`、`xattr -cr` でビルド時メタデータ清掃、ad-hoc 署名、`codesign --verify --deep --strict`、実行権限付与）。
   - DMG 生成スクリプト: `packaging/macos/build-dmg.sh`（既定で `build-app.sh` を呼ぶ一括入口、`AstroFrame.app` + `/Applications` シンボリックリンク、`AstroFrame-<version>-macos-arm64.dmg` 生成、`hdiutil verify`、`.sha256` 出力と自己照合）。
-  - GitHub Actions ワークフロー案: `packaging/macos/macos-build.yml`（`.github/workflows/macos-build.yml` へ手動配置する案。`workflow_dispatch` のみ、`macos-14`、.NET 11 SDK、Core 自己テスト、DMG 生成、artifact アップロード。Releases 自動作成は行わない）。
+  - GitHub Actions ワークフロー案: `packaging/macos/macos-build.yml`（`.github/workflows/macos-build.yml` へ手動配置する案。`workflow_dispatch` のみ、`macos-15`、.NET 11 SDK、Core 自己テスト、DMG 生成、artifact アップロード。Releases 自動作成は行わない）。
   - 配布手順書: `packaging/macos/RELEASE-MAC.md`（ローカル生成、Actions 手動配置・実行、Releases 手動添付、リリースノート記載テンプレート、Gatekeeper 初回起動手順〔警告後に「システム設定 → プライバシーとセキュリティ → このまま開く」、Sequoia 以降は右クリック→「開く」不可、`xattr` 除去は公式手順として不記載〕）。
   - ドキュメント更新: `README.md`（Mac 版配布・Gatekeeper・チェックサム確認・ビルド手順追記）、`docs/PRIVACY.md`（Mac 版の保存先・キーチェーン・位置情報・削除手順追記）、本書（ディレクトリ名・フェーズ4状態同期）。
 - 仕様書との差分と判断理由:
@@ -239,7 +239,7 @@ dotnet publish src/AstroFrame.Mac/AstroFrame.Mac.csproj -c Release -r osx-arm64 
   - `build-app.sh` による `dotnet publish`（`osx-arm64` 自己完結型）、`Info.plist` バージョン反映、ad-hoc 署名・`codesign --verify` 合格。
   - `build-dmg.sh` による DMG 生成・`hdiutil verify`・マウント・`/Applications` へのドラッグ導入・SHA-256 照合。
   - V-M10: 別アカウントまたはクリーン環境での初回起動と Gatekeeper 例外許可手順（システム設定 → プライバシーとセキュリティ → このまま開く）の再現確認、位置情報ダイアログ表示（`NSLocationWhenInUseUsageDescription`）確認。
-  - GitHub Actions（`macos-14` + .NET 11 SDK）での手動配置・実行・artifact 取得。
+  - GitHub Actions（`macos-15` + .NET 11 SDK）での手動配置・実行・artifact 取得。
 
 ## 11. 検証項目
 
