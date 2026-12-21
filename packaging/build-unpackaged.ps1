@@ -136,18 +136,29 @@ if ($LASTEXITCODE -ne 0) {
     throw "unpackaged publish に失敗しました（終了コード: $LASTEXITCODE）"
 }
 
-# unpackaged publish では resources.pri が obj 配下に生成されても
-# publish 出力へコピーされない場合があるため、不足時は obj から補う。
+# unpackaged 実行時、WinUI は exe と同フォルダの resources.pri から XAML を解決する。
+# publish 出力の resources.pri は Windows App SDK 側の小さい pri で上書きされている場合があり、
+# そのままだと起動時に "Cannot locate resource from 'ms-appx:///Views/MainWindow.xaml'" で落ちる
+# （ADS-B Radar Desktop で実機確認済み、2026-12-22）。
+# アプリ本体の pri（AstroFrame.App.pri）を resources.pri として必ず配置し直す。
 $priDest = Join-Path $OutputDir "resources.pri"
-if (-not (Test-Path -LiteralPath $priDest -PathType Leaf)) {
+$appPri = Join-Path $OutputDir "AstroFrame.App.pri"
+if (Test-Path -LiteralPath $appPri -PathType Leaf) {
+    Copy-Item -LiteralPath $appPri -Destination $priDest -Force
+    Write-Host "[info] resources.pri をアプリ本体の pri で置き換えました: $appPri"
+}
+else {
     $objDir = Join-Path $RepoRoot "src\AstroFrame.App\obj"
-    $priSource = Get-ChildItem -LiteralPath $objDir -Filter "*.pri" -File -Recurse -ErrorAction SilentlyContinue |
+    $priSource = Get-ChildItem -LiteralPath $objDir -Filter "AstroFrame.App.pri" -File -Recurse -ErrorAction SilentlyContinue |
         Where-Object { $_.Length -gt 0 } |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1
     if ($null -ne $priSource) {
         Copy-Item -LiteralPath $priSource.FullName -Destination $priDest -Force
         Write-Host "[info] resources.pri を obj から補いました: $($priSource.FullName)"
+    }
+    else {
+        throw "アプリ本体の pri（AstroFrame.App.pri）が見つかりません。XAML リソースを解決できません。"
     }
 }
 
