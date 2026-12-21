@@ -732,7 +732,7 @@
                     <TextBlock x:Name="HelpH5" Text="5. データ出典" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" />
                     <Border x:Name="HelpRule5" Height="1" />
                     <SelectableTextBlock x:Name="HelpB5" FontSize="13" LineHeight="21" TextWrapping="Wrap"
-                                         Text="• 天気・警報・予報区カタログ: 気象庁（公共データ利用規約（第1.0版））。予報区一覧（58府県予報区・142予報区・1805市区町村）は 2026-12-20 取得データを同梱。&#x0a;• 軌道要素（ISS・人工衛星）: CelesTrak。近似計算（Kepler＋J2永年項）のため時刻は数分程度ずれることがあります。&#x0a;• 飛行機（ON 時のみ）: adsb.fi / adsbdb.com&#x0a;• 流星群: 国立天文台 ／ IMO データに基づく。&#x0a;• 星座線等: Astro Commons。" />
+                                         Text="• 天気・警報・予報区カタログ: 気象庁（公共データ利用規約（第1.0版））。予報区一覧（58府県予報区・142予報区・1805市区町村）は 2026-12-20 取得データを同梱。&#x0a;• 軌道要素（ISS・人工衛星）: CelesTrak。近似計算（Kepler＋J2永年項）のため時刻は数分程度ずれることがあります。&#x0a;• 飛行機（ON 時のみ）: adsb.fi（https://adsb.fi/）/ adsbdb.com（路線データは David Taylor 氏・Jim Mason 氏の著作）&#x0a;• 流星群: 国立天文台 ／ IMO データに基づく。&#x0a;• 星座線等: Astro Commons。" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

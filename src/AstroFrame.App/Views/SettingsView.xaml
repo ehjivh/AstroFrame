@@ -513,7 +513,7 @@
                     <TextBlock Text="7. データ出典" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule7" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• 天気・警報・予報区カタログ：気象庁（公共データ利用規約（第1.0版））。予報区一覧（58府県予報区・142予報区・1805市区町村）は 2026-12-20 取得の area.json をアプリへオフライン同梱&#x0a;• 流星：国立天文台 https://www.nao.ac.jp/astro/basic/major-meteor-shower.html&#x0a;• 星座線等：Astro Commons https://github.com/ehjivh/Astro_Commons&#x0a;• 軌道要素（ISS・人工衛星）：CelesTrak（取得頻度は設定で変更可）。時刻は数分程度ずれることがあります。&#x0a;• 飛行機：ON 時のみ adsb.fi（https://adsb.fi/）/ adsbdb.com" />
+                        Text="• 天気・警報・予報区カタログ：気象庁（公共データ利用規約（第1.0版））。予報区一覧（58府県予報区・142予報区・1805市区町村）は 2026-12-20 取得の area.json をアプリへオフライン同梱&#x0a;• 流星：国立天文台 https://www.nao.ac.jp/astro/basic/major-meteor-shower.html&#x0a;• 星座線等：Astro Commons https://github.com/ehjivh/Astro_Commons&#x0a;• 軌道要素（ISS・人工衛星）：CelesTrak（取得頻度は設定で変更可）。時刻は数分程度ずれることがあります。&#x0a;• 飛行機：ON 時のみ adsb.fi（https://adsb.fi/）/ adsbdb.com（路線データは David Taylor 氏・Jim Mason 氏の著作）" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
