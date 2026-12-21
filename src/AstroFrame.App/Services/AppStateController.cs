@@ -306,70 +306,164 @@ public sealed class AppStateController : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// 現在の地点に予報区・警報対象市区町村・気温対象地点の上書きが設定されているか返す。
+    /// 現在の地点に予報区・警報対象市区町村・気温対象地点の手動上書きが設定されているか返す。
     /// </summary>
-    public bool HasCurrentWeatherAreaOverride()
+    public bool HasCurrentWeatherAreaOverride() =>
+        LocationProfile.GetMappingFlags(Settings).HasAnyManualOverride;
+
+    /// <summary>
+    /// 選択中の既定プリセットをカスタム地点として複製し、複製先へ切り替える。
+    /// </summary>
+    public CustomLocationEntry? DuplicateCurrentPresetAsCustom()
     {
-        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        if (!LocationProfile.IsPresetId(Settings.ProfileId))
         {
-            return Settings.WeatherAreaOverrides.ContainsKey(Settings.ProfileId);
+            return null;
         }
-        var custom = Settings.CustomLocations.FirstOrDefault(c =>
-            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
-        if (custom is null) return false;
-        return !string.IsNullOrWhiteSpace(custom.JmaClass10Code)
-            || !string.IsNullOrWhiteSpace(custom.MunicipalityCode)
-            || !string.IsNullOrWhiteSpace(custom.JmaTempArea);
+        var entry = LocationProfile.DuplicatePresetAsCustom(Settings, Settings.ProfileId);
+        SwitchProfile(entry.Id);
+        return entry;
     }
 
     /// <summary>
-    /// 現在の地点の天気予報区（class10）・警報市区町村（class20）・気温対象地点を更新し、必要に応じて再取得する。
+    /// カスタム地点を追加して選択する（気象庁マッピングは座標から自動判定）。
     /// </summary>
-    public void UpdateCurrentWeatherArea(
-        string? class10Code,
-        string? municipalityCode,
-        string? tempAreaName,
-        bool clearPresetOverride = false)
+    public CustomLocationEntry AddCustomLocation(string label, double latitude, double longitude)
     {
-        var previous = CurrentProfile;
+        string id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        int seq = 1;
+        while (Settings.CustomLocations.Any(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+        {
+            seq++;
+            id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}_{seq}";
+        }
 
+        var entry = new CustomLocationEntry
+        {
+            Id = id,
+            Label = label.Trim(),
+            Latitude = latitude,
+            Longitude = longitude,
+            WeatherPresetId = null,
+        };
+        Settings.CustomLocations.Add(entry);
+        SwitchProfile(entry.Id);
+        return entry;
+    }
+
+    /// <summary>
+    /// 既存カスタム地点の名称・座標を更新する。手動上書きフラグが立った項目は維持する。
+    /// </summary>
+    public (bool Success, CustomLocationEntry? Entry, bool CoordinatesChanged) UpdateCustomLocation(
+        string id,
+        string label,
+        double latitude,
+        double longitude)
+    {
+        var existing = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            return (false, null, false);
+        }
+
+        var previous = CurrentProfile;
+        bool coordsChanged = Math.Abs(existing.Latitude - latitude) > 1e-6
+            || Math.Abs(existing.Longitude - longitude) > 1e-6;
+        LocationProfile.UpdateCustomLocationCoordinates(existing, latitude, longitude, label);
+        ApplyProfileMutation(previous, coordsChanged);
+        return (true, existing, coordsChanged);
+    }
+
+    /// <summary>
+    /// 選択中カスタム地点の天気予報区（class10）を手動設定する（既定プリセット選択中は変更不可）。
+    /// </summary>
+    public void UpdateCurrentForecastArea(string class10Code)
+    {
         if (LocationProfile.IsPresetId(Settings.ProfileId))
         {
-            if (clearPresetOverride)
-            {
-                Settings.WeatherAreaOverrides.Remove(Settings.ProfileId);
-            }
-            else
-            {
-                Settings.WeatherAreaOverrides[Settings.ProfileId] = new WeatherAreaOverride
-                {
-                    JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim(),
-                    MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim(),
-                    JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim(),
-                };
-            }
+            return;
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null)
+        {
+            return;
+        }
+
+        var previous = CurrentProfile;
+        if (!LocationProfile.ApplyManualForecastArea(custom, class10Code))
+        {
+            return;
+        }
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    /// <summary>
+    /// 選択中カスタム地点の警報・注意報対象市区町村を手動設定する（空文字・null で自動に戻す）。
+    /// </summary>
+    public void UpdateCurrentWarningMunicipality(string? municipalityCode)
+    {
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            return;
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null)
+        {
+            return;
+        }
+
+        var previous = CurrentProfile;
+        if (!LocationProfile.ApplyManualWarningMunicipality(custom, municipalityCode))
+        {
+            return;
+        }
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    /// <summary>
+    /// 選択中カスタム地点の気温対象地点を手動設定する（空文字・null で自動に戻す）。
+    /// </summary>
+    public void UpdateCurrentTempArea(string? tempAreaName)
+    {
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            return;
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null)
+        {
+            return;
+        }
+
+        var previous = CurrentProfile;
+        LocationProfile.ApplyManualTempArea(custom, tempAreaName);
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    /// <summary>
+    /// 選択中地点の気象庁マッピングを自動判定（既定プリセットは旧上書き解除）へ戻す。
+    /// </summary>
+    public void ResetCurrentWeatherMappingToAuto()
+    {
+        var previous = CurrentProfile;
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            Settings.WeatherAreaOverrides.Remove(Settings.ProfileId);
         }
         else
         {
             var custom = Settings.CustomLocations.FirstOrDefault(c =>
                 string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
-            if (custom is not null)
+            if (custom is null)
             {
-                if (clearPresetOverride)
-                {
-                    custom.JmaClass10Code = null;
-                    custom.MunicipalityCode = null;
-                    custom.JmaTempArea = null;
-                }
-                else
-                {
-                    custom.JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim();
-                    custom.MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim();
-                    custom.JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim();
-                }
+                return;
             }
+            LocationProfile.ResetAutoWeatherMapping(custom);
         }
-
         ApplyProfileMutation(previous, coordinatesChanged: false);
     }
 

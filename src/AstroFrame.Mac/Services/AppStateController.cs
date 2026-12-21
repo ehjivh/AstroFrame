@@ -383,68 +383,141 @@ public sealed class AppStateController
         _ = RefreshAllAsync(force: true);
     }
 
-    public bool HasCurrentWeatherAreaOverride()
+    public bool HasCurrentWeatherAreaOverride() =>
+        LocationProfile.GetMappingFlags(Settings).HasAnyManualOverride;
+
+    public CustomLocationEntry? DuplicateCurrentPresetAsCustom()
+    {
+        if (!LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            return null;
+        }
+        var entry = LocationProfile.DuplicatePresetAsCustom(Settings, Settings.ProfileId);
+        SwitchProfile(entry.Id);
+        return entry;
+    }
+
+    public CustomLocationEntry AddCustomLocation(string label, double latitude, double longitude)
+    {
+        string id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        int seq = 1;
+        while (Settings.CustomLocations.Any(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase)))
+        {
+            seq++;
+            id = $"custom_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}_{seq}";
+        }
+
+        var entry = new CustomLocationEntry
+        {
+            Id = id,
+            Label = label.Trim(),
+            Latitude = latitude,
+            Longitude = longitude,
+            WeatherPresetId = null,
+        };
+        Settings.CustomLocations.Add(entry);
+        SwitchProfile(entry.Id);
+        return entry;
+    }
+
+    public (bool Success, CustomLocationEntry? Entry, bool CoordinatesChanged) UpdateCustomLocation(
+        string id,
+        string label,
+        double latitude,
+        double longitude)
+    {
+        var existing = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            return (false, null, false);
+        }
+
+        var previous = CurrentProfile;
+        bool coordsChanged = Math.Abs(existing.Latitude - latitude) > 1e-6
+            || Math.Abs(existing.Longitude - longitude) > 1e-6;
+        LocationProfile.UpdateCustomLocationCoordinates(existing, latitude, longitude, label);
+        ApplyProfileMutation(previous, coordsChanged);
+        return (true, existing, coordsChanged);
+    }
+
+    public void UpdateCurrentForecastArea(string class10Code)
     {
         if (LocationProfile.IsPresetId(Settings.ProfileId))
         {
-            return Settings.WeatherAreaOverrides.ContainsKey(Settings.ProfileId);
+            return;
         }
         var custom = Settings.CustomLocations.FirstOrDefault(c =>
             string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
         if (custom is null)
         {
-            return false;
+            return;
         }
-        return !string.IsNullOrWhiteSpace(custom.JmaClass10Code)
-            || !string.IsNullOrWhiteSpace(custom.MunicipalityCode)
-            || !string.IsNullOrWhiteSpace(custom.JmaTempArea);
+
+        var previous = CurrentProfile;
+        if (!LocationProfile.ApplyManualForecastArea(custom, class10Code))
+        {
+            return;
+        }
+        ApplyProfileMutation(previous, coordinatesChanged: false);
     }
 
-    public void UpdateCurrentWeatherArea(
-        string? class10Code,
-        string? municipalityCode,
-        string? tempAreaName,
-        bool clearPresetOverride = false)
+    public void UpdateCurrentWarningMunicipality(string? municipalityCode)
     {
-        var previous = CurrentProfile;
-
         if (LocationProfile.IsPresetId(Settings.ProfileId))
         {
-            if (clearPresetOverride)
-            {
-                Settings.WeatherAreaOverrides.Remove(Settings.ProfileId);
-            }
-            else
-            {
-                Settings.WeatherAreaOverrides[Settings.ProfileId] = new WeatherAreaOverride
-                {
-                    JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim(),
-                    MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim(),
-                    JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim(),
-                };
-            }
+            return;
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null)
+        {
+            return;
+        }
+
+        var previous = CurrentProfile;
+        if (!LocationProfile.ApplyManualWarningMunicipality(custom, municipalityCode))
+        {
+            return;
+        }
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    public void UpdateCurrentTempArea(string? tempAreaName)
+    {
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            return;
+        }
+        var custom = Settings.CustomLocations.FirstOrDefault(c =>
+            string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        if (custom is null)
+        {
+            return;
+        }
+
+        var previous = CurrentProfile;
+        LocationProfile.ApplyManualTempArea(custom, tempAreaName);
+        ApplyProfileMutation(previous, coordinatesChanged: false);
+    }
+
+    public void ResetCurrentWeatherMappingToAuto()
+    {
+        var previous = CurrentProfile;
+        if (LocationProfile.IsPresetId(Settings.ProfileId))
+        {
+            Settings.WeatherAreaOverrides.Remove(Settings.ProfileId);
         }
         else
         {
             var custom = Settings.CustomLocations.FirstOrDefault(c =>
                 string.Equals(c.Id, Settings.ProfileId, StringComparison.OrdinalIgnoreCase));
-            if (custom is not null)
+            if (custom is null)
             {
-                if (clearPresetOverride)
-                {
-                    custom.JmaClass10Code = null;
-                    custom.MunicipalityCode = null;
-                    custom.JmaTempArea = null;
-                }
-                else
-                {
-                    custom.JmaClass10Code = string.IsNullOrWhiteSpace(class10Code) ? null : class10Code.Trim();
-                    custom.MunicipalityCode = string.IsNullOrWhiteSpace(municipalityCode) ? null : municipalityCode.Trim();
-                    custom.JmaTempArea = string.IsNullOrWhiteSpace(tempAreaName) ? null : tempAreaName.Trim();
-                }
+                return;
             }
+            LocationProfile.ResetAutoWeatherMapping(custom);
         }
-
         ApplyProfileMutation(previous, coordinatesChanged: false);
     }
 

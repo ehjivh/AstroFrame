@@ -23,7 +23,7 @@ public sealed class CalendarEntry
 }
 
 /// <summary>
-/// 既定プリセットに対する気象庁予報区の上書き設定。
+/// 既定プリセットに対する気象庁予報区の上書き設定（旧データ互換含む）。
 /// </summary>
 public sealed class WeatherAreaOverride
 {
@@ -33,12 +33,19 @@ public sealed class WeatherAreaOverride
     public string? MunicipalityCode { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? JmaTempArea { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualForecastArea { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualWarningMunicipality { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualTempArea { get; set; }
 }
 
 /// <summary>
 /// 利用者が追加したカスタム地点。
 /// WeatherPresetId が未指定のときは緯度・経度から最も近い既定プリセットの予報区を流用する。
 /// JmaClass10Code 等が指定されている場合は気象庁カタログの該当予報区・市区町村・気温地点を優先する。
+/// IsManual* フラグが true の項目は座標変更時の自動再マッピングで上書きされない。
 /// </summary>
 public sealed class CustomLocationEntry
 {
@@ -57,6 +64,15 @@ public sealed class CustomLocationEntry
     /// <summary>予報 JSON 内の気温エリア名（任意）。未指定時は代表地点を使用。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? JmaTempArea { get; set; }
+    /// <summary>天気予報区を手動で選択済みか。true の場合は座標変更時に自動再マッピングしない。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualForecastArea { get; set; }
+    /// <summary>警報・注意報市区町村を手動で選択済みか。true の場合は座標変更時に自動再マッピングしない。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualWarningMunicipality { get; set; }
+    /// <summary>気温対象地点を手動で選択済みか。true の場合は座標変更時に自動再マッピングしない。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsManualTempArea { get; set; }
 }
 
 /// <summary>
@@ -220,6 +236,9 @@ public sealed class AppSettings
                 JmaClass10Code = c.JmaClass10Code,
                 MunicipalityCode = c.MunicipalityCode,
                 JmaTempArea = c.JmaTempArea,
+                IsManualForecastArea = c.IsManualForecastArea,
+                IsManualWarningMunicipality = c.IsManualWarningMunicipality,
+                IsManualTempArea = c.IsManualTempArea,
             })
             .ToList();
 
@@ -234,6 +253,9 @@ public sealed class AppSettings
                     JmaClass10Code = ov.JmaClass10Code,
                     MunicipalityCode = ov.MunicipalityCode,
                     JmaTempArea = ov.JmaTempArea,
+                    IsManualForecastArea = ov.IsManualForecastArea,
+                    IsManualWarningMunicipality = ov.IsManualWarningMunicipality,
+                    IsManualTempArea = ov.IsManualTempArea,
                 };
             }
         }
@@ -457,6 +479,9 @@ public sealed class AppSettings
                 JmaClass10Code = normClass10,
                 MunicipalityCode = normMun,
                 JmaTempArea = normTemp,
+                IsManualForecastArea = entry.IsManualForecastArea && normClass10 is not null,
+                IsManualWarningMunicipality = entry.IsManualWarningMunicipality && normMun is not null,
+                IsManualTempArea = entry.IsManualTempArea && normTemp is not null,
             });
         }
         CustomLocations = cleaned;
@@ -481,6 +506,9 @@ public sealed class AppSettings
                 JmaClass10Code = normClass10,
                 MunicipalityCode = normMun,
                 JmaTempArea = normTemp,
+                IsManualForecastArea = ov.IsManualForecastArea && normClass10 is not null,
+                IsManualWarningMunicipality = ov.IsManualWarningMunicipality && normMun is not null,
+                IsManualTempArea = ov.IsManualTempArea && normTemp is not null,
             };
         }
         WeatherAreaOverrides = cleanedOverrides;

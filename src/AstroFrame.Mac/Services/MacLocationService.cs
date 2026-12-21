@@ -27,6 +27,22 @@ public static class MacLocationService
     private const int AuthStatusAuthorizedWhenInUse = 4;
 
     private const int TimeoutMs = 15_000;
+    private const string SystemSettingsGuidance =
+        "「システム設定 → プライバシーとセキュリティ → 位置情報サービス」";
+    private const string ManualFallbackGuidance =
+        "緯度・経度を手入力するか、既定プリセットを選択してください。";
+
+    public static string GetTooltipText() =>
+        "CoreLocation から現在地を1回だけ取得し、候補として入力欄へ反映します（自動保存・自動上書きはしません）。取得できない場合は手入力またはプリセット選択を利用してください。";
+
+    public static string GetPendingMessage() =>
+        "現在地を取得中…（macOS の位置情報許可ダイアログが表示された場合は許可してください）";
+
+    public static string GetGuidanceText() =>
+        "「現在地を取得」は押したときだけ CoreLocation から1回取得し、候補として入力欄へ反映します（自動保存・自動上書きはしません）。\n" +
+        $"利用するには macOS の{SystemSettingsGuidance}で AstroFrame を許可してください" +
+        "（dotnet run 等の .app バンドル外からの起動では許可ダイアログが表示されない場合があります）。\n" +
+        $"取得できない場合は、{ManualFallbackGuidance}";
 
     [StructLayout(LayoutKind.Sequential)]
     private struct CLLocationCoordinate2D
@@ -155,7 +171,7 @@ public static class MacLocationService
         }
 
         var timeoutResult = new LocationResult(false, 0, 0, null,
-            "現在地の取得がタイムアウトしました。macOS の「システム設定 → プライバシーとセキュリティ → 位置情報サービス」で許可されているか確認してください（dotnet run 等の .app バンドル外からの起動では許可ダイアログが表示されない場合があります）。取得できない場合は緯度・経度を手入力してください。");
+            $"現在地の取得がタイムアウトしました。macOS の{SystemSettingsGuidance}で許可されているか確認してください（dotnet run 等の .app バンドル外からの起動では許可ダイアログが表示されない場合があります）。取得できない場合は{ManualFallbackGuidance}");
         CompleteAndCleanup(timeoutResult);
         return await tcs.Task;
     }
@@ -180,7 +196,7 @@ public static class MacLocationService
         if (objc_msgSend_byte(clClass, s_selLocationServicesEnabled) == 0)
         {
             CompleteAndCleanup(new LocationResult(false, 0, 0, null,
-                "macOS の位置情報サービスが無効です。「システム設定 → プライバシーとセキュリティ → 位置情報サービス」を有効にしてください。"));
+                $"macOS の位置情報サービスが無効です。{SystemSettingsGuidance}を有効にするか、{ManualFallbackGuidance}"));
             return;
         }
 
@@ -227,7 +243,7 @@ public static class MacLocationService
             case AuthStatusRestricted:
             case AuthStatusDenied:
                 CompleteAndCleanup(new LocationResult(false, 0, 0, null,
-                    "位置情報の利用が許可されていません。「システム設定 → プライバシーとセキュリティ → 位置情報サービス」で AstroFrame を許可するか、緯度・経度を手入力してください。"));
+                    $"位置情報の利用が許可されていません。{SystemSettingsGuidance}で AstroFrame を許可するか、{ManualFallbackGuidance}"));
                 break;
 
             case AuthStatusNotDetermined:
@@ -369,7 +385,7 @@ public static class MacLocationService
     private static void OnDidFailWithError(nint self, nint cmd, nint manager, nint error)
     {
         CompleteAndCleanup(new LocationResult(false, 0, 0, null,
-            "現在地の取得に失敗しました。位置情報の許可状態・ネットワーク接続を確認するか、緯度・経度を手入力してください。"));
+            $"現在地の取得に失敗しました。macOS の{SystemSettingsGuidance}とネットワーク接続を確認するか、{ManualFallbackGuidance}"));
     }
 
     private static void OnDidChangeAuthorization(nint self, nint cmd, nint manager)

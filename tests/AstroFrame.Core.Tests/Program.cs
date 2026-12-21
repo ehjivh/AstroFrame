@@ -1224,6 +1224,233 @@ RunTest("旧設定互換（第5版以前）と不正予報区コードの正規�
     Assert(sanitized.CustomLocations[0].MunicipalityCode is null, "別office市区町村コードはnull");
 });
 
+RunTest("地点マッピング手動上書きフラグ: 保存・復元・旧JSON互換・座標変更時保持・自動戻し・プリセット複製", () =>
+{
+    // 1. フラグの JSON 往復・CopyFrom・バックアップ往復
+    var s = new AppSettings { ProfileId = "custom_flags" };
+    s.CustomLocations.Add(new CustomLocationEntry
+    {
+        Id = "custom_flags",
+        Label = "手動保持テスト",
+        Latitude = 34.23,
+        Longitude = 135.17,
+        JmaClass10Code = "300020",
+        MunicipalityCode = "3020601",
+        JmaTempArea = "潮岬",
+        IsManualForecastArea = true,
+        IsManualWarningMunicipality = true,
+        IsManualTempArea = true,
+    });
+    s.WeatherAreaOverrides["wakayama"] = new WeatherAreaOverride
+    {
+        JmaClass10Code = "300020",
+        MunicipalityCode = "3020601",
+        JmaTempArea = "潮岬",
+        IsManualForecastArea = true,
+        IsManualWarningMunicipality = true,
+        IsManualTempArea = true,
+    };
+    s.Normalize();
+
+    string json = s.ToJson();
+    Assert(json.Contains("\"isManualForecastArea\": true"), "JSON出力に isManualForecastArea");
+    Assert(json.Contains("\"isManualWarningMunicipality\": true"), "JSON出力に isManualWarningMunicipality");
+    Assert(json.Contains("\"isManualTempArea\": true"), "JSON出力に isManualTempArea");
+
+    var rt = AppSettings.FromJson(json);
+    AssertEqual(rt.CustomLocations[0].IsManualForecastArea, true, "JSON往復 custom Forecastフラグ");
+    AssertEqual(rt.CustomLocations[0].IsManualWarningMunicipality, true, "JSON往復 custom Warningフラグ");
+    AssertEqual(rt.CustomLocations[0].IsManualTempArea, true, "JSON往復 custom Tempフラグ");
+    AssertEqual(rt.WeatherAreaOverrides["wakayama"].IsManualForecastArea, true, "JSON往復 preset Forecastフラグ");
+    AssertEqual(rt.WeatherAreaOverrides["wakayama"].IsManualWarningMunicipality, true, "JSON往復 preset Warningフラグ");
+    AssertEqual(rt.WeatherAreaOverrides["wakayama"].IsManualTempArea, true, "JSON往復 preset Tempフラグ");
+
+    var copied = new AppSettings();
+    copied.CopyFrom(rt);
+    rt.CustomLocations[0].IsManualTempArea = false;
+    AssertEqual(copied.CustomLocations[0].IsManualTempArea, true, "CopyFrom が手動フラグを独立コピー");
+
+    string backupJson = AppDataBackup.Serialize(copied, "", "");
+    Assert(AppDataBackup.TryDeserialize(backupJson, out var restored, out _) && restored is not null, "バックアップ往復成功");
+    AssertEqual(restored!.Settings.CustomLocations[0].IsManualForecastArea, true, "バックアップ往復 Forecastフラグ");
+    AssertEqual(restored.Settings.CustomLocations[0].IsManualWarningMunicipality, true, "バックアップ往復 Warningフラグ");
+    AssertEqual(restored.Settings.CustomLocations[0].IsManualTempArea, true, "バックアップ往復 Tempフラグ");
+
+    // 2. 旧 JSON（フラグ無し）の互換読み込み: フラグは既定 false、既存値は保持
+    const string legacyNoFlagsJson = """
+        {
+          "profileId": "custom_legacy_area",
+          "customLocations": [
+            {
+              "id": "custom_legacy_area",
+              "label": "旧地点",
+              "latitude": 34.23,
+              "longitude": 135.17,
+              "jmaClass10Code": "300020",
+              "municipalityCode": "3020601",
+              "jmaTempArea": "潮岬"
+            }
+          ]
+        }
+        """;
+    var legacyLoaded = AppSettings.FromJson(legacyNoFlagsJson);
+    var legacyEntry = legacyLoaded.CustomLocations[0];
+    AssertEqual(legacyEntry.IsManualForecastArea, false, "旧JSON Forecastフラグ既定false");
+    AssertEqual(legacyEntry.IsManualWarningMunicipality, false, "旧JSON Warningフラグ既定false");
+    AssertEqual(legacyEntry.IsManualTempArea, false, "旧JSON Tempフラグ既定false");
+    var legacyResolved = LocationProfile.Resolve(legacyLoaded);
+    AssertEqual(legacyResolved.JmaSubarea, "300020", "旧JSON 既存予報区を保持");
+    AssertEqual(legacyResolved.MunicipalityCode, "3020601", "旧JSON 既存市区町村を保持");
+    AssertEqual(legacyResolved.JmaTempArea, "潮岬", "旧JSON 既存気温地点を保持");
+
+    // 3. 座標変更時の再マッピングと手動フラグ保持
+    // 3a. 自動（フラグ全false）: 和歌山 -> 東京へ移動で自動再マッピング
+    var autoEntry = new CustomLocationEntry
+    {
+        Id = "auto_move",
+        Label = "自動移動",
+        Latitude = 34.23,
+        Longitude = 135.17,
+    };
+    var movedAuto = LocationProfile.UpdateCustomLocationCoordinates(autoEntry, 35.68, 139.69);
+    AssertEqual(movedAuto.JmaSubarea, "130010", "自動: 東京予報区へ再マッピング");
+    AssertEqual(movedAuto.MunicipalityCode, "1310100", "自動: 千代田区へ再マッピング");
+    AssertEqual(movedAuto.JmaTempArea, "東京", "自動: 東京気温地点へ再マッピング");
+
+    // 3b. 全手動（フラグ全true）: 東京座標へ移動しても3項目すべて保持
+    var manualAll = new CustomLocationEntry
+    {
+        Id = "manual_all",
+        Label = "全手動",
+        Latitude = 34.23,
+        Longitude = 135.17,
+        JmaClass10Code = "300020",
+        MunicipalityCode = "3020601",
+        JmaTempArea = "潮岬",
+        IsManualForecastArea = true,
+        IsManualWarningMunicipality = true,
+        IsManualTempArea = true,
+    };
+    var movedAll = LocationProfile.UpdateCustomLocationCoordinates(manualAll, 35.68, 139.69, "全手動（移動後）");
+    AssertEqual(manualAll.Label, "全手動（移動後）", "名称更新");
+    AssertNear(movedAll.Latitude, 35.68, 1e-6, "緯度更新");
+    AssertEqual(movedAll.JmaSubarea, "300020", "全手動: 予報区保持");
+    AssertEqual(movedAll.MunicipalityCode, "3020601", "全手動: 警報市区町村保持");
+    AssertEqual(movedAll.JmaTempArea, "潮岬", "全手動: 気温地点保持");
+    Assert(manualAll.IsManualForecastArea && manualAll.IsManualWarningMunicipality && manualAll.IsManualTempArea, "全手動: フラグ保持");
+
+    // 3c. 部分手動（予報区・気温のみ手動、警報は自動）
+    var manualPartial = new CustomLocationEntry
+    {
+        Id = "manual_partial",
+        Label = "部分手動",
+        Latitude = 34.23,
+        Longitude = 135.17,
+        JmaClass10Code = "300020",
+        JmaTempArea = "潮岬",
+        IsManualForecastArea = true,
+        IsManualWarningMunicipality = false,
+        IsManualTempArea = true,
+    };
+    var movedPartial = LocationProfile.UpdateCustomLocationCoordinates(manualPartial, 35.68, 139.69);
+    AssertEqual(movedPartial.JmaSubarea, "300020", "部分手動: 予報区保持");
+    AssertEqual(movedPartial.JmaTempArea, "潮岬", "部分手動: 気温地点保持");
+    AssertEqual(manualPartial.IsManualWarningMunicipality, false, "部分手動: 警報は自動のまま");
+    AssertEqual(manualPartial.MunicipalityCode, null, "部分手動: 警報コードは自動（null）");
+
+    // 3d. 気温のみ手動（予報区・警報は自動）
+    var tempOnly = new CustomLocationEntry
+    {
+        Id = "temp_only",
+        Label = "気温のみ手動",
+        Latitude = 34.23,
+        Longitude = 135.17,
+        JmaTempArea = "潮岬",
+        IsManualTempArea = true,
+    };
+    var movedTempOnly = LocationProfile.UpdateCustomLocationCoordinates(tempOnly, 35.68, 139.69);
+    AssertEqual(movedTempOnly.JmaSubarea, "130010", "気温のみ手動: 予報区は東京へ再マッピング");
+    AssertEqual(movedTempOnly.MunicipalityCode, "1310100", "気温のみ手動: 警報は千代田区へ再マッピング");
+    AssertEqual(movedTempOnly.JmaTempArea, "潮岬", "気温のみ手動: 気温地点は保持");
+    AssertEqual(tempOnly.IsManualTempArea, true, "気温のみ手動: 気温フラグ保持");
+
+    // 4. 自動に戻す導線
+    var resetProfile = LocationProfile.ResetAutoWeatherMapping(manualAll);
+    AssertEqual(manualAll.IsManualForecastArea, false, "自動戻し Forecastフラグfalse");
+    AssertEqual(manualAll.IsManualWarningMunicipality, false, "自動戻し Warningフラグfalse");
+    AssertEqual(manualAll.IsManualTempArea, false, "自動戻し Tempフラグfalse");
+    AssertEqual(resetProfile.JmaSubarea, "130010", "自動戻し後 座標基準の東京へ再計算");
+
+    // 5. 手動適用ヘルパー
+    Assert(LocationProfile.ApplyManualForecastArea(autoEntry, "260010"), "手動予報区適用 成功");
+    AssertEqual(autoEntry.IsManualForecastArea, true, "手動予報区フラグtrue");
+    AssertEqual(autoEntry.JmaClass10Code, "260010", "手動予報区コード設定");
+    Assert(LocationProfile.ApplyManualWarningMunicipality(autoEntry, "2610000"), "手動市区町村適用 成功");
+    AssertEqual(autoEntry.IsManualWarningMunicipality, true, "手動市区町村フラグtrue");
+    Assert(!LocationProfile.ApplyManualWarningMunicipality(autoEntry, "1310100"), "別office市区町村適用は拒否");
+    LocationProfile.ApplyManualTempArea(autoEntry, "京都");
+    AssertEqual(autoEntry.IsManualTempArea, true, "手動気温フラグtrue");
+    LocationProfile.ApplyManualTempArea(autoEntry, null);
+    AssertEqual(autoEntry.IsManualTempArea, false, "空指定で手動気温フラグ解除");
+
+    // 6. 既定プリセット複製と GetMappingFlags
+    var dupSettings = new AppSettings { ProfileId = "wakayama" };
+    var cleanFlags = LocationProfile.GetMappingFlags(dupSettings);
+    Assert(cleanFlags.IsPreset && !cleanFlags.HasAnyManualOverride, "既定プリセットの初期フラグ");
+
+    var dup1 = LocationProfile.DuplicatePresetAsCustom(dupSettings, "wakayama");
+    var dup2 = LocationProfile.DuplicatePresetAsCustom(dupSettings, "wakayama");
+    Assert(!LocationProfile.IsPresetId(dup1.Id) && dup1.Id != dup2.Id, "複製IDがユニークで非プリセット");
+    Assert(dup1.Label != dup2.Label, "連続複製時に別ラベルが付与される");
+    AssertEqual(dup1.IsManualForecastArea, false, "上書き無しプリセット複製時は自動");
+
+    dupSettings.WeatherAreaOverrides["wakayama"] = new WeatherAreaOverride
+    {
+        JmaClass10Code = "300020",
+        MunicipalityCode = "3020601",
+        JmaTempArea = "潮岬",
+    };
+    var ovFlags = LocationProfile.GetMappingFlags(dupSettings);
+    Assert(ovFlags.IsPreset && ovFlags.HasLegacyPresetOverride && ovFlags.HasAnyManualOverride, "旧上書きプリセットのフラグ検出");
+
+    var dupFromOverride = LocationProfile.DuplicatePresetAsCustom(dupSettings, "wakayama");
+    AssertEqual(dupFromOverride.JmaClass10Code, "300020", "旧上書きの予報区を複製");
+    AssertEqual(dupFromOverride.IsManualForecastArea, true, "旧上書きの予報区を手動として引き継ぎ");
+    AssertEqual(dupFromOverride.IsManualWarningMunicipality, true, "旧上書きの市区町村を手動として引き継ぎ");
+    AssertEqual(dupFromOverride.IsManualTempArea, true, "旧上書きの気温地点を手動として引き継ぎ");
+
+    dupSettings.ProfileId = dupFromOverride.Id;
+    var customFlags = LocationProfile.GetMappingFlags(dupSettings);
+    Assert(!customFlags.IsPreset && customFlags.IsManualForecastArea && customFlags.IsManualWarningMunicipality && customFlags.IsManualTempArea,
+        "カスタム地点のフラグ検出");
+
+    // 7. Normalize で不正・空コードに対応するフラグをクリア
+    var dirty = new AppSettings
+    {
+        ProfileId = "dirty_flags",
+        CustomLocations = new List<CustomLocationEntry>
+        {
+            new()
+            {
+                Id = "dirty_flags",
+                Label = "不正フラグ検証",
+                Latitude = 34.23,
+                Longitude = 135.17,
+                JmaClass10Code = "BAD",
+                MunicipalityCode = "1310100",
+                JmaTempArea = "   ",
+                IsManualForecastArea = true,
+                IsManualWarningMunicipality = true,
+                IsManualTempArea = true,
+            },
+        },
+    };
+    dirty.Normalize();
+    AssertEqual(dirty.CustomLocations[0].IsManualForecastArea, false, "不正class10でForecastフラグクリア");
+    AssertEqual(dirty.CustomLocations[0].IsManualWarningMunicipality, false, "別office市区町村でWarningフラグクリア");
+    AssertEqual(dirty.CustomLocations[0].IsManualTempArea, false, "空白気温地点でTempフラグクリア");
+});
+
 Console.WriteLine();
 Console.WriteLine($"結果: 成功 {passed} 件 / 失敗 {failed} 件");
 return failed == 0 ? 0 : 1;

@@ -95,75 +95,233 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- 地点（追加・編集・削除・座標入力・現在地取得・予報区設定） -->
+            <!-- 地点（選択カード・追加/編集・統合予報区検索・詳細折りたたみ） -->
             <ScrollViewer x:Name="Page2Panel" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Spacing="10" Padding="0,0,6,12">
-                    <TextBlock Text="選択中の地点" FontWeight="SemiBold" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ComboBox x:Name="LocProfileCombo" Grid.Column="0" HorizontalAlignment="Stretch" SelectionChanged="OnProfileChanged" />
-                        <Button x:Name="EditCustomLocationBtn" Grid.Column="1" Content="編集" Click="OnEditCustomLocationClick" Visibility="Collapsed" />
-                        <Button x:Name="DeleteCustomLocationBtn" Grid.Column="2" Content="削除" Click="OnDeleteCustomLocationClick" Visibility="Collapsed" />
-                    </Grid>
-                    <TextBlock x:Name="LocSelectedInfoText" FontSize="12" Opacity="0.82" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <StackPanel Spacing="12" Padding="0,0,6,12">
+                    <!-- 選択中の地点カード（細い罫線・要約4要素・プリセット複製導線） -->
+                    <Border x:Name="SelectedLocationCard" BorderThickness="1" CornerRadius="4" Padding="12,10">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LocTabLocationHeader"
+                                           Grid.Column="0"
+                                           Text="選択中の地点"
+                                           FontSize="16"
+                                           FontWeight="Bold"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="LocKindBadgeText"
+                                           Grid.Column="1"
+                                           FontSize="11"
+                                           Opacity="0.75"
+                                           VerticalAlignment="Center"
+                                           IsTextSelectionEnabled="True" />
+                            </Grid>
 
-                    <!-- 地点追加・編集フォーム（枠線・塗りなし） -->
-                    <StackPanel x:Name="AddLocationBox" Spacing="8" Margin="0,6,0,4">
-                        <TextBlock x:Name="CustomLocationFormTitle" Text="カスタム地点を追加" FontWeight="SemiBold" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBox x:Name="CustomNameBox" Header="名称" Width="160" PlaceholderText="例: 観測地A" />
-                            <TextBox x:Name="CustomLatBox" Header="緯度" Width="110" PlaceholderText="例: 35.68" />
-                            <TextBox x:Name="CustomLonBox" Header="経度" Width="110" PlaceholderText="例: 139.69" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="LocProfileCombo"
+                                          Grid.Column="0"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnProfileChanged"
+                                          AutomationProperties.Name="編集対象の観測地点を選択" />
+                                <Button x:Name="DuplicatePresetBtn"
+                                        Grid.Column="1"
+                                        Content="複製してカスタム作成"
+                                        Visibility="Collapsed"
+                                        Click="OnDuplicatePresetClick"
+                                        ToolTipService.ToolTip="この既定プリセットをカスタム地点として複製し、編集できるようにします"
+                                        AutomationProperties.Name="既定プリセットを複製してカスタム地点を作成" />
+                                <Button x:Name="EditCustomLocationBtn"
+                                        Grid.Column="2"
+                                        Content="編集"
+                                        Visibility="Collapsed"
+                                        Click="OnEditCustomLocationClick"
+                                        ToolTipService.ToolTip="選択中のカスタム地点を編集"
+                                        AutomationProperties.Name="カスタム地点を編集" />
+                                <Button x:Name="DeleteCustomLocationBtn"
+                                        Grid.Column="3"
+                                        Content="削除"
+                                        Visibility="Collapsed"
+                                        Click="OnDeleteCustomLocationClick"
+                                        ToolTipService.ToolTip="選択中のカスタム地点を削除"
+                                        AutomationProperties.Name="カスタム地点を削除" />
+                            </Grid>
+
+                            <Border x:Name="SelectedLocationInnerRule" Height="1" />
+
+                            <Grid ColumnSpacing="12" RowSpacing="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <TextBlock x:Name="LocSummaryCoordLabel" Grid.Row="0" Grid.Column="0" Text="座標" FontSize="12" Opacity="0.72" />
+                                <TextBlock x:Name="LocSummaryCoordText" Grid.Row="0" Grid.Column="1" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
+                                <TextBlock x:Name="LocSummaryForecastLabel" Grid.Row="1" Grid.Column="0" Text="天気予報区" FontSize="12" Opacity="0.72" />
+                                <TextBlock x:Name="LocSummaryForecastText" Grid.Row="1" Grid.Column="1" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
+                                <TextBlock x:Name="LocSummaryWarningLabel" Grid.Row="2" Grid.Column="0" Text="警報市区町村" FontSize="12" Opacity="0.72" />
+                                <TextBlock x:Name="LocSummaryWarningText" Grid.Row="2" Grid.Column="1" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
+                                <TextBlock x:Name="LocSummaryTempLabel" Grid.Row="3" Grid.Column="0" Text="気温対象地点" FontSize="12" Opacity="0.72" />
+                                <TextBlock x:Name="LocSummaryTempText" Grid.Row="3" Grid.Column="1" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            </Grid>
+
+                            <TextBlock x:Name="LocPresetHintText"
+                                       FontSize="11"
+                                       Opacity="0.72"
+                                       TextWrapping="Wrap"
+                                       Visibility="Collapsed"
+                                       IsTextSelectionEnabled="True"
+                                       Text="既定プリセットは誤上書き防止のため直接編集できません。変更する場合は「複製してカスタム作成」を押してください。" />
                         </StackPanel>
-                        <TextBox x:Name="CustomWeatherAreaSearchBox"
-                                 Header="天気予報区（気象庁・検索で絞り込み）"
-                                 PlaceholderText="空欄で全142予報区を表示（例: 京都、近畿、那覇）"
-                                 TextChanged="OnCustomWeatherAreaSearchChanged" />
-                        <ComboBox x:Name="CustomWeatherAreaCombo" HorizontalAlignment="Stretch" SelectionChanged="OnCustomWeatherAreaChanged" />
-                        <ComboBox x:Name="CustomMunicipalityCombo"
-                                  Header="警報・注意報の対象市区町村（任意）"
-                                  HorizontalAlignment="Stretch"
-                                  Visibility="Collapsed" />
+                    </Border>
+
+                    <Border x:Name="RuleLoc1" Height="1" />
+
+                    <!-- カスタム地点の追加・編集フォーム（地名・座標と現在地候補取得に簡素化） -->
+                    <StackPanel x:Name="AddLocationBox" Spacing="6">
+                        <TextBlock x:Name="CustomLocationFormTitle" Text="カスタム地点を追加" FontSize="15" FontWeight="SemiBold" />
+                        <TextBlock x:Name="CustomLocationFormHintText"
+                                   FontSize="11"
+                                   Opacity="0.72"
+                                   TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True"
+                                   Text="名称と緯度・経度を入力して保存します。現在地は候補として入力欄へ反映されます（自動保存・自動上書きなし）。" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CustomNameBox" Grid.Column="0" Header="名称" PlaceholderText="例: 観測地A" AutomationProperties.Name="カスタム地点名" />
+                            <TextBox x:Name="CustomLatBox" Grid.Column="1" Header="緯度" PlaceholderText="例: 35.68" AutomationProperties.Name="緯度" />
+                            <TextBox x:Name="CustomLonBox" Grid.Column="2" Header="経度" PlaceholderText="例: 139.69" AutomationProperties.Name="経度" />
+                        </Grid>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Name="GetCurrentLocationBtn" Content="現在地を取得" Click="OnGetCurrentLocationClick" />
-                            <Button x:Name="AddCustomLocationBtn" Content="地点を追加して選択" Click="OnAddCustomLocationClick" />
-                            <Button x:Name="CancelEditCustomLocationBtn" Content="キャンセル" Click="OnCancelEditCustomLocationClick" Visibility="Collapsed" />
+                            <Button x:Name="GetCurrentLocationBtn"
+                                    Content="現在地を取得"
+                                    Click="OnGetCurrentLocationClick"
+                                    AutomationProperties.Name="現在地を取得" />
+                            <Button x:Name="LocationGuidanceBtn"
+                                    Content="?"
+                                    Padding="10,5,10,5"
+                                    AutomationProperties.Name="現在地取得の案内" />
+                            <Button x:Name="AddCustomLocationBtn"
+                                    Content="地点を追加して選択"
+                                    Click="OnAddCustomLocationClick"
+                                    ToolTipService.ToolTip="入力内容でカスタム地点を保存"
+                                    AutomationProperties.Name="カスタム地点を追加して選択" />
+                            <Button x:Name="CancelEditCustomLocationBtn"
+                                    Content="キャンセル"
+                                    Click="OnCancelEditCustomLocationClick"
+                                    Visibility="Collapsed"
+                                    ToolTipService.ToolTip="編集を中止"
+                                    AutomationProperties.Name="編集をキャンセル" />
                         </StackPanel>
-                        <TextBlock x:Name="CustomLocationStatusText" FontSize="12" Opacity="0.85"
-                                   TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock x:Name="CustomLocationStatusText"
+                                   FontSize="12"
+                                   Opacity="0.85"
+                                   TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" />
                     </StackPanel>
 
-                    <!-- 現在の地点の気象庁予報区（全国142予報区・オフライン検索） -->
-                    <StackPanel Spacing="6" Margin="0,6,0,2">
+                    <Border x:Name="RuleLoc2" Height="1" />
+
+                    <!-- 気象庁予報区カタログ（単一の検索・選択UI）と詳細マッピング折りたたみ -->
+                    <StackPanel Spacing="6">
                         <Grid ColumnSpacing="8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="天気予報区（気象庁・全国142予報区）" FontWeight="SemiBold" VerticalAlignment="Center" />
-                            <Button x:Name="ResetWeatherAreaBtn" Grid.Column="1" Content="既定に戻す" Click="OnResetWeatherAreaClick" Visibility="Collapsed" />
+                            <TextBlock x:Name="AreaCatalogSectionText"
+                                       Grid.Column="0"
+                                       Text="天気予報区（気象庁・全国142予報区）"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <Button x:Name="ResetWeatherAreaBtn"
+                                    Grid.Column="1"
+                                    Content="自動に戻す"
+                                    Visibility="Collapsed"
+                                    Click="OnResetWeatherAreaClick"
+                                    ToolTipService.ToolTip="手動マッピングを解除して座標基準の自動判定に戻します"
+                                    AutomationProperties.Name="気象庁マッピングを自動に戻す" />
                         </Grid>
+                        <TextBlock x:Name="MappingLockNoticeText"
+                                   FontSize="11"
+                                   Opacity="0.72"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed"
+                                   IsTextSelectionEnabled="True"
+                                   Text="既定プリセット選択中は変更できません。「複製してカスタム作成」後に予報区・詳細マッピングを調整できます。" />
                         <TextBox x:Name="WeatherAreaSearchBox"
                                  PlaceholderText="都道府県・地方名・予報区名・市区町村名で絞り込み（例: 京都、近畿、那覇、十勝）"
-                                 TextChanged="OnWeatherAreaSearchChanged" />
-                        <TextBlock x:Name="WeatherAreaMatchCountText" FontSize="11" Opacity="0.72" IsTextSelectionEnabled="True" />
+                                 TextChanged="OnWeatherAreaSearchChanged"
+                                 AutomationProperties.Name="天気予報区を検索" />
+                        <TextBlock x:Name="WeatherAreaMatchCountText"
+                                   FontSize="11"
+                                   Opacity="0.72"
+                                   IsTextSelectionEnabled="True" />
                         <ListView x:Name="WeatherAreaListView"
                                   MaxHeight="180"
                                   SelectionMode="Single"
                                   BorderThickness="1"
                                   DisplayMemberPath="DisplayText"
-                                  SelectionChanged="OnWeatherAreaSelectionChanged" />
-                        <TextBlock Text="警報・注意報の対象市区町村" FontSize="13" Margin="0,4,0,0" />
-                        <TextBox x:Name="MunicipalitySearchBox"
-                                 PlaceholderText="選択中の予報区内の市区町村を絞り込み（名前・かな）"
-                                 TextChanged="OnMunicipalitySearchChanged" />
-                        <ComboBox x:Name="MunicipalityCombo" HorizontalAlignment="Stretch" SelectionChanged="OnMunicipalityChanged" />
-                        <ComboBox x:Name="TempAreaCombo" Header="気温の対象地点（予報JSON内の気温エリア）" HorizontalAlignment="Stretch" SelectionChanged="OnTempAreaChanged" />
-                        <TextBlock x:Name="TempAreaNoteText" FontSize="11" Opacity="0.72" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                  SelectionChanged="OnWeatherAreaSelectionChanged"
+                                  AutomationProperties.Name="天気予報区一覧" />
+
+                        <Button x:Name="JmaMappingDetailsToggleBtn"
+                                Content="▸ 気象庁マッピング詳細（警報市区町村・気温対象地点）"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="0,4,0,4"
+                                HorizontalAlignment="Left"
+                                Click="OnToggleMappingDetailsClick"
+                                AutomationProperties.Name="気象庁マッピング詳細を開閉" />
+                        <Border x:Name="JmaMappingDetailsBorder"
+                                BorderThickness="1,0,0,0"
+                                Padding="12,6,0,4"
+                                Visibility="Collapsed">
+                            <StackPanel Spacing="6">
+                                <TextBlock x:Name="MunicipalityLabelText" Text="警報・注意報の対象市区町村" FontSize="13" />
+                                <TextBox x:Name="MunicipalitySearchBox"
+                                         PlaceholderText="選択中の予報区内の市区町村を絞り込み（名前・かな）"
+                                         TextChanged="OnMunicipalitySearchChanged"
+                                         AutomationProperties.Name="警報対象市区町村を検索" />
+                                <ComboBox x:Name="MunicipalityCombo"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnMunicipalityChanged"
+                                          AutomationProperties.Name="警報対象市区町村を選択" />
+
+                                <ComboBox x:Name="TempAreaCombo"
+                                          Header="気温の対象地点（予報JSON内の気温エリア）"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnTempAreaChanged"
+                                          AutomationProperties.Name="気温の対象地点を選択" />
+                                <TextBlock x:Name="TempAreaNoteText"
+                                           FontSize="11"
+                                           Opacity="0.72"
+                                           TextWrapping="Wrap"
+                                           IsTextSelectionEnabled="True" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

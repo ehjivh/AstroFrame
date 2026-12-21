@@ -3,6 +3,20 @@ using AstroFrame.Core.Weather;
 namespace AstroFrame.Core.Models;
 
 /// <summary>
+/// 現在選択中の地点に対する気象庁マッピングの手動上書き状態。
+/// </summary>
+public sealed record LocationMappingFlags(
+    bool IsPreset,
+    bool HasLegacyPresetOverride,
+    bool IsManualForecastArea,
+    bool IsManualWarningMunicipality,
+    bool IsManualTempArea)
+{
+    public bool HasAnyManualOverride =>
+        IsManualForecastArea || IsManualWarningMunicipality || IsManualTempArea || HasLegacyPresetOverride;
+}
+
+/// <summary>
 /// 地点プロファイル。座標は市町村水準の概略値のみとし、正確な自宅座標は置かない。
 /// 気象庁コード（office / subarea / class20s）は 2026-12-16 確認済みの値。
 /// </summary>
@@ -342,5 +356,292 @@ public sealed record LocationProfile(
             matched = ApplyWeatherArea(matched, ov.JmaClass10Code, ov.MunicipalityCode, ov.JmaTempArea);
         }
         return matched;
+    }
+
+    /// <summary>
+    /// 現在の設定における選択中地点のマッピング手動上書きフラグを返す。
+    /// </summary>
+    public static LocationMappingFlags GetMappingFlags(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        if (IsPresetId(settings.ProfileId))
+        {
+            WeatherAreaOverride? ov = null;
+            bool hasOverride = settings.WeatherAreaOverrides is not null
+                && settings.WeatherAreaOverrides.TryGetValue(settings.ProfileId, out ov)
+                && ov is not null;
+            return new LocationMappingFlags(
+                IsPreset: true,
+                HasLegacyPresetOverride: hasOverride,
+                IsManualForecastArea: ov?.IsManualForecastArea ?? false,
+                IsManualWarningMunicipality: ov?.IsManualWarningMunicipality ?? false,
+                IsManualTempArea: ov?.IsManualTempArea ?? false);
+        }
+
+        var custom = settings.CustomLocations?.FirstOrDefault(c =>
+            c is not null && string.Equals(c.Id, settings.ProfileId, StringComparison.OrdinalIgnoreCase));
+        return new LocationMappingFlags(
+            IsPreset: false,
+            HasLegacyPresetOverride: false,
+            IsManualForecastArea: custom?.IsManualForecastArea ?? false,
+            IsManualWarningMunicipality: custom?.IsManualWarningMunicipality ?? false,
+            IsManualTempArea: custom?.IsManualTempArea ?? false);
+    }
+
+    /// <summary>
+    /// カスタム地点の座標（および任意の名称）を更新する。
+    /// IsManual* フラグが true の項目は保持し、false の項目のみ最寄りプリセット基準で自動再マッピングする。
+    /// </summary>
+    public static LocationProfile UpdateCustomLocationCoordinates(
+        CustomLocationEntry entry,
+        double latitude,
+        double longitude,
+        string? label = null)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        entry.Latitude = latitude;
+        entry.Longitude = longitude;
+        if (!string.IsNullOrWhiteSpace(label))
+        {
+            entry.Label = label.Trim();
+        }
+
+        var nearest = FindNearestPreset(latitude, longitude);
+        var catalog = JmaAreaCatalog.Default;
+
+        string targetOffice;
+        if (entry.IsManualForecastArea)
+        {
+            var manualArea = catalog.FindClass10(entry.JmaClass10Code);
+            if (manualArea is not null)
+            {
+                entry.WeatherPresetId = null;
+                entry.JmaClass10Code = manualArea.Code;
+                targetOffice = manualArea.OfficeCode;
+            }
+            else
+            {
+                entry.WeatherPresetId = null;
+                entry.JmaClass10Code = null;
+                entry.IsManualForecastArea = false;
+                targetOffice = nearest.JmaOffice;
+            }
+        }
+        else
+        {
+            entry.WeatherPresetId = null;
+            entry.JmaClass10Code = null;
+            entry.IsManualForecastArea = false;
+            targetOffice = nearest.JmaOffice;
+        }
+
+        if (entry.IsManualWarningMunicipality)
+        {
+            var mun = catalog.FindMunicipality(entry.MunicipalityCode);
+            if (mun is not null && string.Equals(mun.OfficeCode, targetOffice, StringComparison.Ordinal))
+            {
+                entry.MunicipalityCode = mun.Code;
+                entry.IsManualWarningMunicipality = true;
+            }
+            else
+            {
+                entry.MunicipalityCode = null;
+                entry.IsManualWarningMunicipality = false;
+            }
+        }
+        else
+        {
+            entry.MunicipalityCode = null;
+            entry.IsManualWarningMunicipality = false;
+        }
+
+        if (entry.IsManualTempArea && !string.IsNullOrWhiteSpace(entry.JmaTempArea))
+        {
+            entry.JmaTempArea = entry.JmaTempArea.Trim();
+            entry.IsManualTempArea = true;
+        }
+        else
+        {
+            entry.JmaTempArea = null;
+            entry.IsManualTempArea = false;
+        }
+
+        return ToProfile(entry);
+    }
+
+    /// <summary>
+    /// カスタム地点に手動で天気予報区（class10）を適用し、IsManualForecastArea を立てる。
+    /// 警報市区町村・気温対象地点は手動フラグが立っており互換性がある場合のみ保持する。
+    /// </summary>
+    public static bool ApplyManualForecastArea(CustomLocationEntry entry, string class10Code)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        var catalog = JmaAreaCatalog.Default;
+        var area = catalog.FindClass10(class10Code);
+        if (area is null)
+        {
+            return false;
+        }
+
+        string previousOffice = ToProfile(entry).JmaOffice;
+        bool officeChanged = !string.Equals(previousOffice, area.OfficeCode, StringComparison.Ordinal);
+
+        entry.WeatherPresetId = null;
+        entry.JmaClass10Code = area.Code;
+        entry.IsManualForecastArea = true;
+
+        if (!entry.IsManualWarningMunicipality)
+        {
+            entry.MunicipalityCode = null;
+        }
+        else
+        {
+            var mun = catalog.FindMunicipality(entry.MunicipalityCode);
+            if (mun is null || !string.Equals(mun.OfficeCode, area.OfficeCode, StringComparison.Ordinal))
+            {
+                entry.MunicipalityCode = null;
+                entry.IsManualWarningMunicipality = false;
+            }
+        }
+
+        if (!entry.IsManualTempArea)
+        {
+            entry.JmaTempArea = null;
+        }
+        else if (officeChanged)
+        {
+            entry.JmaTempArea = null;
+            entry.IsManualTempArea = false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// カスタム地点に手動で警報・注意報市区町村を適用し、IsManualWarningMunicipality を立てる（空で解除）。
+    /// </summary>
+    public static bool ApplyManualWarningMunicipality(CustomLocationEntry entry, string? municipalityCode)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        if (string.IsNullOrWhiteSpace(municipalityCode))
+        {
+            entry.MunicipalityCode = null;
+            entry.IsManualWarningMunicipality = false;
+            return true;
+        }
+
+        var mun = JmaAreaCatalog.Default.FindMunicipality(municipalityCode);
+        if (mun is null)
+        {
+            return false;
+        }
+
+        string targetOffice = ToProfile(entry).JmaOffice;
+        if (!string.Equals(mun.OfficeCode, targetOffice, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        entry.MunicipalityCode = mun.Code;
+        entry.IsManualWarningMunicipality = true;
+        return true;
+    }
+
+    /// <summary>
+    /// カスタム地点に手動で気温対象地点を適用し、IsManualTempArea を立てる（空で解除）。
+    /// </summary>
+    public static void ApplyManualTempArea(CustomLocationEntry entry, string? tempAreaName)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        if (string.IsNullOrWhiteSpace(tempAreaName))
+        {
+            entry.JmaTempArea = null;
+            entry.IsManualTempArea = false;
+        }
+        else
+        {
+            entry.JmaTempArea = tempAreaName.Trim();
+            entry.IsManualTempArea = true;
+        }
+    }
+
+    /// <summary>
+    /// カスタム地点の気象庁マッピングを自動判定（座標から最寄りプリセット流用）へ戻し、全手動フラグを下ろす。
+    /// </summary>
+    public static LocationProfile ResetAutoWeatherMapping(CustomLocationEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        entry.WeatherPresetId = null;
+        entry.JmaClass10Code = null;
+        entry.MunicipalityCode = null;
+        entry.JmaTempArea = null;
+        entry.IsManualForecastArea = false;
+        entry.IsManualWarningMunicipality = false;
+        entry.IsManualTempArea = false;
+
+        return ToProfile(entry);
+    }
+
+    /// <summary>
+    /// 既定プリセットをカスタム地点として複製して settings.CustomLocations へ追加する。
+    /// 元のプリセットは変更せず、旧 WeatherAreaOverrides があれば値と手動フラグを引き継ぐ。
+    /// </summary>
+    public static CustomLocationEntry DuplicatePresetAsCustom(AppSettings settings, string presetId)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (!IsPresetId(presetId))
+        {
+            throw new ArgumentException($"既定プリセット ID ではありません: {presetId}", nameof(presetId));
+        }
+
+        var preset = GetById(presetId);
+        settings.CustomLocations ??= new List<CustomLocationEntry>();
+
+        string baseId = $"custom_{preset.Id}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+        string id = baseId;
+        int idSeq = 2;
+        while (settings.CustomLocations.Any(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))
+            || IsPresetId(id))
+        {
+            id = $"{baseId}_{idSeq++}";
+        }
+
+        string baseLabel = $"{preset.Label}（カスタム）";
+        string label = baseLabel;
+        int labelSeq = 2;
+        while (settings.CustomLocations.Any(c => string.Equals(c.Label, label, StringComparison.OrdinalIgnoreCase)))
+        {
+            label = $"{preset.Label}（カスタム {labelSeq++}）";
+        }
+
+        var entry = new CustomLocationEntry
+        {
+            Id = id,
+            Label = label,
+            Latitude = preset.Latitude,
+            Longitude = preset.Longitude,
+            WeatherPresetId = null,
+        };
+
+        if (settings.WeatherAreaOverrides is not null
+            && settings.WeatherAreaOverrides.TryGetValue(preset.Id, out var ov)
+            && ov is not null)
+        {
+            entry.JmaClass10Code = ov.JmaClass10Code;
+            entry.MunicipalityCode = ov.MunicipalityCode;
+            entry.JmaTempArea = ov.JmaTempArea;
+            entry.IsManualForecastArea = ov.IsManualForecastArea || !string.IsNullOrWhiteSpace(ov.JmaClass10Code);
+            entry.IsManualWarningMunicipality = ov.IsManualWarningMunicipality || !string.IsNullOrWhiteSpace(ov.MunicipalityCode);
+            entry.IsManualTempArea = ov.IsManualTempArea || !string.IsNullOrWhiteSpace(ov.JmaTempArea);
+        }
+
+        settings.CustomLocations.Add(entry);
+        return entry;
     }
 }

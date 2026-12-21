@@ -11,6 +11,10 @@ public static class AppRuntimeEnvironment
 
     public static bool IsPackaged => PackagedLazy.Value;
 
+    public static string RuntimeModeLabel => IsPackaged
+        ? "Windows MSIX（パッケージ版）"
+        : "Windows exe（非パッケージ版）";
+
     private static bool DetectIsPackaged()
     {
         try
