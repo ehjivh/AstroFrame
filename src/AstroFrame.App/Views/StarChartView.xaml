@@ -16,8 +16,6 @@
                 <Button x:Name="SkyPageBtn" Content="今の空" Background="Transparent" BorderThickness="0" Click="OnSkyPageClick" />
                 <Button x:Name="EclipticPageBtn" Content="黄道図" Background="Transparent" BorderThickness="0" Click="OnEclipticPageClick" />
                 <Button x:Name="SolarPageBtn" Content="太陽系" Background="Transparent" BorderThickness="0" Click="OnSolarPageClick" />
-                <TextBlock x:Name="DaytimeNoteText" Foreground="#F59E0B" FontSize="12" VerticalAlignment="Center"
-                           Margin="8,0,0,0" Visibility="Collapsed" IsTextSelectionEnabled="True" />
             </StackPanel>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" VerticalAlignment="Center">

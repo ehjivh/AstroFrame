@@ -29,7 +29,6 @@ public sealed partial class StarChartView : UserControl
 
         ChartBorder.Background = new SolidColorBrush(palette.Background);
         ChartBorder.BorderBrush = lineBrush;
-        DaytimeNoteText.Foreground = new SolidColorBrush(palette.StaleFg);
 
         SetPageButtonStyle(SkyPageBtn, _page == 1, fgBrush, subBrush);
         SetPageButtonStyle(EclipticPageBtn, _page == 2, fgBrush, subBrush);
@@ -61,21 +60,6 @@ public sealed partial class StarChartView : UserControl
         LinesCheck.IsChecked = s.StarLines;
         SatellitesCheck.IsChecked = s.StarSatellites;
         AircraftCheck.IsChecked = s.StarAircraft;
-
-        var now = DateTimeOffset.Now;
-        var profile = _state.CurrentProfile;
-        double jd = AstronomyCalculator.JdFromDateTimeOffset(now);
-        var sun = AstronomyCalculator.GetSunPosition(jd);
-        var sunH = AstronomyCalculator.EquatorialToHorizontal(sun.RaDeg, sun.DecDeg, jd, profile.Latitude, profile.Longitude);
-        if (_page == 1 && sunH.AltitudeDeg > 0)
-        {
-            DaytimeNoteText.Text = "昼間のため星は見えません";
-            DaytimeNoteText.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            DaytimeNoteText.Visibility = Visibility.Collapsed;
-        }
 
         ChartCanvas.Invalidate();
     }
