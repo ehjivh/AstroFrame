@@ -35,7 +35,7 @@
             </Border>
 
             <!-- 警報・注意報バナー -->
-            <Border x:Name="WarningBanner" BorderThickness="1" CornerRadius="6" Padding="12,8" IsVisible="False">
+            <Border x:Name="WarningBanner" BorderThickness="0" CornerRadius="0" Padding="12,8" IsVisible="False">
                 <StackPanel Spacing="4">
                     <SelectableTextBlock x:Name="WarningText"
                                          FontSize="16"

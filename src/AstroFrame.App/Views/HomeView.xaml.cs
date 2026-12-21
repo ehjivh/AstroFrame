@@ -260,7 +260,7 @@ public sealed partial class HomeView : UserControl
         WarningBanner.Background = new SolidColorBrush(ThemePalette.ToColor(topStyle.Background));
         WarningBanner.BorderBrush = new SolidColorBrush(ThemePalette.ToColor(topStyle.Border));
         WarningText.Foreground = new SolidColorBrush(ThemePalette.ToColor(topStyle.Foreground));
-        WarningText.Text = $"【{topStyle.Label}】{municipality}: {string.Join("・", top.Warnings.Select(w => w.Name))}";
+        WarningText.Text = $"{municipality}: {string.Join("・", top.Warnings.Select(w => w.Name))}";
 
         if (groups.Count > 1)
         {
@@ -273,12 +273,12 @@ public sealed partial class HomeView : UserControl
                 {
                     Background = new SolidColorBrush(ThemePalette.ToColor(style.Background)),
                     BorderBrush = innerBorderBrush,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(3),
+                    BorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(0),
                     Padding = new Thickness(8, 3, 8, 3),
                     Child = new TextBlock
                     {
-                        Text = $"【{style.Label}】{string.Join("・", group.Warnings.Select(w => w.Name))}",
+                        Text = $"{string.Join("・", group.Warnings.Select(w => w.Name))}",
                         Foreground = new SolidColorBrush(ThemePalette.ToColor(style.Foreground)),
                         FontSize = 13,
                         FontWeight = FontWeights.Bold,

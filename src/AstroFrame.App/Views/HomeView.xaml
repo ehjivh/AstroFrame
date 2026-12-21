@@ -28,7 +28,7 @@
         <!-- 右ペイン: Kindle 版ホーム意匠（中央ぞろえ・罫線・余白） -->
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Stretch" Padding="20,12">
-                <Border x:Name="WarningBanner" BorderThickness="1" CornerRadius="4" Padding="12,7" Margin="16,0" Visibility="Collapsed">
+                <Border x:Name="WarningBanner" BorderThickness="0" CornerRadius="0" Padding="12,7" Margin="16,0" Visibility="Collapsed">
                     <StackPanel Spacing="4">
                         <TextBlock x:Name="WarningText" FontWeight="Bold" TextWrapping="Wrap"
                                    FontSize="15" TextAlignment="Center" HorizontalAlignment="Center" IsTextSelectionEnabled="True" />

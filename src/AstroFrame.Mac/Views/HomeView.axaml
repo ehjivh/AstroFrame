@@ -46,8 +46,8 @@
                         HorizontalAlignment="Stretch"
                         Margin="16,12">
                 <Border x:Name="WarningBanner"
-                        BorderThickness="1"
-                        CornerRadius="4"
+                        BorderThickness="0"
+                        CornerRadius="0"
                         Padding="12,7"
                         Margin="12,0"
                         IsVisible="False">
