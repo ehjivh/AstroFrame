@@ -98,6 +98,8 @@ public partial class SettingsView : UserControl
             SelectComboByTag(ThemeCombo, s.Theme);
             SelectComboByTag(FontCombo, _state.CurrentFontFamilyName);
             RedModeCheck.IsChecked = s.RedMode;
+            UseLocationServicesCheck.IsChecked = s.UseLocationServices;
+            GetCurrentLocationBtn.IsEnabled = s.UseLocationServices;
             ClockAnalogCheck.IsChecked = s.ClockAnalog;
             ClockShowSecondsCheck.IsChecked = _state.ClockShowSeconds;
             StartFullScreenCheck.IsChecked = s.StartFullScreen;
@@ -863,8 +865,21 @@ public partial class SettingsView : UserControl
         }
     }
 
+    private void OnUseLocationServicesChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingUi) return;
+        _state.Settings.UseLocationServices = UseLocationServicesCheck.IsChecked ?? false;
+        GetCurrentLocationBtn.IsEnabled = _state.Settings.UseLocationServices;
+        _state.SaveSettings();
+    }
+
     private async void OnGetCurrentLocationClick(object? sender, RoutedEventArgs e)
     {
+        if (!_state.Settings.UseLocationServices)
+        {
+            CustomLocationStatusText.Text = "位置情報の利用が無効になっています。「位置情報の利用を有効にする」をONにしてください。";
+            return;
+        }
         GetCurrentLocationBtn.IsEnabled = false;
         CustomLocationStatusText.Text = MacLocationService.GetPendingMessage();
         try
@@ -893,7 +908,7 @@ public partial class SettingsView : UserControl
         }
         finally
         {
-            GetCurrentLocationBtn.IsEnabled = true;
+            GetCurrentLocationBtn.IsEnabled = _state.Settings.UseLocationServices;
         }
     }
 

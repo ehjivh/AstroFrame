@@ -213,6 +213,10 @@
                             <TextBox x:Name="CustomLatBox" Grid.Column="1" Header="緯度" PlaceholderText="例: 35.68" AutomationProperties.Name="緯度" />
                             <TextBox x:Name="CustomLonBox" Grid.Column="2" Header="経度" PlaceholderText="例: 139.69" AutomationProperties.Name="経度" />
                         </Grid>
+                        <CheckBox x:Name="UseLocationServicesCheck"
+                                  Content="位置情報の利用を有効にする"
+                                  Click="OnUseLocationServicesChanged"
+                                  AutomationProperties.Name="位置情報の利用を有効にする" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Button x:Name="GetCurrentLocationBtn"
                                     Content="現在地を取得"
@@ -503,7 +507,7 @@
                     <TextBlock Text="5. 外部連携と認証情報の保存先" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule5" Height="1" />
                     <TextBlock TextWrapping="Wrap" FontSize="14" LineHeight="22" IsTextSelectionEnabled="True"
-                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットでデバイス一覧を自動取得して選択・反映できるほか、従来通りデバイス ID（1行1台: ID,表示名）の手入力も使えます。設定した取得頻度（既定15分）で取得し、7日間の気温履歴グラフを記録します。&#x0a;• 位置情報: 「地点」タブの「現在地を取得」ボタンを押したときだけ Windows の位置情報 API から現在地を1回取得します（常時取得はしません）。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。バックアップ JSON には認証情報・非公開 URL は含めません。&#x0a;• ON にしていない外部連携では通信を行いません。" />
+                        Text="• Google カレンダー: 複数の非公開 iCal URL または公開カレンダー ID を登録・削除でき、予定をカレンダー詳細へ統合表示します。&#x0a;• SwitchBot: API トークン・シークレットでデバイス一覧を自動取得して選択・反映できるほか、従来通りデバイス ID（1行1台: ID,表示名）の手入力も使えます。設定した取得頻度（既定15分）で取得し、7日間の気温履歴グラフを記録します。&#x0a;• 位置情報: 「地点」タブの「位置情報の利用を有効にする」で有効・無効を切り替えられます。有効な場合のみ、「現在地を取得」ボタンを押したときに Windows の位置情報 API から現在地を1回取得します（常時取得はしません）。無効にすると取得ボタンは使えなくなります。&#x0a;• 保存先: 設定・キャッシュ・履歴はこのPCのアプリデータ領域に保存し、認証情報と非公開 URL は Windows の安全な資格情報ストア（このPCに保存）へ格納します。バックアップ JSON には認証情報・非公開 URL は含めません。&#x0a;• ON にしていない外部連携では通信を行いません。" />
 
                     <TextBlock Text="6. トラブル時の確認点" FontSize="17" FontWeight="Bold" Margin="0,6,0,0" IsTextSelectionEnabled="True" />
                     <Border x:Name="HelpRule6" Height="1" />

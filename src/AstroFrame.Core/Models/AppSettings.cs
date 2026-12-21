@@ -143,6 +143,7 @@ public sealed class AppSettings
     public bool StartFullScreen { get; set; }
     public bool IsFullScreen { get; set; }
     public bool Autostart { get; set; }
+    public bool UseLocationServices { get; set; } = true; // 位置情報の利用（ユーザーが有効・無効を切り替え可能）
 
     public string? PhotoDirectory { get; set; }
     public int PhotoIntervalSeconds { get; set; } = 600;
@@ -272,6 +273,7 @@ public sealed class AppSettings
         StartFullScreen = source.StartFullScreen;
         IsFullScreen = source.IsFullScreen;
         Autostart = source.Autostart;
+        UseLocationServices = source.UseLocationServices;
 
         PhotoDirectory = source.PhotoDirectory;
         PhotoIntervalSeconds = source.PhotoIntervalSeconds;
