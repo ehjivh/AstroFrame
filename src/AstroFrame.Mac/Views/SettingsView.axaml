@@ -621,7 +621,7 @@
                         <SelectableTextBlock x:Name="FreqNoteText"
                                              FontSize="12"
                                              TextWrapping="Wrap"
-                                             Text="※外部 API への負荷を防ぐため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 15分）。" />
+                                             Text="※外部 API への負荷を防ぐため下限を設けています（飛行機 2分／天気・SwitchBot・Google カレンダー 5分／人工衛星 120分）。" />
                         <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8" Margin="0,4,0,0">
                             <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
                                 <TextBlock x:Name="WeatherIntervalLabel" Text="天気・警報（下限 5分）" FontSize="13" />
@@ -639,14 +639,12 @@
                                 </ComboBox>
                             </StackPanel>
                             <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
-                                <TextBlock x:Name="SatelliteIntervalLabel" Text="人工衛星・ISS TLE（下限 15分）" FontSize="13" />
+                                <TextBlock x:Name="SatelliteIntervalLabel" Text="人工衛星・ISS TLE（下限 120分）" FontSize="13" />
                                 <ComboBox x:Name="SatelliteIntervalCombo"
                                           HorizontalAlignment="Stretch"
                                           SelectionChanged="OnRefreshIntervalChanged"
                                           AutomationProperties.Name="人工衛星TLEの取得頻度">
-                                    <ComboBoxItem Content="15分（標準）" Tag="15" />
-                                    <ComboBoxItem Content="30分" Tag="30" />
-                                    <ComboBoxItem Content="60分" Tag="60" />
+                                    <ComboBoxItem Content="120分（標準）" Tag="120" />
                                     <ComboBoxItem Content="180分" Tag="180" />
                                     <ComboBoxItem Content="360分" Tag="360" />
                                     <ComboBoxItem Content="720分（12時間）" Tag="720" />

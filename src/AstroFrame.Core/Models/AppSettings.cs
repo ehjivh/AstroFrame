@@ -105,7 +105,7 @@ public sealed class AppSettings
     public const int DefaultRefreshIntervalMinutes = 15;
     public const int MaxRefreshIntervalMinutes = 1440;
     public const int MinWeatherRefreshIntervalMinutes = 5;
-    public const int MinSatelliteRefreshIntervalMinutes = 15;
+    public const int MinSatelliteRefreshIntervalMinutes = 120; // CelesTrak 利用ポリシー（GP更新は2時間ごと）
     public const int MinAircraftRefreshIntervalMinutes = 2;
     public const int MinSwitchBotRefreshIntervalMinutes = 5;
     public const int MinCalendarRefreshIntervalMinutes = 5;
@@ -196,7 +196,7 @@ public sealed class AppSettings
     public List<CalendarEntry> GoogleCalendars { get; set; } = new();
 
     public int WeatherRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
-    public int SatelliteRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
+    public int SatelliteRefreshIntervalMinutes { get; set; } = MinSatelliteRefreshIntervalMinutes;
     public int AircraftRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
     public int SwitchBotRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
     public int CalendarRefreshIntervalMinutes { get; set; } = DefaultRefreshIntervalMinutes;
