@@ -188,8 +188,7 @@ if ! hdiutil create \
     -volname "AstroFrame ${VERSION}" \
     -srcfolder "$STAGE_DIR" \
     -ov \
-    -format UDZO \
-    -imagekey zlib-level=9 \
+    -format ULFO \
     "$DMG_PATH"; then
     die "hdiutil create による DMG 生成に失敗しました。"
 fi
