@@ -3,7 +3,7 @@
 ## 必要な環境
 
 - Windows 10 バージョン 1809（ビルド 17763）以降
-- x64 環境（arm64 は将来候補）
+- x64 / ARM64 環境（**ARM64 版は実機未検証**）
 - GitHub Releases のインストーラー exe 版は自己完結型のため、.NET ランタイムの事前導入や証明書の信頼登録は不要（ただし未署名のため初回のみ SmartScreen 警告が表示される）
 - 自己署名 MSIX 版は、インストール前に公開鍵証明書（`.cer`）を信頼登録する必要がある
 
@@ -11,10 +11,14 @@
 
 ### インストール手順
 
-1. GitHub Releases から次の 2 ファイルをダウンロードし、同じフォルダに保存する。
-   - `AstroFrame-<version>-windows-x64-setup.exe`
-   - `AstroFrame-<version>-windows-x64-setup.exe.sha256`
-2. 必要に応じて PowerShell で SHA-256 チェックサムが一致することを確認する。
+1. GitHub Releases から環境に合った 2 ファイルをダウンロードし、同じフォルダに保存する。
+   - **x64（Intel / AMD PC）**:
+     - `AstroFrame-<version>-windows-x64-setup.exe`
+     - `AstroFrame-<version>-windows-x64-setup.exe.sha256`
+   - **ARM64（Windows on ARM PC・実機未検証）**:
+     - `AstroFrame-<version>-windows-arm64-setup.exe`
+     - `AstroFrame-<version>-windows-arm64-setup.exe.sha256`
+2. 必要に応じて PowerShell で SHA-256 チェックサムが一致することを確認する（ARM64 版はファイル名を `windows-arm64-setup.exe` に読み替える）。
 
    ```powershell
    $f = ".\AstroFrame-<version>-windows-x64-setup.exe"
@@ -23,7 +27,7 @@
    if ($actual -eq $expected) { "OK: $actual" } else { "NG: expected=$expected actual=$actual" }
    ```
 
-3. `AstroFrame-<version>-windows-x64-setup.exe` を実行する。
+3. ダウンロードしたインストーラー（`AstroFrame-<version>-windows-x64-setup.exe` または `AstroFrame-<version>-windows-arm64-setup.exe`）を実行する。
    - 本インストーラーは未署名のため、初回実行時に **Windows Defender SmartScreen** の警告（「Windows によって PC が保護されました」）が表示される。
    - 警告画面の **「詳細情報」** → **「実行」** の順にクリックして続行する。
 4. 日本語ウィザードの案内に従ってインストールする。
@@ -71,7 +75,14 @@ MSIX 署名に使う証明書の **Subject** は、この `Publisher`（`CN=6FF1
 Windows 上に .NET 11 SDK が入っている場合、次を実行するとプレースホルダ画像生成→コア自己テスト→MSIX ビルド→自己署名証明書の生成と署名まで一括で行える。
 
 ```powershell
+# x64
 ./packaging/build-msix.ps1 -Configuration Release -Platform x64 -CreateSelfSignedCert
+
+# ARM64（実機未検証）
+./packaging/build-msix.ps1 -Configuration Release -Platform ARM64 -CreateSelfSignedCert
+
+# Microsoft Store 提出用（既定: x64|ARM64 バンドル、単一指定も可）
+./packaging/build-store-package.ps1
 ```
 
 生成物は `dist/` 配下に出力される。`AstroFrameWindows.pfx`（秘密鍵）は絶対にリポジトリへコミット・配布しないこと。配布時は `.msix` と公開鍵 `AstroFrameWindows.cer` のみを使う。
@@ -83,8 +94,9 @@ Windows 上に .NET 11 SDK が入っている場合、次を実行するとプ�
 
 ## 配布形態の違い
 
-| 項目 | インストーラー exe（GitHub Releases） | 自己署名 MSIX | Microsoft Store 配布（将来候補） |
+| 項目 | インストーラー exe（GitHub Releases） | 自己署名 MSIX | Microsoft Store 配布（予定） |
 |---|---|---|---|
+| 対象アーキテクチャ | x64 / ARM64（ARM64 実機未検証） | x64 / ARM64（ARM64 実機未検証） | `x64\|ARM64` バンドル（ARM64 実機未検証） |
 | 管理者権限 | 不要（ユーザー単位インストール） | 初回証明書登録に必要 | 不要 |
 | 証明書の信頼登録 | 不要 | 初回のみ手動登録が必要 | 不要（Store 側で署名） |
 | 初回起動時の警告 | SmartScreen（「詳細情報」→「実行」） | 証明書未信頼時は導入不可 | なし |

@@ -10,6 +10,7 @@
 #>
 param(
     [string]$Configuration = "Release",
+    [ValidateSet("x64", "ARM64")]
     [string]$Platform = "x64",
     [string]$PfxPath = "",
     [string]$PfxPassword = "",
@@ -18,6 +19,12 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$Platform = switch ($Platform.ToLowerInvariant()) {
+    "x64"   { "x64" }
+    "arm64" { "ARM64" }
+    default { throw "未対応のプラットフォームです: $Platform（x64 または ARM64 を指定してください）" }
+}
+$RuntimeIdentifier = "win-" + $Platform.ToLowerInvariant()
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $DistDir = Join-Path $RepoRoot "dist"
 New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
@@ -54,16 +61,16 @@ if ([string]::IsNullOrEmpty($PfxPath) -and $CreateSelfSignedCert) {
     Write-Host "公開鍵証明書を出力しました: $CerPath"
 }
 
-Write-Host "=== 4. MSIX パッケージのビルド ($Configuration / $Platform) ==="
+Write-Host "=== 4. MSIX パッケージのビルド ($Configuration / $Platform / $RuntimeIdentifier) ==="
 $AppProj = Join-Path $RepoRoot "src\AstroFrame.App\AstroFrame.App.csproj"
-dotnet restore $AppProj -r win-x64
+dotnet restore $AppProj -r $RuntimeIdentifier
 if ($LASTEXITCODE -ne 0) { throw "restore に失敗しました" }
 
 $BuildArgs = @(
     "build", $AppProj,
     "-c", $Configuration,
     "-p:Platform=$Platform",
-    "-r", "win-x64",
+    "-r", $RuntimeIdentifier,
     "--no-restore",
     "-p:GenerateAppxPackageOnBuild=true",
     "-p:UapAppxPackageBuildMode=SideloadOnly",
@@ -91,10 +98,19 @@ if (-not [string]::IsNullOrEmpty($PfxPath) -and (Test-Path $PfxPath)) {
     $SignTool = Get-Command signtool.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
     if (-not $SignTool) {
         $KitsRoot = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
-        $SignTool = Get-ChildItem -Path $KitsRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
-            Sort-Object FullName -Descending |
-            Select-Object -First 1 -ExpandProperty FullName
+        $ArchOrder = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") {
+            @("arm64", "x64", "x86")
+        }
+        else {
+            @("x64", "x86")
+        }
+        foreach ($arch in $ArchOrder) {
+            $SignTool = Get-ChildItem -Path $KitsRoot -Recurse -Filter "signtool.exe" -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -like "*\$arch\signtool.exe" } |
+                Sort-Object FullName -Descending |
+                Select-Object -First 1 -ExpandProperty FullName
+            if ($SignTool) { break }
+        }
     }
     if (-not $SignTool) {
         throw "signtool.exe が見つかりません。Windows SDK を確認してください。"

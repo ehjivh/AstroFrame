@@ -7,9 +7,10 @@
     <RootNamespace>AstroFrame.App</RootNamespace>
     <AssemblyName>AstroFrame.App</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Platforms>x64</Platforms>
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-    <PublishProfile>win-x64.pubxml</PublishProfile>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <PublishProfile Condition="'$(Platform)' == 'ARM64'">win-arm64.pubxml</PublishProfile>
+    <PublishProfile Condition="'$(PublishProfile)' == ''">win-x64.pubxml</PublishProfile>
     <UseWinUI>true</UseWinUI>
     <DefaultLanguage>ja-JP</DefaultLanguage>
     <AppxBundle>Never</AppxBundle>

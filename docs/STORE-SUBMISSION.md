@@ -6,6 +6,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 ## 0. 前提と方針
 
 - [x] 実機（Windows 11 / x64）で自己署名版のインストール・起動・7画面表示を確認する
+- [ ] 実機（Windows 11 / ARM64）で自己署名版／インストーラー版のインストール・起動・7画面表示を確認する（**ARM64 実機未検証**）
 - [x] 外部 API（気象庁・CelesTrak・adsb.fi / adsbdb.com・SwitchBot・Google カレンダー・GitHub Releases）の実通信を確認する
 - [x] 発行名義を決める（個人開発者として登録済み）
 - [x] アプリ名を決める（「AstroFrame for Windows」）
@@ -34,7 +35,8 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 - [x] Store 提出用パッケージ（.msixupload）を生成するビルド手順を用意する（`packaging/build-store-package.ps1`）
   - Store 提出分は未署名でアップロードし、署名は Store 側が行う
   - 自己署名版の `packaging/build-msix.ps1` とは分ける
-- [x] x64 のみで提出するか、arm64 も含めるか決める（初回はx64単一パッケージ。arm64は後段）
+  - 既定で `x64|ARM64` バンドル（`-p:AppxBundlePlatforms="x64|ARM64"`）を生成し、単一プラットフォーム（`-Platform x64` / `-Platform ARM64`）指定も可能とする
+- [ ] `x64|ARM64` バンドルのビルド動作と ARM64 実機動作を確認する（.NET 11 SDK でのバンドルビルド・WACK・ARM64 実機ともに未検証。ARM64 未確認のうちに先行提出する場合は `-Platform x64` で単一パッケージを生成する）
 - [x] Windows App SDK / .NET の自己完結型同梱を続けるか、依存型へ切り替えて容量を減らすか決める（初回は自己完結型を維持。artifactは約92.5MB）
 - [ ] Windows App Certification Kit（WACK）でローカル検証し、指摘を解消する（正式アイコン配置と位置情報宣言追加後の最新MSIXで再実行する）
 - [ ] クリーンな環境（または新規ユーザー）でインストール→初回起動→アンインストールを確認する
@@ -72,7 +74,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 - [x] ストア用アイコン・ロゴ画像（正式素材）: 本人提示の元画像から生成し、`src/AstroFrame.App/Assets/` と `docs/store-assets/`（300×300、1080×1080、2160×2160）へ配置済み
 - [ ] カテゴリを選ぶ（第一候補は「天気」。Partner Centerで最終確定する）
 - [ ] 年齢区分（IARC 質問票）へ回答する（位置情報は操作時に取得してPC内へ保存するのみで、他者へ共有しない点を区別して回答する）
-- [x] 対応デバイス・システム要件を記載する（Windows 10 1809 以降、x64。`docs/STORE-LISTING.md` に記載済み）
+- [x] 対応デバイス・システム要件を記載する（Windows 10 1809 以降、x64。`docs/STORE-LISTING.md` に記載済み。ARM64 をバンドル提出する際は実機確認後に `docs/STORE-LISTING.md` へ ARM64 を追記する）
 - [ ] サポート連絡先をPartner Centerへ登録する（GitHubリポジトリのIssue。個人メールアドレスは公開しない）
 - [x] ライセンス・出典表記: 気象庁データ（予報区カタログ含む）、CelesTrak、adsb.fi、adsbdb.com、国立天文台、Astro Commons、HYG Database等の出典と利用条件を README / NOTICE と整合させた
 
@@ -97,14 +99,14 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 ## 未決定事項
 
 - 英語説明文の要否（初回提出後）
-- arm64 対応の要否（初回提出後）
+- Store 初回提出を ARM64 実機検証後の `x64|ARM64` バンドルで行うか、先行して `-Platform x64` 単一パッケージで提出するか（ARM64 実機未検証）
 - 自己完結型同梱の継続可否（初回提出後。容量とインストール容易さの兼ね合い）
 
 ## 初回提出の方針
 
 - パッケージバージョンは `1.0.0.0` とする（1桁目は0不可、4桁目はStore予約で0）。以後は3桁目までで増やす。
 - 対応言語は日本語のみで初回提出する。英語化は画面の多言語化とセットで後段とする。
-- arm64は初回提出に含めず、x64単一パッケージとする。
+- `packaging/build-store-package.ps1` は既定で `x64|ARM64` バンドルを生成する（`-Platform x64` による単一パッケージ生成も可能）。ただし ARM64 版は実機未検証のため、バンドル提出前にビルド・WACK・ARM64 実機確認を実施する。
 - 自己完結型同梱（約89MB）は初回提出では現行構成のまま維持する。
 - カテゴリは「天気」を第一候補とする。
 - スクリーンショットはPNG・1366×768以上を4枚以上、1:1タイルアイコンは300×300 PNGを用意する（いずれも用意済み）。
