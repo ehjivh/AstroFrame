@@ -146,6 +146,17 @@ if (-not (Test-Path -LiteralPath $priDest -PathType Leaf)) {
     }
 }
 
+# unpackaged publish では Content の Assets が出力へコピーされない場合があるため、
+# 不足時はソースの Assets フォルダから補う。
+$assetsOutDir = Join-Path $OutputDir "Assets"
+if (-not (Test-Path -LiteralPath $assetsOutDir -PathType Container)) {
+    $assetsSrcDir = Join-Path $RepoRoot "src\AstroFrame.App\Assets"
+    if (Test-Path -LiteralPath $assetsSrcDir -PathType Container) {
+        Copy-Item -LiteralPath $assetsSrcDir -Destination $assetsOutDir -Recurse -Force
+        Write-Host "[info] Assets をソースから補いました: $assetsSrcDir"
+    }
+}
+
 Write-Host "=== 5. publish 出力の整合性検証 ==="
 $requiredFiles = @(
     "AstroFrame.App.exe",
