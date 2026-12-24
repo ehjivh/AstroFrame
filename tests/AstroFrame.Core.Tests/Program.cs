@@ -198,7 +198,7 @@ RunTest("地点と設定: 9プリセット・カスタム地点・テーマ4択�
     AssertEqual(defaults.StarShowGrid, true, "既定グリッドON");
     AssertEqual(defaults.StarShowEcliptic, true, "既定黄道線ON");
     AssertEqual(defaults.WeatherRefreshIntervalMinutes, 15, "既定天気取得頻度15分");
-    AssertEqual(defaults.SatelliteRefreshIntervalMinutes, 15, "既定人工衛星取得頻度15分");
+    AssertEqual(defaults.SatelliteRefreshIntervalMinutes, 120, "既定人工衛星取得頻度120分");
     AssertEqual(defaults.AircraftRefreshIntervalMinutes, 15, "既定飛行機取得頻度15分");
     AssertEqual(defaults.SwitchBotRefreshIntervalMinutes, 15, "既定SwitchBot取得頻度15分");
     AssertEqual(defaults.CalendarRefreshIntervalMinutes, 15, "既定Googleカレンダー取得頻度15分");
@@ -373,7 +373,7 @@ RunTest("設定移行: 旧 settings.json を読み込んでも落ちず移行さ
     AssertEqual(migratedWork.AutoSwitch, false, "未指定自動切替は既定OFF");
     AssertEqual(migratedWork.StarNames, true, "未指定の恒星名は既定ON");
     AssertEqual(migratedWork.WeatherRefreshIntervalMinutes, 15, "旧設定移行 天気取得頻度15分");
-    AssertEqual(migratedWork.SatelliteRefreshIntervalMinutes, 15, "旧設定移行 人工衛星取得頻度15分");
+    AssertEqual(migratedWork.SatelliteRefreshIntervalMinutes, 120, "旧設定移行 人工衛星取得頻度120分");
     AssertEqual(migratedWork.AircraftRefreshIntervalMinutes, 15, "旧設定移行 飛行機取得頻度15分");
     AssertEqual(migratedWork.SwitchBotRefreshIntervalMinutes, 15, "旧設定移行 SwitchBot取得頻度15分");
     AssertEqual(migratedWork.CalendarRefreshIntervalMinutes, 15, "旧設定移行 カレンダー取得頻度15分");
