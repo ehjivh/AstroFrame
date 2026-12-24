@@ -113,7 +113,7 @@ if [ -z "$VERSION" ]; then
     die "バージョンを決定できませんでした。--version、ASTROFRAME_VERSION、または AstroFrame.Mac.csproj の <Version> を設定してください。"
 fi
 
-if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){1,2}(-[0-9A-Za-z.-]+)?$'; then
+if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.-]+)?$'; then
     die "バージョン形式が不正です: $VERSION（例: 0.1.0, 1.0.0-beta.1）"
 fi
 

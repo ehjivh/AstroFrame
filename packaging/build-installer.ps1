@@ -79,7 +79,7 @@ $Version = $Version.Trim()
 if ($Version.StartsWith("v")) {
     $Version = $Version.Substring(1)
 }
-if ($Version -notmatch '^\d+(\.\d+){1,2}(-[0-9A-Za-z.-]+)?$') {
+if ($Version -notmatch '^\d+(\.\d+){1,3}(-[0-9A-Za-z.-]+)?$') {
     throw "バージョン形式が不正です: $Version（例: 0.1.0, 1.0.0-beta.1）"
 }
 
