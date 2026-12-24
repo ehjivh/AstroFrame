@@ -27,7 +27,7 @@ SetCompressor /SOLID lzma
   !define APP_EXE "AstroFrame.App.exe"
 !endif
 !ifndef APP_URL
-  !define APP_URL "https://github.com/ehjivh/Windows-Astroframe"
+  !define APP_URL "https://github.com/ehjivh/AstroFrame"
 !endif
 !ifndef APP_VERSION
   !define APP_VERSION "0.1.0"

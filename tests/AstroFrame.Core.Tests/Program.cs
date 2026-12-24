@@ -472,7 +472,7 @@ RunTest("バージョン比較とGitHubリリースJSON解釈", () =>
     var rel = ScheduleLogic.ParseReleaseJson("""
         {
           "tag_name": "v0.2.0",
-          "html_url": "https://github.com/ehjivh/Windows-Astroframe/releases/tag/v0.2.0",
+          "html_url": "https://github.com/ehjivh/AstroFrame/releases/tag/v0.2.0",
           "assets": [
             { "name": "AstroFrame_0.2.0_x64.msix", "browser_download_url": "https://example.invalid/AstroFrame.msix" }
           ]

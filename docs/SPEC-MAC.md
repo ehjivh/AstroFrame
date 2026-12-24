@@ -42,7 +42,7 @@ docs/
   SPEC-MAC.md         本書
 ```
 
-- リポジトリ名は当面 `Windows-Astroframe` のまま据え置く。`AstroFrame` への改名は Mac 版リリース時等の区切りで行い、その際は GitHub Pages の URL 変更に伴い、Microsoft Store へ登録したプライバシーポリシー URL も更新する。
+- リポジトリ名は2026-12-24に `Windows-Astroframe` から `AstroFrame` へ改名した。GitHub Pages の URL 変更に伴い、Microsoft Store へ登録したプライバシーポリシー URL は v1.1.0 更新提出時に新 URL へ差し替える。
 - リリースは OS ごとに分け、タグは `win-vX.Y.Z` / `mac-vX.Y.Z` の形で区別する。バージョン番号は OS 間で無理に同期しない。
 
 ## 4. 画面仕様

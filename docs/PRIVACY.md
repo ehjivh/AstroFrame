@@ -66,7 +66,7 @@ Mac 版でも、開発者のサーバーへ個人情報を送信・収集しな�
 ## 問い合わせ
 
 本ポリシーに関する問い合わせは、GitHub リポジトリ
-（https://github.com/ehjivh/Windows-Astroframe）の Issue で受け付ける。
+（https://github.com/ehjivh/AstroFrame）の Issue で受け付ける。
 
 ## 改定
 

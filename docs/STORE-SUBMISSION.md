@@ -56,7 +56,7 @@ AstroFrame for Windows を Microsoft Store へ提出するための作業一覧�
 
 外部通信があるため、公開 URL でのプライバシーポリシー提示が必要になる見込みである。
 
-- [x] プライバシーポリシーを作成し、公開 URL（GitHub Pages）へ置く: https://ehjivh.github.io/Windows-Astroframe/PRIVACY.html
+- [x] プライバシーポリシーを作成し、公開 URL（GitHub Pages）へ置く: https://ehjivh.github.io/AstroFrame/PRIVACY.html
 - [x] 記載項目:
   - 取得する情報（地点設定、カスタム地点、写真フォルダのパス、SwitchBot 認証情報、Google カレンダー URL、電池・気温履歴）
   - 保存場所（端末内 LocalState と PasswordVault。開発者のサーバーへは送信しない）

@@ -99,7 +99,7 @@ public sealed record StarChartDisplayOptions(
 public sealed class AppSettings
 {
     public const string CurrentVersion = "1.1.0";
-    public const string GitHubRepo = "ehjivh/Windows-Astroframe";
+    public const string GitHubRepo = "ehjivh/AstroFrame";
     public const string DefaultFontFamily = "Yu Gothic UI";
 
     public const int DefaultRefreshIntervalMinutes = 15;
