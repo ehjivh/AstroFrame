@@ -2,7 +2,7 @@
 
 Windows / Mac 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
 写真、時刻、カレンダー、天文情報、天気、星図を1つの画面で切り替えて表示する。
-Windows 版は Windows 10 バージョン 1809 以降（x64 / ARM64、ARM64 版は実機未検証）向けにインストーラー exe（GitHub Releases）として配布し、Microsoft Store 向け MSIX パッケージ（`x64|ARM64` バンドル予定）も準備中である。
+Windows 版は Windows 10 バージョン 1809 以降（x64 / ARM64、ARM64 版は実機未検証）向けにインストーラー exe（GitHub Releases）として配布し、Microsoft Store でも配布している（[AstroFrame for Windows](https://apps.microsoft.com/detail/9NL695MW2M41)）。
 Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。表示内容・設定項目は両版で同等を目標とし、
 天文計算等の共通処理（`src/AstroFrame.Core/`）を共有する。
 
@@ -12,7 +12,7 @@ Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。
 - **カレンダー**：月表示と、日をクリックして開く詳細画面。月図、旧暦、二十四節気（当日のみ）、流星群、おすすめ観望時間、該当日の天気、Google カレンダーの予定を表示する。
 - **時計**：デジタル／アナログ切替。日付と曜日、地点、月齢を表示する。
 - **天文**：月・太陽・惑星・ISS 可視通過・流星群・季節別観望天体を表示する。
-- **天気**：気象庁の予報を「今日＋時系列」「明日」「週間予報」の順に表示し、警報・注意報は気象庁の警戒レベル別配色（レベル5相当＝黒／4相当＝紫／3相当＝赤／2相当＝黄）とレベル表記付きで表示する。
+- **天気**：気象庁の予報を「今日＋時系列」「明日」「週間予報」の順に表示し、警報・注意報は気象庁の警戒レベル別配色（レベル5相当＝黒／4相当＝紫／3相当＝赤／2相当＝黄）で表示する。
 - **星図**：今の空（日本式星座線）、黄道図、太陽系の3ページ。人工衛星、ISS、飛行機のレイヤーを表示できる。飛行機ラベルは1段目に機体名（コールサイン等）、経路が分かる場合は2段目に出発地→到着地（IATA コード）を表示する。
 - **設定**：基本設定／地点／表示・連携／気温履歴／ヘルプの5タブと端末情報。基本設定では地点の選択のみを行い、カスタム地点の追加・編集・削除・座標入力・現在地取得・天気予報区の設定は「地点」タブで行う。
 
@@ -37,13 +37,13 @@ Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。
 
 ## 主な機能
 
-- 地点プリセット9件（和歌山県・札幌・仙台・東京・名古屋・大阪・広島・福岡・那覇）とカスタム地点の追加・編集・削除。設定は Mac 版と同じ「基本設定／地点／表示・連携／気温履歴／ヘルプ」の5タブ構成で、基本設定タブではプリセットおよび登録済みカスタム地点の選択のみを行う。「地点」タブではカスタム地点の追加・編集・削除・座標（緯度・経度）入力、アプリ同梱の気象庁予報区カタログ（58府県予報区・142予報区・1805市区町村、オフライン動作）からの都道府県・地方名・予報区名・市区町村名での検索選択、選択中地点の予報区上書き・解除（「既定に戻す」）、警報対象市区町村および予報JSON内の気温対象地点の変更ができる（カスタム地点の既定値は最寄りプリセット流用）。「地点」タブの「現在地を取得」ボタンで Windows の位置情報 API から現在地を1回だけ取得し、地点名を編集して登録できる（常時取得はしない）。最後に選んだ地点を次回起動時にも使う。
+- 地点プリセット9件（和歌山県・札幌・仙台・東京・名古屋・大阪・広島・福岡・那覇）とカスタム地点の追加・編集・削除。設定は Mac 版と同じ「基本設定／地点／表示・連携／気温履歴／ヘルプ」の5タブ構成で、基本設定タブではプリセットおよび登録済みカスタム地点の選択のみを行う。「地点」タブではカスタム地点の追加・編集・削除・座標（緯度・経度）入力、アプリ同梱の気象庁予報区カタログ（58府県予報区・142予報区・1805市区町村、オフライン動作）からの都道府県・地方名・予報区名・市区町村名での検索選択、選択中地点の予報区上書き・解除（「既定に戻す」）、警報対象市区町村および予報JSON内の気温対象地点の変更ができる（カスタム地点の既定値は最寄りプリセット流用）。「地点」タブの「現在地を取得」ボタンで現在地を1回だけ取得し、地点名を編集して登録できる（常時取得はしない。位置情報の利用は設定で有効・無効を切り替えられる）。最後に選んだ地点を次回起動時にも使う。
 - 設定および履歴（気温履歴・電池履歴）の JSON エクスポート／インポート機能。認証情報（SwitchBot トークン／シークレット、Google カレンダー非公開 URL）はバックアップに含めない。
 - テーマはダーク／ライト／自動（日の出・日没連動）／デバイスに合わせる、の4択。暗順応用の赤色表示モードもある（警報・注意報バナーは安全情報として警戒レベル別配色をそのまま維持する）。
 - フォント変更、写真フォルダ指定と送り間隔、起動時フルスクリーン、Windows スタートアップ起動。
 - 星図の表示項目を個別に切替できる（星座線、星座名、恒星名、惑星、人工衛星、飛行機、ISS、黄道線、グリッドと各ラベル）。
 - Google カレンダー連携（複数登録可）と SwitchBot 連携（デバイス一覧の自動取得可）。いずれも設定で ON にした場合のみ通信する。
-- 外部データの取得頻度を情報ごとに設定できる（既定15分、下限あり）。
+- 外部データの取得頻度を情報ごとに設定できる（天気は既定15分、人工衛星・ISSはCelesTrakの利用ポリシーにより120分以上）。
 - 時間帯による画面の自動切替（既定 OFF）と、新規警報時のホーム表示。
 
 天文計算はアプリ内で行う。外部から取得するのは、気象庁の天気・警報、CelesTrak の軌道要素、
@@ -54,7 +54,7 @@ ISS の時刻は近似計算のため、数分程度ずれることがある。
 ## インストール
 
 - **Windows 版（インストーラー exe / GitHub Releases）**：GitHub Releases から環境に応じて x64 用（`AstroFrame-<version>-windows-x64-setup.exe`）または ARM64 用（`AstroFrame-<version>-windows-arm64-setup.exe`、**実機未検証**）をダウンロードして実行する（ユーザー単位インストールのため管理者権限不要、.NET ランタイム事前導入不要）。未署名のため初回は SmartScreen 警告で **「詳細情報」→「実行」** を選ぶ。手順・チェックサム確認・削除方法は [docs/INSTALL.md](docs/INSTALL.md) および [packaging/RELEASE-WINDOWS.md](packaging/RELEASE-WINDOWS.md) を参照。
-- **Windows 版（Microsoft Store / MSIX）**：Microsoft Store での配布（`x64|ARM64` バンドル、ARM64 は実機未検証）も予定している。自己署名 MSIX を使う場合の手順は [docs/INSTALL.md](docs/INSTALL.md) を参照。
+- **Windows 版（Microsoft Store）**：[Microsoft Store](https://apps.microsoft.com/detail/9NL695MW2M41) からインストールできる。更新はStore経由で自動配信される。
 - **Mac 版（DMG / GitHub Releases）**：下記の Mac 版節および [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照。
 
 ## 開発
@@ -81,14 +81,13 @@ dotnet run --project tests/AstroFrame.Core.Tests/AstroFrame.Core.Tests.csproj -c
 ./packaging/build-store-package.ps1 -Configuration Release -Platform x64
 ```
 
-### Mac 版（フェーズ1〜4 実装済み、実機確認中）
+### Mac 版
 
-`src/AstroFrame.Mac/` に Avalonia（12.2.1）ベースの macOS 版を開発中である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md)、配布手順は [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照）。
-フェーズ1・フェーズ2は Mac 実機でビルド・起動確認済み。フェーズ3（SwitchBot 連携・気温履歴グラフ、Google カレンダー連携、人工衛星・飛行機レイヤー、PNG / PDF エクスポート、Windows 版互換バックアップ、現在地取得、LaunchAgent ログイン時起動、`caffeinate` スリープ抑止、GitHub Releases 更新確認）およびフェーズ4（アイコン原画・`Info.plist` 更新、`.app` / DMG 生成スクリプト、ad-hoc 署名、SHA-256 チェックサム、GitHub Actions ワークフロー案、配布手順書）は実装・静的検証済みで、Mac 実機確認中である。
+`src/AstroFrame.Mac/` は Avalonia（12.2.1）ベースの macOS 版である（仕様は [docs/SPEC-MAC.md](docs/SPEC-MAC.md)、配布手順は [packaging/macos/RELEASE-MAC.md](packaging/macos/RELEASE-MAC.md) を参照）。
 画面切替は下部タブ、左右矢印キー、`⌘1`〜`⌘7` で行い、`⌘R` で更新、`⌃⌘F` でフルスクリーン切替、`Esc` で解除する。メニューバー（AstroFrame／表示／ウィンドウ／ヘルプ）からも操作できる。
 設定は「基本設定／地点／表示・連携／気温履歴／ヘルプ」の5タブ構成で、基本設定では地点の選択のみを行い、カスタム地点の追加・座標・天気予報区の設定は「地点」タブで行う。時計の秒表示は設定で切り替えられる。
 
-- **配布形態**：Apple Silicon（`osx-arm64`）・macOS 13 以降向けの自己完結型 `.app` を入れた DMG（`AstroFrame-<version>-macos-arm64.dmg`）を GitHub Releases で配布する予定。利用者に .NET ランタイムの導入は求めない。
+- **配布形態**：Apple Silicon（`osx-arm64`）・macOS 13 以降向けの自己完結型 `.app` を入れた DMG（`AstroFrame-<version>-macos-arm64.dmg`）を GitHub Releases で配布する。利用者に .NET ランタイムの導入は求めない。
 - **初回起動時の注意（Gatekeeper）**：Apple Developer Program 未加入のため ad-hoc 署名で配布する。初回起動時は警告が表示されるため、一度アプリを開こうとして警告を出した後、**「システム設定」→「プライバシーとセキュリティ」→「このまま開く」** から許可すること（macOS Sequoia 以降は右クリック→「開く」が使えない）。
 - **チェックサム確認**：DMG とあわせて公開される `.sha256` ファイルを同じフォルダに置き、`shasum -a 256 -c AstroFrame-<version>-macos-arm64.dmg.sha256` で `OK` と表示されることを確認する。
 - **認証情報の保存**：SwitchBot のトークン・シークレットおよび Google カレンダーの非公開 iCal URL は macOS キーチェーン（`/usr/bin/security` generic password、サービス名 `com.github.ehjivh.astroframe`）へ保存し、設定 JSON・バックアップ・ログには平文を書かず画面にも再表示しない。
