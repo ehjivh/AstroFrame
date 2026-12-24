@@ -1,4 +1,4 @@
-name: Build AstroFrame for Windows
+name: Build AstroFrame Store Package (.msixupload)
 
 on:
   # push:

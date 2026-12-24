@@ -36,6 +36,11 @@ on:
         required: false
         type: boolean
         default: true
+      create_release:
+        description: 'ビルド後に GitHub Release を作成して添付する（Windows/Mac 両方ビルド時のみ）'
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -204,3 +209,45 @@ jobs:
             dist/macos/AstroFrame-*-macos-arm64.dmg
             dist/macos/AstroFrame-*-macos-arm64.dmg.sha256
           if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: [build-windows, build-macos]
+    if: ${{ inputs.create_release && inputs.build_windows && inputs.build_macos }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION="$INPUT_VERSION"
+          if [ -z "$VERSION" ]; then
+            VERSION=$(grep -oE 'CurrentVersion[[:space:]]*=[[:space:]]*"[^"]+"' src/AstroFrame.Core/Models/AppSettings.cs | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+          fi
+          VERSION="${VERSION#v}"
+          TAG="v$VERSION"
+          echo "Version: $VERSION (tag: $TAG)"
+          ls -l release-assets
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Aborting to avoid overwriting." >&2
+            exit 1
+          fi
+          NOTES="docs/release-notes/$TAG.md"
+          if [ -f "$NOTES" ]; then
+            gh release create "$TAG" release-assets/* --title "AstroFrame $TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" release-assets/* --title "AstroFrame $TAG" --generate-notes
+          fi

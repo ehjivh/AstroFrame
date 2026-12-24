@@ -10,7 +10,7 @@
 # - GitHub Releases への自動作成・添付は行いません。artifact を確認のうえ手動で Releases へ添付してください。
 # - 注: windows-11-arm ランナーでの NSIS 導入・ビルド、および ARM64 実機での動作は未検証です。
 
-name: Build AstroFrame for Windows
+name: Build AstroFrame Windows Installer (exe)
 
 on:
   workflow_dispatch:
