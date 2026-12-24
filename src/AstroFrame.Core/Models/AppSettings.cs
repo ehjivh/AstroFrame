@@ -98,7 +98,7 @@ public sealed record StarChartDisplayOptions(
 /// </summary>
 public sealed class AppSettings
 {
-    public const string CurrentVersion = "0.1.0";
+    public const string CurrentVersion = "1.1.0";
     public const string GitHubRepo = "ehjivh/Windows-Astroframe";
     public const string DefaultFontFamily = "Yu Gothic UI";
 

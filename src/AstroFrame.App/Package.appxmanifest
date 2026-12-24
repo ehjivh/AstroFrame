@@ -10,7 +10,7 @@
   <Identity
     Name="Tatsuki.AstroFrameforWindows"
     Publisher="CN=6FF133DD-3322-4764-A9BC-3AC5510DAB0D"
-    Version="1.0.0.0" />
+    Version="1.1.0.0" />
 
   <Properties>
     <DisplayName>AstroFrame for Windows</DisplayName>
