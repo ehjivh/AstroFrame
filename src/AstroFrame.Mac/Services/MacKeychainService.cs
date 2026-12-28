@@ -85,8 +85,20 @@ public sealed class MacKeychainService
 
     private bool SaveGenericPassword(string account, string secret)
     {
-        var result = RunSecurity("add-generic-password", "-U", "-s", ServiceName, "-a", account, "-w", secret);
-        return result.Success && result.ExitCode == 0;
+        // -A: アクセス許可を特定アプリの署名に紐付けない。ad-hoc 署名の .app は
+        // 更新のたびに署名ハッシュが変わり、既定ACLでは更新後にキーチェーン
+        // プロンプト待ち（タイムアウト）となって認証情報が読めなくなるため。
+        // 読み取りは従来どおり /usr/bin/security 経由であり、同一ユーザーの
+        // プロセスから読める範囲は実質変わらない。
+        var result = RunSecurity("add-generic-password", "-U", "-A", "-s", ServiceName, "-a", account, "-w", secret);
+        if (!result.Success || result.ExitCode != 0)
+        {
+            return false;
+        }
+        // 保存直後に読み戻して検証する（保存できたつもりで消える事故の防止）。
+        var verify = RunSecurity("find-generic-password", "-s", ServiceName, "-a", account, "-w");
+        return verify.Success && verify.ExitCode == 0
+            && string.Equals(verify.StdOut.TrimEnd('\r', '\n'), secret, StringComparison.Ordinal);
     }
 
     private string? GetGenericPassword(string account)
@@ -97,7 +109,14 @@ public sealed class MacKeychainService
             return null;
         }
         string trimmed = result.StdOut.TrimEnd('\r', '\n');
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed;
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return null;
+        }
+        // 旧ACL（-Aなし）で保存された項目は、読めた時点で -A 付きへ移行し、
+        // 次回更新後もプロンプトなしで読めるようにする。
+        _ = RunSecurity("add-generic-password", "-U", "-A", "-s", ServiceName, "-a", account, "-w", trimmed);
+        return trimmed;
     }
 
     private bool HasGenericPassword(string account)
