@@ -46,11 +46,44 @@ public sealed class StorageService
         try
         {
             string path = GetPath(fileName);
-            return File.Exists(path) ? File.ReadAllText(path) : null;
+            if (File.Exists(path))
+            {
+                return File.ReadAllText(path);
+            }
+            // 更新・配布形態の切替（MSIX LocalState ⇔ exe %LocalAppData%）で
+            // 保存先が変わった場合は、旧保存先から引き継ぐ。
+            string alternate = Path.Combine(GetAlternateDataDirectory(), fileName);
+            if (!string.Equals(alternate, path, StringComparison.OrdinalIgnoreCase) && File.Exists(alternate))
+            {
+                string content = File.ReadAllText(alternate);
+                WriteText(fileName, content);
+                return content;
+            }
+            // 本体が欠けた場合は直前のバックアップから復旧する。
+            string backup = path + ".bak";
+            return File.Exists(backup) ? File.ReadAllText(backup) : null;
         }
         catch
         {
             return null;
+        }
+    }
+
+    private string GetAlternateDataDirectory()
+    {
+        // 現在がパッケージ版（LocalState）なら exe 版の保存先、その逆も同様。
+        string fallback = GetFallbackDataDirectory();
+        if (!string.Equals(DataDirectory, fallback, StringComparison.OrdinalIgnoreCase))
+        {
+            return fallback;
+        }
+        try
+        {
+            return ApplicationData.Current.LocalFolder.Path;
+        }
+        catch
+        {
+            return fallback;
         }
     }
 
@@ -62,6 +95,10 @@ public sealed class StorageService
             string path = GetPath(fileName);
             string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
             File.WriteAllText(tmp, content);
+            if (File.Exists(path))
+            {
+                File.Copy(path, path + ".bak", overwrite: true);
+            }
             File.Move(tmp, path, overwrite: true);
             return true;
         }

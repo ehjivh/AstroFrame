@@ -106,6 +106,10 @@ public sealed class MacSettingsStore
             string path = GetPath(fileName);
             string tmp = $"{path}.{Guid.NewGuid():N}.tmp";
             File.WriteAllText(tmp, content);
+            if (File.Exists(path))
+            {
+                File.Copy(path, path + ".bak", overwrite: true);
+            }
             File.Move(tmp, path, overwrite: true);
             return true;
         }
@@ -157,11 +161,12 @@ public sealed class MacSettingsStore
 
         try
         {
-            if (!File.Exists(FilePath))
+            string sourcePath = File.Exists(FilePath) ? FilePath : FilePath + ".bak";
+            if (!File.Exists(sourcePath))
             {
                 return fallback;
             }
-            string json = File.ReadAllText(FilePath);
+            string json = File.ReadAllText(sourcePath);
             if (string.IsNullOrWhiteSpace(json))
             {
                 return fallback;
@@ -180,6 +185,28 @@ public sealed class MacSettingsStore
         }
         catch
         {
+            // 本体が壊れている場合は直前のバックアップから復旧を試みる。
+            try
+            {
+                string backup = FilePath + ".bak";
+                if (File.Exists(backup))
+                {
+                    var loaded = JsonSerializer.Deserialize<MacSettingsDocument>(File.ReadAllText(backup), JsonOptions);
+                    if (loaded is not null)
+                    {
+                        loaded.Settings ??= new AppSettings();
+                        loaded.Window ??= new MacWindowPlacement();
+                        loaded.Settings.Normalize();
+                        loaded.Window.Normalize();
+                        loaded.MacFontFamily = MacFontCatalog.NormalizeFontKey(loaded.MacFontFamily);
+                        return loaded;
+                    }
+                }
+            }
+            catch
+            {
+                // バックアップも読めない場合は既定値へ
+            }
             return fallback;
         }
     }
