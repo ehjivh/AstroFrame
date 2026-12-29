@@ -24,6 +24,7 @@
 <style>
 :root,
 html[data-theme="dark"] {
+  --font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
   --bg: #0D1117;
   --surface: #161B22;
   --fg: #EBF0F7;
@@ -90,7 +91,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--fg);
-  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+  font-family: var(--font-family);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
@@ -106,12 +107,18 @@ a {
   color: var(--accent);
 }
 
-button, select, input[type="text"] {
+button, select, input[type="text"], input[type="number"] {
   font: inherit;
   color: var(--fg);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 3px;
+}
+
+input[type="file"] {
+  font-size: 13px;
+  color: var(--fg);
+  max-width: 100%;
 }
 
 button {
@@ -178,6 +185,8 @@ a:focus-visible {
   min-height: 0;
   overflow: hidden;
   position: relative;
+  transform: translate(var(--shift-x, 0px), var(--shift-y, 0px));
+  transition: transform 0.6s ease;
 }
 
 .screen {
@@ -362,6 +371,63 @@ a:focus-visible {
   position: relative;
 }
 
+.home-left-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.home-mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.home-mode-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--sub);
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+.home-mode-btn.active {
+  color: var(--fg);
+  font-weight: 700;
+  border-bottom-color: var(--fg);
+}
+
+.home-left-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-photo-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#homePhotoCounter {
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  margin-right: 2px;
+}
+
+.home-photo-fallback-note {
+  font-size: 12px;
+  color: var(--sub);
+}
+
 .home-star-wrap {
   flex: 1;
   min-height: 0;
@@ -373,6 +439,31 @@ a:focus-visible {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.home-photo-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+#homePhotoImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  cursor: pointer;
+}
+
+html[data-theme="red"] #homePhotoImg {
+  filter: grayscale(100%) brightness(0.75) sepia(100%) hue-rotate(-50deg) saturate(4);
 }
 
 .home-right {
@@ -1212,6 +1303,165 @@ a:focus-visible {
   line-height: 1.65;
 }
 
+.custom-place-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-place-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.custom-place-meta {
+  min-width: 0;
+  flex: 1;
+  word-break: break-word;
+}
+
+.custom-place-btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.custom-place-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.field-col input,
+.field-col select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 14px;
+}
+
+.jma-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.jma-search-row input[type="text"] {
+  flex: 1;
+  min-width: 180px;
+}
+
+.jma-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 6px;
+  background: var(--bg);
+}
+
+.jma-result-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 13px;
+  color: var(--fg);
+  gap: 2px;
+}
+
+.jma-result-btn:hover {
+  border-color: var(--accent);
+}
+
+.jma-result-sub {
+  font-size: 11px;
+  color: var(--sub);
+}
+
+.jma-result-meta {
+  font-size: 12px;
+  color: var(--sub);
+  padding: 2px 2px 4px;
+}
+
+.jma-selected-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.jma-fallback-wrap.is-muted {
+  opacity: 0.78;
+}
+
+.btn-danger {
+  border-color: var(--holiday);
+  color: var(--holiday);
+}
+
+.btn-danger:hover {
+  border-color: var(--holiday);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.settings-msg {
+  font-size: 12px;
+  color: var(--accent);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.settings-msg.is-error {
+  color: var(--holiday);
+}
+
+.settings-row input[type="number"] {
+  padding: 6px 8px;
+  font-size: 14px;
+  width: 96px;
+}
+
 /* レスポンシブ */
 @media (max-width: 860px) {
   #screen-home.active {
@@ -1233,7 +1483,8 @@ a:focus-visible {
     flex: none;
   }
 
-  .home-star-wrap {
+  .home-star-wrap,
+  .home-photo-wrap {
     flex: none;
     height: min(90vw, 400px);
   }
@@ -1291,8 +1542,13 @@ a:focus-visible {
     font-size: 14px;
   }
 
-  #navFullScreenBtn {
+  #navFullScreenBtn,
+  #navPrintBtn {
     display: none;
+  }
+
+  .form-grid-2 {
+    grid-template-columns: 1fr;
   }
 
   .cal-grid {
@@ -1346,6 +1602,97 @@ a:focus-visible {
     padding: 6px 4px;
   }
 }
+
+/* 印刷用CSS（PDF代替） */
+@media print {
+  :root,
+  html[data-theme="dark"],
+  html[data-theme="light"],
+  html[data-theme="red"] {
+    --bg: #FFFFFF;
+    --surface: #F6F7F9;
+    --fg: #12161C;
+    --sub: #4A5460;
+    --line: #C6CDD6;
+    --faint: #6E7886;
+    --accent: #1C5CBE;
+    --stale-bg: #FEF3C7;
+    --stale-fg: #78350F;
+    --moon-lit: #EEDC96;
+    --moon-dark: #2A303A;
+    --sun: #D98A16;
+    --planet: #B26614;
+    --sat: #108060;
+    --holiday: #C83030;
+    --saturday: #2462C6;
+  }
+
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    color: #12161C !important;
+  }
+
+  .screen-host {
+    overflow: visible !important;
+    height: auto !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  #navBar,
+  .home-left-bar,
+  .star-toolbar,
+  .star-foot-note,
+  .clock-hint,
+  .cal-note,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  .screen {
+    display: none !important;
+  }
+
+  .screen.active {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #screen-home.active {
+    display: grid !important;
+    grid-template-columns: 60fr 40fr;
+    gap: 12px;
+    overflow: visible !important;
+  }
+
+  #screen-starchart.active {
+    display: flex !important;
+    flex-direction: column;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .star-canvas-frame {
+    border: none;
+    height: 85vh;
+    break-inside: avoid;
+  }
+
+  .warn-banner,
+  .warn-sub-strip,
+  canvas {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  html[data-theme="red"] #homePhotoImg {
+    filter: none;
+  }
+}
 </style>
 </head>
 <body>
@@ -1353,8 +1700,28 @@ a:focus-visible {
   <!-- 1. ホーム -->
   <section id="screen-home" class="screen active" aria-label="ホーム">
     <div class="home-left">
-      <div class="home-star-wrap">
+      <div class="home-left-bar">
+        <div class="home-mode-tabs">
+          <button type="button" id="homeModeStarBtn" class="home-mode-btn active" data-home-mode="starchart">星図</button>
+          <button type="button" id="homeModePhotoBtn" class="home-mode-btn" data-home-mode="photo">写真</button>
+        </div>
+        <div class="home-left-actions">
+          <div id="homePhotoControls" class="home-photo-controls hidden">
+            <span id="homePhotoCounter"></span>
+            <button type="button" id="homePhotoPrevBtn" class="btn-outline" aria-label="前の写真">◀</button>
+            <button type="button" id="homePhotoPauseBtn" class="btn-outline">一時停止</button>
+            <button type="button" id="homePhotoNextBtn" class="btn-outline" aria-label="次の写真">▶</button>
+          </div>
+          <span id="homePhotoFallbackNote" class="home-photo-fallback-note hidden">写真未選択（星図表示中）</span>
+          <button type="button" id="homePngBtn" class="btn-outline">PNG保存</button>
+          <button type="button" id="homePrintBtn" class="btn-outline">印刷/PDF</button>
+        </div>
+      </div>
+      <div id="homeStarWrap" class="home-star-wrap">
         <canvas id="homeStarCanvas" aria-label="今の空の星図"></canvas>
+      </div>
+      <div id="homePhotoWrap" class="home-photo-wrap hidden">
+        <img id="homePhotoImg" alt="スライドショー写真">
       </div>
     </div>
     <div class="home-right">
@@ -1613,6 +1980,8 @@ a:focus-visible {
         <label class="chk-label"><input type="checkbox" id="starCtlLines"> 星座線</label>
         <label class="chk-label"><input type="checkbox" id="starCtlSats"> 人工衛星</label>
         <button type="button" id="starRedrawBtn" class="btn-outline">再描画</button>
+        <button type="button" id="starPngBtn" class="btn-outline">PNG保存</button>
+        <button type="button" id="starPrintBtn" class="btn-outline">印刷/PDF</button>
       </div>
     </div>
     <div class="star-canvas-frame">
@@ -1632,16 +2001,89 @@ a:focus-visible {
             <button id="setGeoBtn" type="button" class="btn-outline">現在地を使う</button>
           </div>
           <p id="setPlaceInfo" class="settings-note"></p>
+          <div id="customPlacesList" class="custom-place-list"></div>
+          <div id="customPlaceForm" class="custom-place-form">
+            <div id="cpFormTitle" style="font-size:14px;font-weight:700">カスタム地点の追加</div>
+            <div class="field-col">
+              <label for="cpName">名称</label>
+              <input id="cpName" type="text" maxlength="40" placeholder="例: 自宅・観測所">
+            </div>
+            <div class="form-grid-2">
+              <div class="field-col">
+                <label for="cpLat">緯度（-90〜90）</label>
+                <input id="cpLat" type="number" step="any" min="-90" max="90" placeholder="34.165">
+              </div>
+              <div class="field-col">
+                <label for="cpLon">経度（-180〜180）</label>
+                <input id="cpLon" type="number" step="any" min="-180" max="180" placeholder="135.505">
+              </div>
+            </div>
+            <div id="cpJmaCatalogBox" class="field-col">
+              <label for="cpJmaSearch">気象庁 予報区・市区町村検索（全国142予報区・市区町村）</label>
+              <div class="jma-search-row">
+                <input id="cpJmaSearch" type="text" placeholder="予報区名・市区町村名・かなで検索（例: 紀美野、渋谷区、石狩）" autocomplete="off">
+                <button id="cpCatalogRefreshBtn" type="button" class="btn-outline">カタログ取得</button>
+              </div>
+              <p id="cpCatalogStatus" class="settings-note"></p>
+              <p id="cpCatalogFallbackMsg" class="settings-msg is-error hidden"></p>
+              <div id="cpJmaResults" class="jma-results hidden" role="listbox" aria-label="予報区・市区町村の検索候補"></div>
+            </div>
+            <div id="cpJmaSelectedBox" class="jma-selected-box hidden">
+              <div id="cpJmaSelectedText"></div>
+              <div id="cpJmaMunWrap" class="field-col hidden">
+                <label for="cpJmaMunSelect">警報用 市区町村（同一予報区内で変更可）</label>
+                <select id="cpJmaMunSelect"></select>
+              </div>
+              <div class="settings-row">
+                <button id="cpJmaClearBtn" type="button" class="btn-outline">カタログ選択を解除（既存オフィス選択に戻す）</button>
+              </div>
+            </div>
+            <div id="cpJmaFallbackWrap" class="field-col jma-fallback-wrap">
+              <label for="cpJmaPreset">既存のオフィス選択（カタログ未選択時・取得失敗時のフォールバック）</label>
+              <select id="cpJmaPreset"></select>
+            </div>
+            <div class="settings-row">
+              <button id="cpGeoFillBtn" type="button" class="btn-outline">現在地を入力欄へ取得</button>
+              <button id="cpSaveBtn" type="button" class="btn-outline">追加</button>
+              <button id="cpCancelBtn" type="button" class="btn-outline hidden">キャンセル</button>
+            </div>
+            <p id="cpMsg" class="settings-msg hidden"></p>
+          </div>
         </div>
 
         <div class="settings-section">
-          <h2 class="settings-h2">表示テーマ・時計</h2>
+          <h2 class="settings-h2">ホーム表示・写真スライドショー</h2>
+          <div class="settings-row">
+            <label for="setHomeLeftMode" style="font-size:14px">ホーム左ペイン</label>
+            <select id="setHomeLeftMode">
+              <option value="starchart">星図（既定）</option>
+              <option value="photo">写真スライドショー</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <label for="setPhotoInterval" style="font-size:14px">切替間隔（秒）</label>
+            <input id="setPhotoInterval" type="number" min="5" max="3600" step="1" value="30">
+          </div>
+          <div class="settings-row">
+            <input type="file" id="setPhotoFiles" accept="image/*" multiple aria-label="スライドショー用画像を選択">
+            <button type="button" id="setPhotoClearBtn" class="btn-outline">選択解除</button>
+          </div>
+          <p id="setPhotoStatus" class="settings-note"></p>
+          <p class="settings-note">※選択した画像は端末外へ送信されず、ブラウザ内（ObjectURL）のみで表示されます。再読み込みや再訪時には保持できないため、再度選択してください。</p>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">表示テーマ・フォント・時計</h2>
           <div class="settings-row">
             <label for="setTheme" style="font-size:14px">テーマ</label>
             <select id="setTheme">
               <option value="dark">ダーク（既定）</option>
               <option value="light">ライト</option>
             </select>
+          </div>
+          <div class="settings-row">
+            <label for="setFont" style="font-size:14px">フォント</label>
+            <select id="setFont"></select>
           </div>
           <label class="chk-label" style="font-size:14px">
             <input type="checkbox" id="setRedMode"> 赤色表示モード（暗順応用）
@@ -1650,6 +2092,26 @@ a:focus-visible {
           <label class="chk-label" style="font-size:14px">
             <input type="checkbox" id="setClockSeconds"> 時計に秒を表示する（デジタルの秒・アナログの秒針）
           </label>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">画面動作・スリープ抑止・表示保護</h2>
+          <label class="chk-label" style="font-size:14px">
+            <input type="checkbox" id="setAutoSwitch"> 時間帯による画面自動切替
+          </label>
+          <p class="settings-note">アプリ版仕様：6〜9時＝天気、9時〜天文薄明終了＝ホーム、天文薄明終了〜23時＝星図、23〜翌6時＝時計。手動切替後30分間および設定画面表示中は保持します。</p>
+          <p id="setAutoSwitchStatus" class="settings-note"></p>
+          <label class="chk-label" style="font-size:14px">
+            <input type="checkbox" id="setBurnIn"> 焼き付き防止（5分ごとに表示位置を±2px微小移動）
+          </label>
+          <p id="setBurnInStatus" class="settings-note"></p>
+          <label class="chk-label" style="font-size:14px">
+            <input type="checkbox" id="setWakeLock"> スリープ抑止（Wake Lock API）
+          </label>
+          <p id="setWakeLockStatus" class="settings-note"></p>
+          <div class="settings-row">
+            <button type="button" id="setFullScreenBtn" class="btn-outline">全画面表示を切替（Escで戻る）</button>
+          </div>
         </div>
 
         <div class="settings-section">
@@ -1665,6 +2127,19 @@ a:focus-visible {
           </div>
           <p id="setTleStatus" class="settings-note"></p>
         </div>
+      </div>
+
+      <div class="settings-col">
+        <div class="settings-section">
+          <h2 class="settings-h2">設定エクスポート／インポート</h2>
+          <div class="settings-row">
+            <button type="button" id="setExportBtn" class="btn-outline">設定をJSON書き出し</button>
+            <button type="button" id="setImportBtn" class="btn-outline">設定をJSON読み込み</button>
+            <input type="file" id="setImportFile" accept="application/json,.json" class="hidden" aria-label="設定JSONを読み込む">
+          </div>
+          <p class="settings-note">※localStorageの設定一式（カスタム地点を含む）をJSONで保存・復元します。写真ファイルや取得キャッシュは含まれません。</p>
+          <p id="setBackupMsg" class="settings-msg hidden"></p>
+        </div>
 
         <div class="settings-section">
           <h2 class="settings-h2">Web版の制限事項</h2>
@@ -1673,12 +2148,10 @@ a:focus-visible {
             また、飛行機レイヤーはデータ元（adsb.fi）がブラウザからの直接取得（CORS）を許可していないためWeb版では非対応です。全機能はアプリ版をご利用ください。
           </p>
         </div>
-      </div>
 
-      <div class="settings-col">
         <div class="settings-section">
           <h2 class="settings-h2">アプリ版 AstroFrame</h2>
-          <p class="settings-note">飛行機・SwitchBot・Googleカレンダー連携・写真スライドショー・カスタム地点など全機能を使えるアプリ版はこちらです。</p>
+          <p class="settings-note">飛行機・SwitchBot・Googleカレンダー連携・全国142予報区オフライン選択・気温履歴など全機能を使えるアプリ版はこちらです。</p>
           <div class="app-links">
             <a class="primary" href="https://apps.microsoft.com/detail/9nl695mw2m41">Microsoft Store（Windows版）</a>
             <a class="primary" href="https://github.com/ehjivh/AstroFrame/releases/latest">GitHub Releases（Windows exe / Mac DMG）</a>
@@ -1690,6 +2163,7 @@ a:focus-visible {
           <h2 class="settings-h2">出典・ライセンス・プライバシー</h2>
           <ul class="credit-list">
             <li>天気・警報データ：<a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>（公共データ利用規約（第1.0版））</li>
+            <li>気象庁予報区カタログ（data/jma-area-catalog.json）：気象庁 area.json（公共データ利用規約（第1.0版））を元にリポジトリ内 src/AstroFrame.Core/Data/jma-area.json から生成（検索利用時に遅延取得し、Cache API または localStorage へキャッシュ）</li>
             <li>人工衛星・ISS軌道要素：<a href="https://celestrak.org/" target="_blank" rel="noopener noreferrer">CelesTrak</a>（取得間隔120分以上。軌道伝播はKepler＋J2永年項による近似計算であり、SGP4ではありません）</li>
             <li>星図・星座線データ：<a href="https://github.com/ehjivh/Astro_Commons" target="_blank" rel="noopener noreferrer">Astro Commons</a>（CC BY 4.0、日本式星座線・藤井結び）および <a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener noreferrer">HYG Database v4.1</a>（CC BY-SA 4.0）</li>
             <li>流星群データ：<a href="https://www.nao.ac.jp/astro/basic/major-meteor-shower.html" target="_blank" rel="noopener noreferrer">国立天文台「主な流星群」</a>（IMOデータ）</li>
@@ -1715,8 +2189,9 @@ a:focus-visible {
     <button type="button" class="nav-btn" data-screen="settings"><span class="nav-indicator"></span><span class="nav-label">設定</span></button>
   </div>
   <div class="nav-utils">
+    <button id="navPrintBtn" type="button" class="nav-util-btn" title="印刷 / PDF保存" aria-label="印刷 / PDF保存">🖨</button>
     <button id="navRefreshBtn" type="button" class="nav-util-btn" title="更新" aria-label="更新">↻</button>
-    <button id="navFullScreenBtn" type="button" class="nav-util-btn" title="全画面" aria-label="全画面">⛶</button>
+    <button id="navFullScreenBtn" type="button" class="nav-util-btn" title="全画面（Escで戻る）" aria-label="全画面">⛶</button>
   </div>
 </nav>
 
@@ -1857,18 +2332,42 @@ const MONTH_CUM_DAYS = [0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334
 const SETTINGS_KEY = "astroframe_web_settings_v1";
 const TLE_CACHE_KEY = "astroframe_web_tle_v1";
 const WX_CACHE_PREFIX = "astroframe_web_wx_v1_";
+const JMA_CATALOG_URL = "data/jma-area-catalog.json";
+const JMA_CATALOG_CACHE_NAME = "astroframe-jma-catalog-v1";
+const JMA_CATALOG_LS_KEY = "astroframe_web_jma_catalog_v1";
+const JMA_CATALOG_META_KEY = "astroframe_web_jma_catalog_meta_v1";
+const JMA_CATALOG_EXPECTED_VERSION = "2026-12-20.1";
+const JMA_CATALOG_STALE_MS = 30 * 24 * 60 * 60 * 1000;
 const WX_REFRESH_MS = 15 * 60 * 1000;
 const WX_OLD_THRESHOLD_MS = 2 * 60 * 60 * 1000;
 const TLE_REFRESH_MS = 120 * 60 * 1000; // CelesTrak利用ポリシー（120分以上）
 const CELESTRAK_VISUAL_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle";
 
+const FONT_PRESETS = {
+  default: { label: "既定（ゴシック系）", css: '"Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif' },
+  mincho: { label: "明朝系", css: '"Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", "Noto Serif JP", serif' },
+  monospace: { label: "等幅系", css: '"SFMono-Regular", "Cascadia Mono", "Consolas", "Menlo", "BIZ UDGothic", monospace' },
+  rounded: { label: "丸ゴシック系", css: '"Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif' },
+  system: { label: "システム標準", css: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+};
+const BURN_IN_OFFSETS = [[0, 0], [1, 0], [2, 1], [1, 2], [0, 2], [-1, 1], [-2, 0], [-1, -1], [0, -2]];
+const BURN_IN_INTERVAL_MS = 5 * 60 * 1000;
+const MANUAL_SWITCH_HOLD_MS = 30 * 60 * 1000;
+
 const DEFAULT_SETTINGS = {
   placeId: "misato",
   customGeo: null,
+  customPlaces: [],
+  homeLeftMode: "starchart",
+  photoIntervalSec: 30,
   theme: "dark",
+  fontFamily: "default",
   redMode: false,
   clockAnalog: false,
   clockSeconds: true,
+  autoSwitch: false,
+  burnInPrevent: false,
+  wakeLock: false,
   starLabels: true,
   starLines: true,
   starPlanets: true,
@@ -2693,12 +3192,53 @@ const pad = n => String(n).padStart(2, "0");
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return { ...DEFAULT_SETTINGS, customPlaces: [] };
     const obj = JSON.parse(raw);
-    return { ...DEFAULT_SETTINGS, ...obj };
+    const merged = { ...DEFAULT_SETTINGS, ...(obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {}) };
+    merged.customPlaces = Array.isArray(merged.customPlaces)
+      ? merged.customPlaces.filter(isValidCustomPlace)
+      : [];
+    if (!FONT_PRESETS[merged.fontFamily]) merged.fontFamily = "default";
+    if (merged.homeLeftMode !== "photo" && merged.homeLeftMode !== "starchart") merged.homeLeftMode = "starchart";
+    merged.photoIntervalSec = Astro.clamp(Number(merged.photoIntervalSec) || 30, 5, 3600);
+    return merged;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return { ...DEFAULT_SETTINGS, customPlaces: [] };
   }
+}
+
+function isValidJmaSelection(jma) {
+  return !!jma && typeof jma === "object" && !Array.isArray(jma)
+    && typeof jma.office === "string" && /^\d{6}$/.test(jma.office)
+    && typeof jma.subarea === "string" && /^\d{6}$/.test(jma.subarea)
+    && typeof jma.munCode === "string" && /^\d{7}$/.test(jma.munCode)
+    && typeof jma.mun === "string" && jma.mun.trim().length > 0
+    && typeof jma.areaLabel === "string" && jma.areaLabel.trim().length > 0
+    && typeof jma.weeklyLabel === "string" && jma.weeklyLabel.trim().length > 0
+    && (jma.tempArea === undefined || typeof jma.tempArea === "string");
+}
+
+function normalizeJmaSelection(jma) {
+  if (!isValidJmaSelection(jma)) return null;
+  return {
+    office: jma.office.trim(),
+    subarea: jma.subarea.trim(),
+    areaLabel: jma.areaLabel.trim(),
+    weeklyLabel: jma.weeklyLabel.trim(),
+    munCode: jma.munCode.trim(),
+    mun: jma.mun.trim(),
+    tempArea: typeof jma.tempArea === "string" ? jma.tempArea.trim() : "",
+  };
+}
+
+function isValidCustomPlace(cp) {
+  return !!cp && typeof cp === "object" && !Array.isArray(cp)
+    && typeof cp.id === "string" && cp.id.trim().length > 0
+    && typeof cp.label === "string" && cp.label.trim().length > 0
+    && Number.isFinite(cp.lat) && cp.lat >= -90 && cp.lat <= 90
+    && Number.isFinite(cp.lon) && cp.lon >= -180 && cp.lon <= 180
+    && typeof cp.jmaPresetId === "string" && PLACES.some(p => p.id === cp.jmaPresetId)
+    && (cp.jma === undefined || cp.jma === null || isValidJmaSelection(cp.jma));
 }
 
 function saveSettings() {
@@ -2736,11 +3276,24 @@ const state = {
   issPass: null,
   issPassComputedAt: 0,
   issPassPlaceKey: "",
+  photos: { items: [], index: 0, paused: false, timerId: null },
+  editingCustomPlaceId: null,
+  jmaCatalog: { status: "idle", data: null, meta: null, error: null, promise: null },
+  formJma: null,
+  wakeLockSentinel: null,
+  wakeLockError: null,
+  manualSwitchUntil: 0,
+  burnInIdx: 0,
+  burnInTimerId: null,
 };
 
 function getPalette() {
   if (state.settings.redMode) return THEME_PALETTES.red;
   return state.settings.theme === "light" ? THEME_PALETTES.light : THEME_PALETTES.dark;
+}
+
+function getFontStack() {
+  return (FONT_PRESETS[state.settings.fontFamily] || FONT_PRESETS.default).css;
 }
 
 function getCurrentPlace() {
@@ -2749,7 +3302,45 @@ function getCurrentPlace() {
     const base = PLACES.find(p => p.id === geo.nearestId) || findNearestPlace(geo.lat, geo.lon);
     return { ...base, id: "__geo__", label: "現在地", lat: geo.lat, lon: geo.lon, isGeo: true, baseLabel: base.label };
   }
-  return PLACES.find(p => p.id === state.settings.placeId) || PLACES[0];
+  const preset = PLACES.find(p => p.id === state.settings.placeId);
+  if (preset) return preset;
+  const custom = (state.settings.customPlaces || []).find(cp => cp.id === state.settings.placeId);
+  if (custom) {
+    const base = PLACES.find(p => p.id === custom.jmaPresetId) || findNearestPlace(custom.lat, custom.lon);
+    const jma = normalizeJmaSelection(custom.jma);
+    if (jma) {
+      return {
+        ...base,
+        office: jma.office,
+        subarea: jma.subarea,
+        tempArea: jma.tempArea,
+        mun: jma.mun,
+        munCode: jma.munCode,
+        areaLabel: jma.areaLabel,
+        weeklyLabel: jma.weeklyLabel,
+        id: custom.id,
+        label: custom.label,
+        lat: custom.lat,
+        lon: custom.lon,
+        isCustom: true,
+        hasCatalogJma: true,
+        jmaPresetId: base.id,
+        baseLabel: jma.weeklyLabel,
+      };
+    }
+    return {
+      ...base,
+      id: custom.id,
+      label: custom.label,
+      lat: custom.lat,
+      lon: custom.lon,
+      isCustom: true,
+      hasCatalogJma: false,
+      jmaPresetId: base.id,
+      baseLabel: base.label,
+    };
+  }
+  return PLACES[0];
 }
 
 function fmtTimeMs(ms, withSec = false) {
@@ -2908,7 +3499,7 @@ function drawAnalogClock(canvas, now, pal, showSeconds) {
 
   const fontSize = Astro.clamp(r * 0.14, 11, 34);
   ctx.fillStyle = pal.fg;
-  ctx.font = `700 ${fontSize}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  ctx.font = `700 ${fontSize}px ${getFontStack()}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const nr = r * 0.77;
@@ -2958,9 +3549,10 @@ function drawStarChart(canvas, mode, compact) {
   const margin = compact ? 32 : 42;
   const cx = w / 2, cy = h / 2;
   const radius = Math.max(40, Math.min(w, h) / 2 - margin);
-  const labelFont = `${compact ? 11 : 13}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
-  const boldFont = `600 ${compact ? 12 : 13.5}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
-  const dirFont = `700 ${compact ? 14 : 16}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  const ff = getFontStack();
+  const labelFont = `${compact ? 11 : 13}px ${ff}`;
+  const boldFont = `600 ${compact ? 12 : 13.5}px ${ff}`;
+  const dirFont = `700 ${compact ? 14 : 16}px ${ff}`;
   const occupied = [];
   const bounds = { x: 4, y: 4, w: Math.max(1, w - 8), h: Math.max(1, h - 8) };
 
@@ -3185,8 +3777,9 @@ function drawEclipticChart(ctx, w, h, jdNow, now, place, opt, pal) {
     const sun = Astro.sunPos(panel.jd);
     const centerAz = Astro.eqToHoriz(sun.ra, sun.dec, panel.jd, place.lat, place.lon).az;
 
+    const ff = getFontStack();
     ctx.fillStyle = pal.fg;
-    ctx.font = `700 14px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+    ctx.font = `700 14px ${ff}`;
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     ctx.fillText(`${panel.title}　${fmtMonthDayTime(Astro.jdToDate(panel.jd).getTime())}（中心方位 ${centerAz.toFixed(0)}°・${place.label}）`, 10, top + 4);
 
@@ -3195,7 +3788,7 @@ function drawEclipticChart(ctx, w, h, jdNow, now, place, opt, pal) {
 
     if (opt.starGrid) {
       ctx.strokeStyle = pal.line; ctx.lineWidth = 1;
-      ctx.font = `11px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.font = `11px ${ff}`;
       ctx.fillStyle = pal.sub; ctx.textAlign = "right"; ctx.textBaseline = "middle";
       for (let alt = 10; alt <= 50; alt += 10) {
         const y = plotY + plotH - alt / 50 * plotH;
@@ -3209,7 +3802,7 @@ function drawEclipticChart(ctx, w, h, jdNow, now, place, opt, pal) {
     }
 
     ctx.fillStyle = pal.sub;
-    ctx.font = `11px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+    ctx.font = `11px ${ff}`;
     ctx.textAlign = "center"; ctx.textBaseline = "top";
     for (let az = Math.ceil((centerAz - 60) / 22.5) * 22.5; az <= centerAz + 60; az += 22.5) {
       const d = ((az - centerAz + 540) % 360) - 180;
@@ -3309,7 +3902,8 @@ function drawSolarSystemChart(ctx, w, h, jd, now, opt, pal, compact) {
 
   ctx.fillStyle = pal.sun;
   ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
-  ctx.font = `12px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  const ff = getFontStack();
+  ctx.font = `12px ${ff}`;
   if (opt.starLabels) {
     ctx.fillStyle = pal.fg; ctx.textAlign = "center"; ctx.textBaseline = "top";
     ctx.fillText("太陽", cx, cy + 14);
@@ -3339,10 +3933,10 @@ function drawSolarSystemChart(ctx, w, h, jd, now, opt, pal, compact) {
       }
     }
     if (showSide) {
-      ctx.fillStyle = pal.fg; ctx.font = `600 13px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.fillStyle = pal.fg; ctx.font = `600 13px ${ff}`;
       ctx.textAlign = "left"; ctx.textBaseline = "top";
       ctx.fillText(p.name, infoX, listY);
-      ctx.fillStyle = pal.sub; ctx.font = `13px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.fillStyle = pal.sub; ctx.font = `13px ${ff}`;
       ctx.fillText(`${p.r.toFixed(2)} AU`, infoX + 68, listY);
       listY += 26;
     }
@@ -3401,6 +3995,10 @@ function makeKvRow(label, value) {
 function applyTheme() {
   const themeAttr = state.settings.redMode ? "red" : (state.settings.theme === "light" ? "light" : "dark");
   document.documentElement.setAttribute("data-theme", themeAttr);
+}
+
+function applyFont() {
+  document.documentElement.style.setProperty("--font-family", getFontStack());
 }
 
 function recomputeIssPass() {
@@ -3469,7 +4067,7 @@ function renderHome() {
   }
 
   recomputeIssPass();
-  drawStarChart($("homeStarCanvas"), "sky", true);
+  updateHomeLeftPane();
 }
 
 function renderCalendar() {
@@ -3900,22 +4498,83 @@ function renderStarChartScreen() {
 function renderSettings() {
   const place = getCurrentPlace();
   const sel = $("setPlace");
-  if (!sel.options.length) {
+  sel.innerHTML = "";
+  const presetGroup = document.createElement("optgroup");
+  presetGroup.label = "プリセット地点";
+  for (const p of PLACES) {
+    const o = document.createElement("option");
+    o.value = p.id;
+    o.textContent = p.label;
+    presetGroup.appendChild(o);
+  }
+  sel.appendChild(presetGroup);
+
+  const cps = state.settings.customPlaces || [];
+  if (cps.length > 0) {
+    const customGroup = document.createElement("optgroup");
+    customGroup.label = "カスタム地点";
+    for (const cp of cps) {
+      const o = document.createElement("option");
+      o.value = cp.id;
+      o.textContent = cp.label;
+      customGroup.appendChild(o);
+    }
+    sel.appendChild(customGroup);
+  }
+
+  sel.value = place.isGeo ? (state.settings.customGeo.nearestId || PLACES[0].id) : place.id;
+  if (place.isGeo) {
+    $("setPlaceInfo").textContent = `現在地を使用中（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}）。天気・警報は最寄りの「${place.baseLabel}（${place.areaLabel}／${place.mun}）」を表示しています。`;
+  } else if (place.isCustom) {
+    $("setPlaceInfo").textContent = `カスタム地点: ${place.label}（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}／気象庁 ${place.baseLabel}・${place.areaLabel}・警報 ${place.mun}）`;
+  } else {
+    $("setPlaceInfo").textContent = `選択中: ${place.label}（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}／気象庁 ${place.areaLabel}・警報 ${place.mun}）`;
+  }
+
+  const jmaSel = $("cpJmaPreset");
+  if (!jmaSel.options.length) {
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "auto";
+    autoOpt.textContent = "緯度・経度から最寄りを自動選択";
+    jmaSel.appendChild(autoOpt);
     for (const p of PLACES) {
       const o = document.createElement("option");
       o.value = p.id;
-      o.textContent = p.label;
-      sel.appendChild(o);
+      o.textContent = `${p.label}（${p.areaLabel} / ${p.office}）`;
+      jmaSel.appendChild(o);
     }
   }
-  sel.value = place.isGeo ? (state.settings.customGeo.nearestId || PLACES[0].id) : place.id;
-  $("setPlaceInfo").textContent = place.isGeo
-    ? `現在地を使用中（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}）。天気・警報は最寄りの「${place.baseLabel}（${place.areaLabel}／${place.mun}）」を表示しています。`
-    : `選択中: ${place.label}（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}／気象庁 ${place.areaLabel}・警報 ${place.mun}）`;
+  if (!state.jmaCatalog.meta) state.jmaCatalog.meta = readJmaCatalogMeta();
+  updateJmaCatalogUi();
+  renderFormJmaUi();
+  renderCustomPlacesList();
+
+  const fontSel = $("setFont");
+  if (!fontSel.options.length) {
+    for (const [key, item] of Object.entries(FONT_PRESETS)) {
+      const o = document.createElement("option");
+      o.value = key;
+      o.textContent = item.label;
+      fontSel.appendChild(o);
+    }
+  }
+  fontSel.value = FONT_PRESETS[state.settings.fontFamily] ? state.settings.fontFamily : "default";
+
+  $("setHomeLeftMode").value = state.settings.homeLeftMode === "photo" ? "photo" : "starchart";
+  $("setPhotoInterval").value = String(state.settings.photoIntervalSec);
+  updatePhotoStatus();
 
   $("setTheme").value = state.settings.theme === "light" ? "light" : "dark";
   $("setRedMode").checked = !!state.settings.redMode;
   $("setClockSeconds").checked = !!state.settings.clockSeconds;
+  $("setAutoSwitch").checked = !!state.settings.autoSwitch;
+  $("setBurnIn").checked = !!state.settings.burnInPrevent;
+  $("setWakeLock").checked = !!state.settings.wakeLock;
+  updateAutoSwitchStatus();
+  updateBurnInStatus();
+  updateWakeLockStatus();
+  updateFullScreenUi();
+
   $("setStarLabels").checked = !!state.settings.starLabels;
   $("setStarLines").checked = !!state.settings.starLines;
   $("setStarPlanets").checked = !!state.settings.starPlanets;
@@ -3941,8 +4600,9 @@ function renderActiveScreen() {
   else if (state.screen === "settings") renderSettings();
 }
 
-function showScreen(id) {
+function showScreen(id, isAuto = false) {
   if (!SCREEN_ORDER.includes(id)) id = "home";
+  if (!isAuto) state.manualSwitchUntil = Date.now() + MANUAL_SWITCH_HOLD_MS;
   state.screen = id;
   document.querySelectorAll(".screen").forEach(el => el.classList.toggle("active", el.id === `screen-${id}`));
   document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.screen === id));
@@ -3995,7 +4655,8 @@ async function fetchWeather(force = false) {
   if (fJson || wJson) saveWeatherCache(office, { forecastJson: fJson, warningJson: wJson, forecastAt: fAt, warningAt: wAt });
 
   // 取得中に地点が変わっていたら破棄
-  if (getCurrentPlace().office !== office) return;
+  const curPlace = getCurrentPlace();
+  if (curPlace.office !== office || curPlace.subarea !== place.subarea || curPlace.munCode !== place.munCode) return;
   state.wx = {
     forecast: fJson ? Jma.parseForecast(fJson, place.subarea, place.tempArea, office) : null,
     warnings: wJson ? Jma.parseWarnings(wJson, place.munCode) : [],
@@ -4042,11 +4703,1156 @@ async function fetchTleIfNeeded() {
   if (state.screen === "home" || state.screen === "astro" || state.screen === "starchart" || state.screen === "settings") renderActiveScreen();
 }
 
+/* ====== 追加機能ヘルパー（第2弾） ====== */
+function setMsg(elId, text, isError = false) {
+  const el = $(elId);
+  if (!el) return;
+  if (!text) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    el.classList.remove("is-error");
+    return;
+  }
+  el.textContent = text;
+  el.classList.toggle("is-error", isError);
+  el.classList.remove("hidden");
+}
+
+// 1. 写真スライドショー（ObjectURLのみ・端末外送信なし）
+function revokePhotoUrls() {
+  if (state.photos.timerId !== null) {
+    clearInterval(state.photos.timerId);
+    state.photos.timerId = null;
+  }
+  for (const item of state.photos.items) {
+    try { URL.revokeObjectURL(item.url); } catch {}
+  }
+  state.photos.items = [];
+  state.photos.index = 0;
+  state.photos.paused = false;
+  const img = $("homePhotoImg");
+  if (img) img.removeAttribute("src");
+}
+
+function updatePhotoStatus() {
+  const el = $("setPhotoStatus");
+  if (!el) return;
+  const n = state.photos.items.length;
+  if (n === 0) {
+    el.textContent = "現在、画像は選択されていません（写真モード時も星図を表示します）。";
+  } else {
+    const modeNote = state.settings.homeLeftMode === "photo"
+      ? "ホーム左ペインでスライドショー表示中です。"
+      : "ホーム左ペインを「写真スライドショー」に切り替えると表示されます。";
+    el.textContent = `${n}枚の画像を読み込み済み（切替間隔 ${state.settings.photoIntervalSec}秒）。${modeNote}`;
+  }
+}
+
+function showCurrentPhoto() {
+  const items = state.photos.items;
+  const img = $("homePhotoImg");
+  const counter = $("homePhotoCounter");
+  const pauseBtn = $("homePhotoPauseBtn");
+  if (!items.length) {
+    if (img) img.removeAttribute("src");
+    if (counter) counter.textContent = "";
+    return;
+  }
+  state.photos.index = ((state.photos.index % items.length) + items.length) % items.length;
+  const cur = items[state.photos.index];
+  if (img) {
+    if (img.getAttribute("src") !== cur.url) img.src = cur.url;
+    img.alt = cur.name || "スライドショー写真";
+  }
+  if (counter) counter.textContent = `${state.photos.index + 1}/${items.length}`;
+  if (pauseBtn) pauseBtn.textContent = state.photos.paused ? "再開" : "一時停止";
+}
+
+function stepPhoto(delta) {
+  const n = state.photos.items.length;
+  if (n < 1) return;
+  state.photos.index = (state.photos.index + delta + n) % n;
+  showCurrentPhoto();
+  restartPhotoTimer();
+}
+
+function restartPhotoTimer() {
+  if (state.photos.timerId !== null) {
+    clearInterval(state.photos.timerId);
+    state.photos.timerId = null;
+  }
+  if (state.photos.items.length > 1 && !state.photos.paused) {
+    const sec = Astro.clamp(Number(state.settings.photoIntervalSec) || 30, 5, 3600);
+    state.photos.timerId = setInterval(() => {
+      if (!state.photos.items.length || state.photos.paused) return;
+      state.photos.index = (state.photos.index + 1) % state.photos.items.length;
+      if (state.screen === "home" && state.settings.homeLeftMode === "photo") showCurrentPhoto();
+    }, sec * 1000);
+  }
+}
+
+function loadPhotoFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f =>
+    (f.type && f.type.startsWith("image/")) || /\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i.test(f.name || "")
+  );
+  if (!files.length) {
+    updatePhotoStatus();
+    return;
+  }
+  revokePhotoUrls();
+  state.photos.items = files.map(f => ({ name: f.name || "写真", url: URL.createObjectURL(f) }));
+  state.photos.index = 0;
+  state.photos.paused = false;
+  restartPhotoTimer();
+  updatePhotoStatus();
+  if (state.screen === "home") updateHomeLeftPane();
+}
+
+function updateHomeLeftPane() {
+  const wantPhoto = state.settings.homeLeftMode === "photo";
+  const hasPhotos = state.photos.items.length > 0;
+  const showPhoto = wantPhoto && hasPhotos;
+
+  $("homeModeStarBtn").classList.toggle("active", !wantPhoto);
+  $("homeModePhotoBtn").classList.toggle("active", wantPhoto);
+  $("homeStarWrap").classList.toggle("hidden", showPhoto);
+  $("homePhotoWrap").classList.toggle("hidden", !showPhoto);
+  $("homePhotoControls").classList.toggle("hidden", !showPhoto);
+  $("homePhotoFallbackNote").classList.toggle("hidden", !(wantPhoto && !hasPhotos));
+  $("homePngBtn").classList.toggle("hidden", showPhoto);
+
+  if (showPhoto) showCurrentPhoto();
+  else drawStarChart($("homeStarCanvas"), "sky", true);
+}
+
+// 2. PNGエクスポート（astroframe-YYYYMMDD-HHMMSS.png）
+function formatExportTimestamp(d = new Date()) {
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+function triggerDownloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 2000);
+}
+
+function exportCanvasPng(canvas, redrawFn) {
+  if (!canvas) return;
+  try {
+    if (typeof redrawFn === "function") redrawFn();
+    const filename = `astroframe-${formatExportTimestamp(new Date())}.png`;
+    if (typeof canvas.toBlob === "function") {
+      canvas.toBlob(blob => {
+        if (blob) {
+          triggerDownloadBlob(blob, filename);
+        } else {
+          const dataUrl = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+      }, "image/png");
+    } else {
+      const dataUrl = canvas.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  } catch (e) {
+    alert(`PNG書き出しに失敗しました: ${e.message || e}`);
+  }
+}
+
+// 3. 気象庁予報区カタログ遅延取得・キャッシュ・検索
+function readJmaCatalogMeta() {
+  try {
+    const raw = localStorage.getItem(JMA_CATALOG_META_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || typeof obj !== "object" || typeof obj.version !== "string") return null;
+    return {
+      version: obj.version,
+      fetchedDate: typeof obj.fetchedDate === "string" ? obj.fetchedDate : "",
+      fetchedAt: Number.isFinite(obj.fetchedAt) ? obj.fetchedAt : 0,
+      storage: typeof obj.storage === "string" ? obj.storage : "cache",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveJmaCatalogMeta(meta) {
+  try { localStorage.setItem(JMA_CATALOG_META_KEY, JSON.stringify(meta)); } catch {}
+}
+
+function isJmaCatalogMetaStale(meta) {
+  if (!meta) return false;
+  if (meta.version !== JMA_CATALOG_EXPECTED_VERSION) return true;
+  if (meta.fetchedAt > 0 && (Date.now() - meta.fetchedAt) >= JMA_CATALOG_STALE_MS) return true;
+  return false;
+}
+
+function isValidJmaCatalog(obj) {
+  return !!obj && typeof obj === "object" && !Array.isArray(obj)
+    && obj.schemaVersion === 1
+    && typeof obj.version === "string"
+    && obj.offices && typeof obj.offices === "object" && !Array.isArray(obj.offices)
+    && Array.isArray(obj.areas) && obj.areas.length > 0
+    && Array.isArray(obj.municipalities) && obj.municipalities.length > 0;
+}
+
+function buildJmaCatalogIndex(raw) {
+  const offices = raw.offices;
+  const areas = [];
+  const areasByCode = new Map();
+  for (const row of raw.areas) {
+    if (!Array.isArray(row) || row.length < 6) continue;
+    const [code, name, officeCode, areaLabel, defaultMunCode, defaultMunName] = row;
+    const off = Array.isArray(offices[officeCode]) ? offices[officeCode] : ["", "", ""];
+    const area = {
+      code, name, officeCode, areaLabel, defaultMunCode, defaultMunName,
+      officeName: off[0] || "",
+      centerName: off[1] || "",
+      stationName: off[2] || "",
+      primaryText: `${areaLabel}\t${name}\t${off[0] || ""}`.toLowerCase(),
+      secondaryText: `${code}\t${officeCode}\t${off[1] || ""}\t${off[2] || ""}`.toLowerCase(),
+    };
+    areas.push(area);
+    areasByCode.set(code, area);
+  }
+
+  const municipalities = [];
+  const munsByClass10 = new Map();
+  const munsByCode = new Map();
+  for (const row of raw.municipalities) {
+    if (!Array.isArray(row) || row.length < 5) continue;
+    const [code, name, kana, class10Code, officeCode] = row;
+    const area = areasByCode.get(class10Code);
+    const areaLabel = area ? area.areaLabel : "";
+    const officeName = area ? area.officeName : ((Array.isArray(offices[officeCode]) && offices[officeCode][0]) || "");
+    const mun = {
+      code, name, kana: kana || "", class10Code, officeCode, areaLabel, officeName,
+      nameLower: String(name || "").toLowerCase(),
+      kanaLower: String(kana || "").toLowerCase(),
+      codeLower: String(code || "").toLowerCase(),
+      parentLower: `${areaLabel}\t${officeName}`.toLowerCase(),
+    };
+    municipalities.push(mun);
+    munsByCode.set(code, mun);
+    if (!munsByClass10.has(class10Code)) munsByClass10.set(class10Code, []);
+    munsByClass10.get(class10Code).push(mun);
+  }
+
+  return {
+    version: raw.version,
+    source: raw.source || "気象庁",
+    license: raw.license || "",
+    sourceUrl: raw.sourceUrl || "",
+    sourceFile: raw.sourceFile || "",
+    fetchedDate: raw.fetchedDate || "",
+    offices,
+    areas,
+    areasByCode,
+    municipalities,
+    munsByClass10,
+    munsByCode,
+  };
+}
+
+function hasCacheApi() {
+  return typeof caches !== "undefined" && !!caches && typeof caches.open === "function";
+}
+
+async function readCachedJmaCatalogText() {
+  if (hasCacheApi()) {
+    try {
+      const cache = await caches.open(JMA_CATALOG_CACHE_NAME);
+      const res = await cache.match(JMA_CATALOG_URL);
+      if (res && res.ok) {
+        const text = await res.text();
+        if (text) return { text, storage: "cache" };
+      }
+    } catch {}
+  }
+  try {
+    const ls = localStorage.getItem(JMA_CATALOG_LS_KEY);
+    if (ls) return { text: ls, storage: "localStorage" };
+  } catch {}
+  return null;
+}
+
+async function writeCachedJmaCatalogText(text) {
+  if (hasCacheApi()) {
+    try {
+      const cache = await caches.open(JMA_CATALOG_CACHE_NAME);
+      const resp = new Response(text, { headers: { "Content-Type": "application/json; charset=utf-8" } });
+      await cache.put(JMA_CATALOG_URL, resp);
+      try { localStorage.removeItem(JMA_CATALOG_LS_KEY); } catch {}
+      return "cache";
+    } catch {}
+  }
+  try {
+    localStorage.setItem(JMA_CATALOG_LS_KEY, text);
+    return "localStorage";
+  } catch {
+    return "memory";
+  }
+}
+
+function updateJmaCatalogUi() {
+  const statusEl = $("cpCatalogStatus");
+  const fbEl = $("cpCatalogFallbackMsg");
+  const refreshBtn = $("cpCatalogRefreshBtn");
+  if (!statusEl || !fbEl || !refreshBtn) return;
+
+  const jc = state.jmaCatalog;
+  const meta = jc.meta || readJmaCatalogMeta();
+  const storageLabel = meta && meta.storage === "cache"
+    ? "Cache API"
+    : (meta && meta.storage === "localStorage" ? "localStorage" : "メモリ");
+
+  if (jc.status === "loading") {
+    statusEl.textContent = "予報区カタログを取得しています…";
+    refreshBtn.textContent = "取得中…";
+    refreshBtn.disabled = true;
+    fbEl.classList.add("hidden");
+    return;
+  }
+
+  refreshBtn.disabled = false;
+  if (jc.status === "ready" && jc.data) {
+    refreshBtn.textContent = "カタログ更新";
+    const dt = meta && meta.fetchedAt ? fmtMonthDayTime(meta.fetchedAt) : "不明";
+    let msg = `カタログ読込済（v${meta ? meta.version : jc.data.version}／取得 ${dt}／${storageLabel}・${jc.data.areas.length}予報区・${jc.data.municipalities.length}市区町村）`;
+    if (isJmaCatalogMetaStale(meta)) {
+      msg += " — キャッシュが古くなっています。「カタログ更新」で再取得できます。";
+    }
+    statusEl.textContent = msg;
+    if (jc.error) {
+      fbEl.textContent = jc.error;
+      fbEl.classList.remove("hidden");
+    } else {
+      fbEl.textContent = "";
+      fbEl.classList.add("hidden");
+    }
+  } else if (jc.status === "error") {
+    refreshBtn.textContent = "再試行";
+    statusEl.textContent = "出典: 気象庁 area.json（src/AstroFrame.Core/Data/jma-area.json から生成）";
+    fbEl.textContent = `予報区カタログの取得に失敗したため、既存の7地点オフィス選択へフォールバックしました（${jc.error || "不明なエラー"}）。「再試行」で再取得できます。`;
+    fbEl.classList.remove("hidden");
+  } else if (meta) {
+    refreshBtn.textContent = "カタログ更新";
+    const dt = meta.fetchedAt ? fmtMonthDayTime(meta.fetchedAt) : "不明";
+    let msg = `キャッシュ済（v${meta.version}／取得 ${dt}／${storageLabel}）。検索欄に入力すると再取得せず読み込みます。`;
+    if (isJmaCatalogMetaStale(meta)) {
+      msg += " キャッシュが古くなっています。「カタログ更新」で再取得できます。";
+    }
+    statusEl.textContent = msg;
+    fbEl.textContent = "";
+    fbEl.classList.add("hidden");
+  } else {
+    refreshBtn.textContent = "カタログ取得";
+    statusEl.textContent = "検索時に遅延ダウンロードします（約130KB・Cache API または localStorage へ保存／出典: 気象庁 area.json）。";
+    fbEl.textContent = "";
+    fbEl.classList.add("hidden");
+  }
+}
+
+async function ensureJmaCatalogLoaded(forceRefresh = false) {
+  if (!forceRefresh && state.jmaCatalog.data) {
+    updateJmaCatalogUi();
+    return state.jmaCatalog.data;
+  }
+  if (!forceRefresh && state.jmaCatalog.promise) {
+    return state.jmaCatalog.promise;
+  }
+
+  const run = (async () => {
+    state.jmaCatalog.status = "loading";
+    state.jmaCatalog.error = null;
+    updateJmaCatalogUi();
+
+    try {
+      if (!forceRefresh) {
+        const cached = await readCachedJmaCatalogText();
+        if (cached && cached.text) {
+          try {
+            const parsed = JSON.parse(cached.text);
+            if (isValidJmaCatalog(parsed)) {
+              const index = buildJmaCatalogIndex(parsed);
+              const existingMeta = readJmaCatalogMeta();
+              const meta = existingMeta && existingMeta.version === parsed.version
+                ? { ...existingMeta, storage: cached.storage }
+                : { version: parsed.version, fetchedDate: parsed.fetchedDate || "", fetchedAt: 0, storage: cached.storage };
+              if (!existingMeta || existingMeta.version !== parsed.version || existingMeta.storage !== cached.storage) {
+                saveJmaCatalogMeta(meta);
+              }
+              state.jmaCatalog.data = index;
+              state.jmaCatalog.meta = meta;
+              state.jmaCatalog.status = "ready";
+              state.jmaCatalog.error = null;
+              updateJmaCatalogUi();
+              if (state.formJma) renderFormJmaUi();
+              return index;
+            }
+          } catch {}
+        }
+      }
+
+      const fetchOpts = forceRefresh ? { cache: "no-store" } : undefined;
+      const resp = await fetch(JMA_CATALOG_URL, fetchOpts);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const text = await resp.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new Error("カタログJSONの解析に失敗しました");
+      }
+      if (!isValidJmaCatalog(parsed)) {
+        throw new Error("カタログJSONの形式が不正です");
+      }
+      const storage = await writeCachedJmaCatalogText(text);
+      const meta = {
+        version: parsed.version,
+        fetchedDate: parsed.fetchedDate || "",
+        fetchedAt: Date.now(),
+        storage,
+      };
+      saveJmaCatalogMeta(meta);
+      const index = buildJmaCatalogIndex(parsed);
+      state.jmaCatalog.data = index;
+      state.jmaCatalog.meta = meta;
+      state.jmaCatalog.status = "ready";
+      state.jmaCatalog.error = null;
+      updateJmaCatalogUi();
+      if (state.formJma) renderFormJmaUi();
+      return index;
+    } catch (e) {
+      const reason = String((e && e.message) || e || "通信エラー");
+      if (forceRefresh && state.jmaCatalog.data) {
+        state.jmaCatalog.status = "ready";
+        state.jmaCatalog.error = `最新カタログの再取得に失敗したためキャッシュを利用中です（${reason}）。`;
+        updateJmaCatalogUi();
+        return state.jmaCatalog.data;
+      }
+      state.jmaCatalog.status = "error";
+      state.jmaCatalog.error = reason;
+      updateJmaCatalogUi();
+      renderFormJmaUi();
+      return null;
+    } finally {
+      state.jmaCatalog.promise = null;
+    }
+  })();
+
+  state.jmaCatalog.promise = run;
+  return run;
+}
+
+function searchJmaCatalog(query) {
+  const cat = state.jmaCatalog.data;
+  if (!cat) return { total: 0, items: [] };
+  const tokens = String(query || "")
+    .trim()
+    .toLowerCase()
+    .split(/[\s　]+/)
+    .filter(Boolean);
+  if (!tokens.length) return { total: 0, items: [] };
+
+  const matches = [];
+  for (let i = 0; i < cat.areas.length; i++) {
+    const area = cat.areas[i];
+    let totalRank = 0;
+    let ok = true;
+    for (const tk of tokens) {
+      let r = -1;
+      if (area.areaLabel.toLowerCase().startsWith(tk) || area.name.toLowerCase().startsWith(tk) || area.officeName.toLowerCase().startsWith(tk)) r = 0;
+      else if (area.primaryText.includes(tk)) r = 1;
+      else if (area.secondaryText.includes(tk)) r = 2;
+      if (r < 0) { ok = false; break; }
+      totalRank += r;
+    }
+    if (ok) matches.push({ kind: "area", rank: totalRank, tie: 0, idx: i, area });
+  }
+
+  for (let i = 0; i < cat.municipalities.length; i++) {
+    const mun = cat.municipalities[i];
+    let totalRank = 0;
+    let ok = true;
+    for (const tk of tokens) {
+      let r = -1;
+      if (mun.nameLower.startsWith(tk) || mun.kanaLower.startsWith(tk)) r = 0;
+      else if (mun.nameLower.includes(tk) || mun.kanaLower.includes(tk)) r = 1;
+      else if (mun.codeLower.includes(tk)) r = 2;
+      else if (mun.parentLower.includes(tk)) r = 3;
+      if (r < 0) { ok = false; break; }
+      totalRank += r;
+    }
+    if (ok) matches.push({ kind: "mun", rank: totalRank, tie: 1, idx: i, mun });
+  }
+
+  matches.sort((a, b) => (a.rank - b.rank) || (a.tie - b.tie) || (a.idx - b.idx));
+  return { total: matches.length, items: matches.slice(0, 40) };
+}
+
+function renderJmaSearchResults() {
+  const host = $("cpJmaResults");
+  const input = $("cpJmaSearch");
+  if (!host || !input) return;
+  const q = input.value.trim();
+  if (!q || !state.jmaCatalog.data) {
+    host.innerHTML = "";
+    host.classList.add("hidden");
+    return;
+  }
+  const res = searchJmaCatalog(q);
+  host.innerHTML = "";
+  const metaDiv = document.createElement("div");
+  metaDiv.className = "jma-result-meta";
+  if (res.total === 0) {
+    metaDiv.textContent = "一致する予報区・市区町村が見つかりませんでした。";
+    host.appendChild(metaDiv);
+    host.classList.remove("hidden");
+    return;
+  }
+  metaDiv.textContent = res.total > res.items.length
+    ? `一致 ${res.total}件（上位${res.items.length}件を表示）`
+    : `一致 ${res.total}件`;
+  host.appendChild(metaDiv);
+
+  for (const item of res.items) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jma-result-btn";
+    btn.setAttribute("role", "option");
+
+    const title = document.createElement("span");
+    const sub = document.createElement("span");
+    sub.className = "jma-result-sub";
+
+    if (item.kind === "area") {
+      const a = item.area;
+      title.textContent = `予報区: ${a.areaLabel}`;
+      sub.textContent = `オフィス ${a.officeName} [${a.officeCode}] ／ 予報区 ${a.code} ／ 既定警報 ${a.defaultMunName} [${a.defaultMunCode}]`;
+    } else {
+      const m = item.mun;
+      title.textContent = `市区町村: ${m.name}（${m.kana || "—"}）`;
+      sub.textContent = `${m.areaLabel} ／ オフィス ${m.officeName} [${m.officeCode}] ／ 予報区 ${m.class10Code} ／ 警報 ${m.code}`;
+    }
+
+    btn.append(title, sub);
+    btn.addEventListener("click", () => selectJmaFromCandidate(item));
+    host.appendChild(btn);
+  }
+  host.classList.remove("hidden");
+}
+
+function selectJmaFromCandidate(item) {
+  const cat = state.jmaCatalog.data;
+  if (!cat || !item) return;
+  let next = null;
+  if (item.kind === "mun") {
+    const m = item.mun;
+    const area = cat.areasByCode.get(m.class10Code);
+    const presetMatch = PLACES.find(p => p.subarea === m.class10Code);
+    next = {
+      office: m.officeCode,
+      subarea: m.class10Code,
+      areaLabel: area ? area.areaLabel : m.areaLabel,
+      weeklyLabel: area ? area.officeName : m.officeName,
+      munCode: m.code,
+      mun: m.name,
+      tempArea: presetMatch ? presetMatch.tempArea : "",
+    };
+  } else if (item.kind === "area") {
+    const a = item.area;
+    const presetMatch = PLACES.find(p => p.subarea === a.code);
+    next = {
+      office: a.officeCode,
+      subarea: a.code,
+      areaLabel: a.areaLabel,
+      weeklyLabel: a.officeName,
+      munCode: a.defaultMunCode,
+      mun: a.defaultMunName,
+      tempArea: presetMatch ? presetMatch.tempArea : "",
+    };
+  }
+  if (!next || !isValidJmaSelection(next)) return;
+  state.formJma = next;
+  const host = $("cpJmaResults");
+  if (host) { host.innerHTML = ""; host.classList.add("hidden"); }
+  renderFormJmaUi();
+  setMsg("cpMsg", `予報区「${next.areaLabel}」（警報: ${next.mun}）を反映しました。`);
+}
+
+function renderFormJmaUi() {
+  const selBox = $("cpJmaSelectedBox");
+  const selText = $("cpJmaSelectedText");
+  const munWrap = $("cpJmaMunWrap");
+  const munSel = $("cpJmaMunSelect");
+  const fbWrap = $("cpJmaFallbackWrap");
+  if (!selBox || !selText || !munWrap || !munSel || !fbWrap) return;
+
+  const jma = normalizeJmaSelection(state.formJma);
+  if (!jma) {
+    selBox.classList.add("hidden");
+    munWrap.classList.add("hidden");
+    munSel.innerHTML = "";
+    fbWrap.classList.remove("is-muted");
+    return;
+  }
+
+  selText.textContent = `選択中: ${jma.areaLabel}（オフィス ${jma.office} / 予報区 ${jma.subarea} / 警報市区町村 ${jma.mun} [${jma.munCode}]）`;
+  selBox.classList.remove("hidden");
+  fbWrap.classList.toggle("is-muted", state.jmaCatalog.status !== "error");
+
+  const cat = state.jmaCatalog.data;
+  const muns = cat ? (cat.munsByClass10.get(jma.subarea) || []) : [];
+  if (muns.length > 0) {
+    munSel.innerHTML = "";
+    for (const m of muns) {
+      const opt = document.createElement("option");
+      opt.value = m.code;
+      opt.textContent = `${m.name}（${m.code}）`;
+      munSel.appendChild(opt);
+    }
+    munSel.value = muns.some(m => m.code === jma.munCode) ? jma.munCode : muns[0].code;
+    munWrap.classList.remove("hidden");
+  } else {
+    munWrap.classList.add("hidden");
+    munSel.innerHTML = "";
+  }
+}
+
+// 3b. カスタム地点（追加・編集・削除・現在地登録）
+function renderCustomPlacesList() {
+  const host = $("customPlacesList");
+  host.innerHTML = "";
+  const cps = state.settings.customPlaces || [];
+  for (const cp of cps) {
+    const base = PLACES.find(p => p.id === cp.jmaPresetId) || findNearestPlace(cp.lat, cp.lon);
+    const jma = normalizeJmaSelection(cp.jma);
+    const row = document.createElement("div");
+    row.className = "custom-place-item";
+
+    const meta = document.createElement("div");
+    meta.className = "custom-place-meta";
+    meta.textContent = jma
+      ? `${cp.label}（${cp.lat.toFixed(3)}, ${cp.lon.toFixed(3)}／予報区: ${jma.areaLabel}・警報: ${jma.mun} [${jma.office}]）`
+      : `${cp.label}（${cp.lat.toFixed(3)}, ${cp.lon.toFixed(3)}／予報区: ${base.areaLabel}）`;
+
+    const btns = document.createElement("div");
+    btns.className = "custom-place-btns";
+
+    const useBtn = document.createElement("button");
+    useBtn.type = "button";
+    useBtn.className = "btn-outline";
+    useBtn.textContent = (!state.settings.customGeo && state.settings.placeId === cp.id) ? "使用中" : "使う";
+    useBtn.addEventListener("click", () => {
+      state.settings.placeId = cp.id;
+      state.settings.customGeo = null;
+      saveSettings();
+      state.issPassPlaceKey = "";
+      fetchWeather(false);
+      renderSettings();
+    });
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-outline";
+    editBtn.textContent = "編集";
+    editBtn.addEventListener("click", () => startEditCustomPlace(cp.id));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn-outline btn-danger";
+    delBtn.textContent = "削除";
+    delBtn.addEventListener("click", () => deleteCustomPlace(cp.id));
+
+    btns.append(useBtn, editBtn, delBtn);
+    row.append(meta, btns);
+    host.appendChild(row);
+  }
+}
+
+function resetCustomPlaceForm() {
+  state.editingCustomPlaceId = null;
+  state.formJma = null;
+  $("cpFormTitle").textContent = "カスタム地点の追加";
+  $("cpName").value = "";
+  $("cpLat").value = "";
+  $("cpLon").value = "";
+  $("cpJmaPreset").value = "auto";
+  $("cpJmaSearch").value = "";
+  $("cpJmaResults").innerHTML = "";
+  $("cpJmaResults").classList.add("hidden");
+  $("cpSaveBtn").textContent = "追加";
+  $("cpCancelBtn").classList.add("hidden");
+  renderFormJmaUi();
+}
+
+function startEditCustomPlace(id) {
+  const cp = (state.settings.customPlaces || []).find(item => item.id === id);
+  if (!cp) return;
+  state.editingCustomPlaceId = cp.id;
+  state.formJma = normalizeJmaSelection(cp.jma);
+  $("cpFormTitle").textContent = `カスタム地点の編集（${cp.label}）`;
+  $("cpName").value = cp.label;
+  $("cpLat").value = String(cp.lat);
+  $("cpLon").value = String(cp.lon);
+  $("cpJmaPreset").value = PLACES.some(p => p.id === cp.jmaPresetId) ? cp.jmaPresetId : "auto";
+  $("cpJmaSearch").value = "";
+  $("cpJmaResults").innerHTML = "";
+  $("cpJmaResults").classList.add("hidden");
+  $("cpSaveBtn").textContent = "保存";
+  $("cpCancelBtn").classList.remove("hidden");
+  renderFormJmaUi();
+  setMsg("cpMsg", "");
+  $("cpName").focus();
+}
+
+function saveCustomPlaceFromForm() {
+  const label = $("cpName").value.trim();
+  const lat = Number($("cpLat").value);
+  const lon = Number($("cpLon").value);
+  const presetVal = $("cpJmaPreset").value;
+
+  if (!label) { setMsg("cpMsg", "地点名を入力してください。", true); return; }
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90 || $("cpLat").value.trim() === "") {
+    setMsg("cpMsg", "緯度は -90〜90 の数値で入力してください。", true); return;
+  }
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180 || $("cpLon").value.trim() === "") {
+    setMsg("cpMsg", "経度は -180〜180 の数値で入力してください。", true); return;
+  }
+  const jmaPresetId = PLACES.some(p => p.id === presetVal) ? presetVal : findNearestPlace(lat, lon).id;
+  const jma = normalizeJmaSelection(state.formJma);
+  const list = Array.isArray(state.settings.customPlaces) ? state.settings.customPlaces.slice() : [];
+
+  if (state.editingCustomPlaceId) {
+    const idx = list.findIndex(item => item.id === state.editingCustomPlaceId);
+    if (idx < 0) { resetCustomPlaceForm(); setMsg("cpMsg", "編集対象の地点が見つかりません。", true); return; }
+    const entry = { id: state.editingCustomPlaceId, label, lat, lon, jmaPresetId };
+    if (jma) entry.jma = jma;
+    list[idx] = entry;
+    state.settings.customPlaces = list;
+    saveSettings();
+    const editingId = state.editingCustomPlaceId;
+    resetCustomPlaceForm();
+    if (!state.settings.customGeo && state.settings.placeId === editingId) {
+      state.issPassPlaceKey = "";
+      fetchWeather(false);
+    }
+    setMsg("cpMsg", `「${label}」を更新しました。`);
+  } else {
+    const id = `cp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const entry = { id, label, lat, lon, jmaPresetId };
+    if (jma) entry.jma = jma;
+    list.push(entry);
+    state.settings.customPlaces = list;
+    state.settings.placeId = id;
+    state.settings.customGeo = null;
+    saveSettings();
+    resetCustomPlaceForm();
+    state.issPassPlaceKey = "";
+    fetchWeather(false);
+    setMsg("cpMsg", `「${label}」を追加して選択しました。`);
+  }
+  renderSettings();
+}
+
+function deleteCustomPlace(id) {
+  const list = state.settings.customPlaces || [];
+  const cp = list.find(item => item.id === id);
+  if (!cp) return;
+  if (!window.confirm(`カスタム地点「${cp.label}」を削除しますか？`)) return;
+  state.settings.customPlaces = list.filter(item => item.id !== id);
+  if (state.editingCustomPlaceId === id) resetCustomPlaceForm();
+  let changed = false;
+  if (state.settings.placeId === id) {
+    state.settings.placeId = PLACES[0].id;
+    state.issPassPlaceKey = "";
+    changed = true;
+  }
+  saveSettings();
+  if (changed) fetchWeather(false);
+  setMsg("cpMsg", `「${cp.label}」を削除しました。`);
+  renderSettings();
+}
+
+function fillCustomPlaceFromGeo() {
+  if (!navigator.geolocation) {
+    setMsg("cpMsg", "このブラウザでは現在地を取得できません。", true);
+    return;
+  }
+  setMsg("cpMsg", "現在地を取得しています…");
+  navigator.geolocation.getCurrentPosition(pos => {
+    const lat = Number(pos.coords.latitude.toFixed(4));
+    const lon = Number(pos.coords.longitude.toFixed(4));
+    $("cpLat").value = String(lat);
+    $("cpLon").value = String(lon);
+    if (!$("cpName").value.trim()) $("cpName").value = "現在地（登録）";
+    const nearest = findNearestPlace(lat, lon);
+    if (!state.formJma) $("cpJmaPreset").value = nearest.id;
+    setMsg("cpMsg", `現在地を入力しました（最寄りプリセット: ${nearest.label}）。必要なら予報区・市区町村検索で変更し、「${state.editingCustomPlaceId ? "保存" : "追加"}」を押してください。`);
+  }, () => {
+    setMsg("cpMsg", "現在地を取得できませんでした。位置情報の許可設定をご確認ください。", true);
+  });
+}
+
+// 4. 設定エクスポート／インポート（形式検証・確認ダイアログ・ロールバック付き）
+function exportSettingsJson() {
+  const payload = {
+    app: "AstroFrame-Web",
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    settings: state.settings,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const filename = `astroframe-settings-${formatExportTimestamp(new Date())}.json`;
+  triggerDownloadBlob(blob, filename);
+  setMsg("setBackupMsg", `設定を書き出しました（${filename}）。`);
+}
+
+function validateImportedPayload(rawText) {
+  let data;
+  try {
+    data = JSON.parse(rawText);
+  } catch {
+    return { ok: false, error: "JSONの構文が不正です。" };
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { ok: false, error: "JSONの最上位がオブジェクトではありません。" };
+  }
+  if (data.app !== "AstroFrame-Web") {
+    return { ok: false, error: "AstroFrame Web版の設定ファイルではありません。" };
+  }
+  const s = data.settings;
+  if (!s || typeof s !== "object" || Array.isArray(s)) {
+    return { ok: false, error: "settings 項目が見つからないか不正です。" };
+  }
+  if (s.theme !== undefined && s.theme !== "dark" && s.theme !== "light") {
+    return { ok: false, error: "theme の値が不正です。" };
+  }
+  if (s.fontFamily !== undefined && !FONT_PRESETS[s.fontFamily]) {
+    return { ok: false, error: "fontFamily の値が不正です。" };
+  }
+  if (s.homeLeftMode !== undefined && s.homeLeftMode !== "starchart" && s.homeLeftMode !== "photo") {
+    return { ok: false, error: "homeLeftMode の値が不正です。" };
+  }
+  if (s.photoIntervalSec !== undefined && (!Number.isFinite(s.photoIntervalSec) || s.photoIntervalSec < 5 || s.photoIntervalSec > 3600)) {
+    return { ok: false, error: "photoIntervalSec は 5〜3600 の数値である必要があります。" };
+  }
+  if (s.placeId !== undefined && (typeof s.placeId !== "string" || !s.placeId.trim())) {
+    return { ok: false, error: "placeId の値が不正です。" };
+  }
+  const boolKeys = [
+    "redMode", "clockAnalog", "clockSeconds", "autoSwitch", "burnInPrevent", "wakeLock",
+    "starLabels", "starLines", "starPlanets", "starSatellites", "starIss", "starEcliptic", "starGrid",
+  ];
+  for (const k of boolKeys) {
+    if (s[k] !== undefined && typeof s[k] !== "boolean") {
+      return { ok: false, error: `${k} は真偽値である必要があります。` };
+    }
+  }
+  let customGeo = null;
+  if (s.customGeo !== undefined && s.customGeo !== null) {
+    const g = s.customGeo;
+    if (typeof g !== "object" || Array.isArray(g)
+      || !Number.isFinite(g.lat) || g.lat < -90 || g.lat > 90
+      || !Number.isFinite(g.lon) || g.lon < -180 || g.lon > 180
+      || (g.nearestId !== undefined && !PLACES.some(p => p.id === g.nearestId))) {
+      return { ok: false, error: "customGeo の形式が不正です。" };
+    }
+    customGeo = {
+      lat: g.lat,
+      lon: g.lon,
+      nearestId: g.nearestId || findNearestPlace(g.lat, g.lon).id,
+    };
+  }
+  let customPlaces = [];
+  if (s.customPlaces !== undefined) {
+    if (!Array.isArray(s.customPlaces)) {
+      return { ok: false, error: "customPlaces は配列である必要があります。" };
+    }
+    const seen = new Set();
+    for (const cp of s.customPlaces) {
+      if (!isValidCustomPlace(cp) || seen.has(cp.id)) {
+        return { ok: false, error: "customPlaces の中に不正または重複した地点データがあります。" };
+      }
+      seen.add(cp.id);
+      const entry = {
+        id: cp.id.trim(),
+        label: cp.label.trim(),
+        lat: cp.lat,
+        lon: cp.lon,
+        jmaPresetId: cp.jmaPresetId,
+      };
+      const normJma = normalizeJmaSelection(cp.jma);
+      if (normJma) entry.jma = normJma;
+      customPlaces.push(entry);
+    }
+  }
+
+  const next = { ...DEFAULT_SETTINGS, customPlaces };
+  for (const k of boolKeys) if (s[k] !== undefined) next[k] = s[k];
+  if (s.theme !== undefined) next.theme = s.theme;
+  if (s.fontFamily !== undefined) next.fontFamily = s.fontFamily;
+  if (s.homeLeftMode !== undefined) next.homeLeftMode = s.homeLeftMode;
+  if (s.photoIntervalSec !== undefined) next.photoIntervalSec = Math.round(s.photoIntervalSec);
+  next.customGeo = customGeo;
+  if (s.placeId !== undefined && (PLACES.some(p => p.id === s.placeId) || customPlaces.some(cp => cp.id === s.placeId))) {
+    next.placeId = s.placeId;
+  } else {
+    next.placeId = PLACES[0].id;
+  }
+  return { ok: true, settings: next };
+}
+
+function handleImportSettingsFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onerror = () => setMsg("setBackupMsg", "ファイルの読み込みに失敗しました。既存設定は変更されていません。", true);
+  reader.onload = () => {
+    const res = validateImportedPayload(String(reader.result || ""));
+    if (!res.ok) {
+      setMsg("setBackupMsg", `読み込み失敗: ${res.error}（既存設定は維持されています）`, true);
+      return;
+    }
+    const cpCount = res.settings.customPlaces.length;
+    if (!window.confirm(`設定ファイルを読み込み、現在の設定を置き換えますか？（カスタム地点 ${cpCount}件）`)) {
+      setMsg("setBackupMsg", "読み込みをキャンセルしました。");
+      return;
+    }
+    const prevSettings = JSON.parse(JSON.stringify(state.settings));
+    try {
+      state.settings = res.settings;
+      const serialized = JSON.stringify(state.settings);
+      localStorage.setItem(SETTINGS_KEY, serialized);
+      resetCustomPlaceForm();
+      applyTheme();
+      applyFont();
+      syncWakeLock();
+      syncBurnIn();
+      restartPhotoTimer();
+      state.issPassPlaceKey = "";
+      fetchWeather(false);
+      fetchTleIfNeeded();
+      renderSettings();
+      setMsg("setBackupMsg", "設定を読み込みました。");
+    } catch (e) {
+      state.settings = prevSettings;
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(prevSettings)); } catch {}
+      applyTheme();
+      applyFont();
+      syncWakeLock();
+      syncBurnIn();
+      restartPhotoTimer();
+      renderSettings();
+      setMsg("setBackupMsg", `反映に失敗したため既存設定に戻しました: ${e.message || e}`, true);
+    }
+  };
+  reader.readAsText(file, "utf-8");
+}
+
+// 5. スリープ抑止（Wake Lock API）
+function isWakeLockSupported() {
+  return typeof navigator !== "undefined" && "wakeLock" in navigator && !!navigator.wakeLock && typeof navigator.wakeLock.request === "function";
+}
+
+function updateWakeLockStatus() {
+  const el = $("setWakeLockStatus");
+  if (!el) return;
+  if (!isWakeLockSupported()) {
+    el.textContent = "このブラウザは Wake Lock API に非対応です（HTTPS環境や対応ブラウザでご利用ください）。";
+    return;
+  }
+  if (!state.settings.wakeLock) {
+    el.textContent = "OFF（端末の自動スリープ設定に従います）。";
+  } else if (state.wakeLockError) {
+    el.textContent = `取得失敗: ${state.wakeLockError}`;
+  } else if (state.wakeLockSentinel) {
+    el.textContent = "有効（画面スリープを抑止中。タブ再表示時に自動再取得します）。";
+  } else {
+    el.textContent = "待機中（タブが前面になるとスリープ抑止を取得します）。";
+  }
+}
+
+async function syncWakeLock() {
+  if (!isWakeLockSupported()) {
+    state.wakeLockSentinel = null;
+    state.wakeLockError = null;
+    updateWakeLockStatus();
+    return;
+  }
+  if (!state.settings.wakeLock) {
+    const s = state.wakeLockSentinel;
+    state.wakeLockSentinel = null;
+    state.wakeLockError = null;
+    if (s) { try { await s.release(); } catch {} }
+    updateWakeLockStatus();
+    return;
+  }
+  if (document.visibilityState !== "visible") {
+    updateWakeLockStatus();
+    return;
+  }
+  if (state.wakeLockSentinel && !state.wakeLockSentinel.released) {
+    updateWakeLockStatus();
+    return;
+  }
+  try {
+    const sentinel = await navigator.wakeLock.request("screen");
+    state.wakeLockSentinel = sentinel;
+    state.wakeLockError = null;
+    sentinel.addEventListener("release", () => {
+      if (state.wakeLockSentinel === sentinel) state.wakeLockSentinel = null;
+      updateWakeLockStatus();
+    });
+  } catch (e) {
+    state.wakeLockSentinel = null;
+    state.wakeLockError = e.message || String(e);
+  }
+  updateWakeLockStatus();
+}
+
+// 6. フルスクリーン表示（Esc解除対応）
+function isFullScreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function toggleFullScreen() {
+  if (!isFullScreen()) {
+    const fn = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+    if (typeof fn === "function") {
+      try {
+        const res = fn.call(document.documentElement);
+        if (res && typeof res.catch === "function") res.catch(() => {});
+      } catch {}
+    }
+  } else {
+    const fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof fn === "function") {
+      try {
+        const res = fn.call(document);
+        if (res && typeof res.catch === "function") res.catch(() => {});
+      } catch {}
+    }
+  }
+}
+
+function updateFullScreenUi() {
+  const active = isFullScreen();
+  const navBtn = $("navFullScreenBtn");
+  if (navBtn) {
+    navBtn.title = active ? "全画面解除（Escで戻る）" : "全画面（Escで戻る）";
+    navBtn.setAttribute("aria-label", active ? "全画面解除" : "全画面");
+  }
+  const setBtn = $("setFullScreenBtn");
+  if (setBtn) {
+    setBtn.textContent = active ? "全画面表示を解除（Escで戻る）" : "全画面表示を切替（Escで戻る）";
+  }
+}
+
+// 8. 時間帯による画面自動切替（SPEC-MAC.md / SPEC-WINDOWS.md 準拠）
+function getAutoSwitchTargetScreen(now = new Date()) {
+  const h = now.getHours();
+  if (h >= 23 || h < 6) return "clock";
+  if (h >= 6 && h < 9) return "weather";
+  if (h >= 9 && h < 17) return "home";
+  // 17〜23時: 天文薄明終了まではホーム、終了後は星図
+  const place = getCurrentPlace();
+  const sunEv = Astro.sunEvents(place.lat, place.lon, Astro.jstMidnightJd(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+  if (sunEv.astroDusk !== null) {
+    return now.getTime() < Astro.jdToDate(sunEv.astroDusk).getTime() ? "home" : "starchart";
+  }
+  return h < 20 ? "home" : "starchart";
+}
+
+function updateAutoSwitchStatus() {
+  const el = $("setAutoSwitchStatus");
+  if (!el) return;
+  if (!state.settings.autoSwitch) {
+    el.textContent = "OFF（画面は手動でのみ切り替わります）。";
+    return;
+  }
+  const names = { home: "ホーム", calendar: "カレンダー", clock: "時計", astro: "天文", weather: "天気", starchart: "星図", settings: "設定" };
+  const target = getAutoSwitchTargetScreen(new Date());
+  const remain = state.manualSwitchUntil - Date.now();
+  if (remain > 0) {
+    el.textContent = `ON（現在の時間帯の対象: ${names[target] || target}／手動切替をあと約${Math.ceil(remain / 60000)}分保持）。`;
+  } else {
+    el.textContent = `ON（現在の時間帯の対象: ${names[target] || target}）。`;
+  }
+}
+
+function checkAutoSwitch() {
+  if (!state.settings.autoSwitch) return;
+  if (state.screen === "settings") return;
+  if (Date.now() < state.manualSwitchUntil) return;
+  const target = getAutoSwitchTargetScreen(new Date());
+  if (target !== state.screen) showScreen(target, true);
+}
+
+// 9. 焼き付き防止（5分ごとに±2px微小移動）
+function applyBurnInOffset(x, y) {
+  const host = document.querySelector(".screen-host");
+  if (!host) return;
+  host.style.setProperty("--shift-x", `${x}px`);
+  host.style.setProperty("--shift-y", `${y}px`);
+}
+
+function updateBurnInStatus() {
+  const el = $("setBurnInStatus");
+  if (!el) return;
+  if (!state.settings.burnInPrevent) {
+    el.textContent = "OFF（表示位置は固定）。";
+  } else {
+    const [ox, oy] = BURN_IN_OFFSETS[state.burnInIdx] || [0, 0];
+    el.textContent = `ON（現在のシフト量: X=${ox}px / Y=${oy}px）。`;
+  }
+}
+
+function syncBurnIn() {
+  if (state.burnInTimerId !== null) {
+    clearInterval(state.burnInTimerId);
+    state.burnInTimerId = null;
+  }
+  if (!state.settings.burnInPrevent) {
+    state.burnInIdx = 0;
+    applyBurnInOffset(0, 0);
+    updateBurnInStatus();
+    return;
+  }
+  const [ix, iy] = BURN_IN_OFFSETS[state.burnInIdx] || [0, 0];
+  applyBurnInOffset(ix, iy);
+  state.burnInTimerId = setInterval(() => {
+    state.burnInIdx = (state.burnInIdx + 1) % BURN_IN_OFFSETS.length;
+    const [ox, oy] = BURN_IN_OFFSETS[state.burnInIdx];
+    applyBurnInOffset(ox, oy);
+    if (state.screen === "settings") updateBurnInStatus();
+  }, BURN_IN_INTERVAL_MS);
+  updateBurnInStatus();
+}
+
 /* ====== イベント登録 ====== */
 function bindEvents() {
   document.querySelectorAll(".nav-btn").forEach(btn => {
-    btn.addEventListener("click", () => showScreen(btn.dataset.screen));
+    btn.addEventListener("click", () => showScreen(btn.dataset.screen, false));
   });
+
+  $("navPrintBtn").addEventListener("click", () => window.print());
 
   $("navRefreshBtn").addEventListener("click", () => {
     fetchWeather(true);
@@ -4054,27 +5860,65 @@ function bindEvents() {
     renderActiveScreen();
   });
 
-  $("navFullScreenBtn").addEventListener("click", () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  });
+  $("navFullScreenBtn").addEventListener("click", toggleFullScreen);
+  $("setFullScreenBtn").addEventListener("click", toggleFullScreen);
+  document.addEventListener("fullscreenchange", updateFullScreenUi);
+  document.addEventListener("webkitfullscreenchange", updateFullScreenUi);
 
-  // キーボード操作（1〜7・左右矢印）
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.settings.wakeLock) syncWakeLock();
+  });
+  window.addEventListener("beforeunload", revokePhotoUrls);
+
+  // キーボード操作（1〜7・左右矢印・Esc全画面解除）
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && isFullScreen()) {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof fn === "function") {
+        try {
+          const res = fn.call(document);
+          if (res && typeof res.catch === "function") res.catch(() => {});
+        } catch {}
+      }
+      return;
+    }
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
     if (tag === "input" || tag === "select" || tag === "textarea") return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key >= "1" && e.key <= "7") {
-      showScreen(SCREEN_ORDER[Number(e.key) - 1]);
+      showScreen(SCREEN_ORDER[Number(e.key) - 1], false);
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       const idx = SCREEN_ORDER.indexOf(state.screen);
       const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + SCREEN_ORDER.length) % SCREEN_ORDER.length;
-      showScreen(SCREEN_ORDER[next]);
+      showScreen(SCREEN_ORDER[next], false);
     }
   });
+
+  // ホーム左ペイン切替・写真操作・PNG保存・印刷
+  $("homeModeStarBtn").addEventListener("click", () => {
+    state.settings.homeLeftMode = "starchart";
+    saveSettings();
+    updateHomeLeftPane();
+  });
+  $("homeModePhotoBtn").addEventListener("click", () => {
+    state.settings.homeLeftMode = "photo";
+    saveSettings();
+    updateHomeLeftPane();
+  });
+  $("homePhotoPrevBtn").addEventListener("click", () => stepPhoto(-1));
+  $("homePhotoNextBtn").addEventListener("click", () => stepPhoto(1));
+  $("homePhotoPauseBtn").addEventListener("click", () => {
+    state.photos.paused = !state.photos.paused;
+    restartPhotoTimer();
+    showCurrentPhoto();
+  });
+  $("homePhotoImg").addEventListener("click", () => {
+    if (state.photos.items.length > 1) stepPhoto(1);
+  });
+  $("homePngBtn").addEventListener("click", () => {
+    exportCanvasPng($("homeStarCanvas"), () => drawStarChart($("homeStarCanvas"), "sky", true));
+  });
+  $("homePrintBtn").addEventListener("click", () => window.print());
 
   // 時計画面クリック切替（ボタンなし・アプリ版仕様）
   $("screen-clock").addEventListener("click", () => {
@@ -4131,6 +5975,10 @@ function bindEvents() {
     renderStarChartScreen();
   });
   $("starRedrawBtn").addEventListener("click", renderStarChartScreen);
+  $("starPngBtn").addEventListener("click", () => {
+    exportCanvasPng($("skyStarCanvas"), () => drawStarChart($("skyStarCanvas"), state.starMode, false));
+  });
+  $("starPrintBtn").addEventListener("click", () => window.print());
 
   // 設定
   $("setPlace").addEventListener("change", e => {
@@ -4158,9 +6006,103 @@ function bindEvents() {
       $("setPlaceInfo").textContent = "現在地を取得できませんでした。地点一覧から選択してください。";
     });
   });
+  $("cpJmaSearch").addEventListener("focus", () => {
+    if (state.jmaCatalog.status === "idle") {
+      ensureJmaCatalogLoaded(false).then(() => {
+        if ($("cpJmaSearch").value.trim()) renderJmaSearchResults();
+      });
+    }
+  });
+  $("cpJmaSearch").addEventListener("input", () => {
+    if (state.jmaCatalog.data) {
+      renderJmaSearchResults();
+    } else if (state.jmaCatalog.status !== "loading") {
+      ensureJmaCatalogLoaded(false).then(() => renderJmaSearchResults());
+    }
+  });
+  $("cpCatalogRefreshBtn").addEventListener("click", () => {
+    const force = state.jmaCatalog.status !== "idle" || !!readJmaCatalogMeta();
+    ensureJmaCatalogLoaded(force).then(() => {
+      if ($("cpJmaSearch").value.trim()) renderJmaSearchResults();
+    });
+  });
+  $("cpJmaMunSelect").addEventListener("change", e => {
+    if (!state.formJma || !state.jmaCatalog.data) return;
+    const m = state.jmaCatalog.data.munsByCode.get(e.target.value);
+    if (!m) return;
+    state.formJma = { ...state.formJma, munCode: m.code, mun: m.name };
+    const selText = $("cpJmaSelectedText");
+    if (selText) {
+      selText.textContent = `選択中: ${state.formJma.areaLabel}（オフィス ${state.formJma.office} / 予報区 ${state.formJma.subarea} / 警報市区町村 ${state.formJma.mun} [${state.formJma.munCode}]）`;
+    }
+  });
+  $("cpJmaClearBtn").addEventListener("click", () => {
+    state.formJma = null;
+    renderFormJmaUi();
+    setMsg("cpMsg", "カタログ選択を解除しました。既存のオフィス選択を使用します。");
+  });
+  $("cpGeoFillBtn").addEventListener("click", fillCustomPlaceFromGeo);
+  $("cpSaveBtn").addEventListener("click", saveCustomPlaceFromForm);
+  $("cpCancelBtn").addEventListener("click", () => { resetCustomPlaceForm(); setMsg("cpMsg", ""); });
+
+  // 設定（ホーム表示・写真スライドショー）
+  $("setHomeLeftMode").addEventListener("change", e => {
+    state.settings.homeLeftMode = e.target.value === "photo" ? "photo" : "starchart";
+    saveSettings();
+    updatePhotoStatus();
+  });
+  $("setPhotoInterval").addEventListener("change", e => {
+    const v = Astro.clamp(Math.round(Number(e.target.value) || 30), 5, 3600);
+    state.settings.photoIntervalSec = v;
+    e.target.value = String(v);
+    saveSettings();
+    restartPhotoTimer();
+    updatePhotoStatus();
+  });
+  $("setPhotoFiles").addEventListener("change", e => {
+    loadPhotoFiles(e.target.files);
+    e.target.value = "";
+  });
+  $("setPhotoClearBtn").addEventListener("click", () => {
+    revokePhotoUrls();
+    updatePhotoStatus();
+    if (state.screen === "home") updateHomeLeftPane();
+  });
+
   $("setTheme").addEventListener("change", e => { state.settings.theme = e.target.value; saveSettings(); applyTheme(); renderActiveScreen(); });
+  $("setFont").addEventListener("change", e => {
+    state.settings.fontFamily = FONT_PRESETS[e.target.value] ? e.target.value : "default";
+    saveSettings();
+    applyFont();
+    renderActiveScreen();
+  });
   $("setRedMode").addEventListener("change", e => { state.settings.redMode = e.target.checked; saveSettings(); applyTheme(); renderActiveScreen(); });
   $("setClockSeconds").addEventListener("change", e => { state.settings.clockSeconds = e.target.checked; saveSettings(); });
+
+  $("setAutoSwitch").addEventListener("change", e => {
+    state.settings.autoSwitch = e.target.checked;
+    if (state.settings.autoSwitch) state.manualSwitchUntil = 0;
+    saveSettings();
+    updateAutoSwitchStatus();
+  });
+  $("setBurnIn").addEventListener("change", e => {
+    state.settings.burnInPrevent = e.target.checked;
+    saveSettings();
+    syncBurnIn();
+  });
+  $("setWakeLock").addEventListener("change", e => {
+    state.settings.wakeLock = e.target.checked;
+    saveSettings();
+    syncWakeLock();
+  });
+
+  $("setExportBtn").addEventListener("click", exportSettingsJson);
+  $("setImportBtn").addEventListener("click", () => $("setImportFile").click());
+  $("setImportFile").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    handleImportSettingsFile(file);
+  });
 
   const bindStarSet = (id, key) => {
     $(id).addEventListener("change", e => {
@@ -4187,6 +6129,9 @@ function bindEvents() {
 /* ====== 起動 ====== */
 function init() {
   applyTheme();
+  applyFont();
+  syncBurnIn();
+  syncWakeLock();
   bindEvents();
   const cachedTle = loadTleCache();
   if (cachedTle && cachedTle.text && cachedTle.fetchedAt) applyTleText(cachedTle.text, cachedTle.fetchedAt);
@@ -4200,7 +6145,8 @@ function init() {
     };
   }
   renderSettings();
-  showScreen("home");
+  const initialScreen = state.settings.autoSwitch ? getAutoSwitchTargetScreen(new Date()) : "home";
+  showScreen(initialScreen, true);
   fetchWeather(false);
   fetchTleIfNeeded();
 
@@ -4211,7 +6157,9 @@ function init() {
     }
   }, 1000);
   setInterval(() => {
+    checkAutoSwitch();
     if (state.screen === "home" || state.screen === "astro" || state.screen === "starchart") renderActiveScreen();
+    else if (state.screen === "settings" && state.settings.autoSwitch) updateAutoSwitchStatus();
   }, 60 * 1000);
   setInterval(() => fetchWeather(false), WX_REFRESH_MS);
   setInterval(fetchTleIfNeeded, TLE_REFRESH_MS);
