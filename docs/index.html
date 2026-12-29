@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AstroFrame Web版</title>
+<meta name="description" content="AstroFrame Web版。時計・月齢・日の出入り・天気をブラウザで表示します。Windows版・Mac版アプリへのリンク付き。">
+<style>
+:root{--bg:#0b1020;--fg:#e8ecf8;--sub:#9aa6c7;--accent:#7fb4ff;--card:#141b33;--line:#2a3560}
+@media (prefers-color-scheme: light){:root{--bg:#f4f6fc;--fg:#16203c;--sub:#5a6a8f;--accent:#1450b4;--card:#fff;--line:#c9d4ee}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:28px;margin:8px 0 4px}.sub{color:var(--sub);margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:14px;color:var(--sub);margin:0 0 8px;font-weight:600}
+#clock{font-size:56px;font-weight:700;letter-spacing:1px;line-height:1.1}
+.big{font-size:24px;font-weight:700}
+select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.links a{color:#fff;background:var(--accent);text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700}
+@media (prefers-color-scheme: light){.links a{color:#fff}}
+.links a.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+footer{color:var(--sub);font-size:13px;margin-top:28px;line-height:1.7}
+footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>AstroFrame Web版</h1>
+<p class="sub">時計・月齢・日の出入り・天気をブラウザで表示する簡易版です。星図・警報・SwitchBot・カレンダー連携など全機能はアプリ版をご利用ください。</p>
+
+<p>
+<label>地点
+<select id="place">
+<option value="34.165,135.505,160000,みさと天文台（紀美野町）" selected>みさと天文台（紀美野町）</option>
+<option value="34.230,135.192,300000,海南市">海南市</option>
+<option value="34.693,135.502,270000,大阪市">大阪市</option>
+<option value="35.689,139.692,130000,東京都">東京都</option>
+<option value="43.064,141.347,016000,札幌市">札幌市</option>
+<option value="33.590,130.402,400000,福岡市">福岡市</option>
+<option value="26.212,127.681,471000,那覇市">那覇市</option>
+</select></label>
+<button id="geo" type="button">現在地を使う</button>
+</p>
+
+<div class="grid">
+<section class="card"><h2>現在時刻</h2><div id="clock">--:--:--</div><div id="date" class="sub"></div></section>
+<section class="card"><h2>月</h2><div class="big" id="moon">-</div><div id="moonSub" class="sub"></div></section>
+<section class="card"><h2>太陽</h2><div class="big" id="sun">-</div><div id="sunSub" class="sub"></div></section>
+<section class="card"><h2>天気（気象庁）</h2><div class="big" id="wx">取得中…</div><div id="wxSub" class="sub"></div></section>
+</div>
+
+<section class="card" style="margin-top:12px">
+<h2>アプリ版 AstroFrame</h2>
+<p>星図・天文情報・警報・人工衛星・飛行機・SwitchBot・Googleカレンダー連携まで使えるアプリ版はこちらです。</p>
+<div class="links">
+<a href="https://apps.microsoft.com/detail/9nl695mw2m41">Microsoft Store（Windows版）</a>
+<a href="https://github.com/ehjivh/AstroFrame/releases/latest">GitHub Releases（Windows exe / Mac DMG）</a>
+<a class="secondary" href="https://github.com/ehjivh/AstroFrame">GitHub リポジトリ</a>
+<a class="secondary" href="https://github.com/ehjivh/Kindle-astroframe">Kindle版</a>
+</div>
+</section>
+
+<footer>
+天気データ出典：気象庁（<a href="https://www.jma.go.jp/">jma.go.jp</a>）。月齢・日の出入りは簡易計算による目安です。
+プライバシーポリシーは<a href="PRIVACY.html">こちら</a>。
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let lat=34.165,lon=135.505,area="160000",placeName="みさと天文台（紀美野町）";
+function pad(n){return String(n).padStart(2,"0")}
+function tick(){
+  const d=new Date();
+  $("clock").textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  $("date").textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}） ${placeName}`;
+  moon(d); sun(d);
+}
+function moon(d){
+  // 既知の新月 2000-01-06 18:14 UTC を基準とする簡易計算
+  const synodic=29.530588853;
+  const age=((d-Date.UTC(2000,0,6,18,14))/86400000)%synodic;
+  const a=age<0?age+synodic:age;
+  const illum=(1-Math.cos(2*Math.PI*a/synodic))/2*100;
+  const names=[[1.5,"新月"],[6,"三日月"],[8.5,"上弦の月"],[13,"上弦過ぎの月"],[16,"満月"],[21,"下弦過ぎの月"],[23.5,"下弦の月"],[28,"有明月"],[99,"新月"]];
+  const name=names.find(([lim])=>a<lim)[1];
+  $("moon").textContent=`月齢 ${a.toFixed(1)}　${name}`;
+  $("moonSub").textContent=`輝面比 約${illum.toFixed(0)}%`;
+}
+function sun(d){
+  // NOAA簡易式による日の出・日の入り（目安）
+  const rad=Math.PI/180;
+  const start=new Date(d.getFullYear(),0,0);
+  const doy=Math.floor((d-start)/86400000);
+  const gamma=2*Math.PI/365*(doy-1);
+  const eqtime=229.18*(0.000075+0.001868*Math.cos(gamma)-0.032077*Math.sin(gamma)-0.014615*Math.cos(2*gamma)-0.040849*Math.sin(2*gamma));
+  const decl=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.00148*Math.sin(3*gamma);
+  const latR=lat*rad;
+  const cosHa=(Math.cos(90.833*rad)/(Math.cos(latR)*Math.cos(decl)))-Math.tan(latR)*Math.tan(decl);
+  if(cosHa<-1||cosHa>1){$("sun").textContent="日の出入りなし";$("sunSub").textContent="";return}
+  const ha=Math.acos(cosHa)/rad;
+  const tz=-d.getTimezoneOffset();
+  const fmt=min=>{min=((min%1440)+1440)%1440;return `${pad(Math.floor(min/60))}:${pad(Math.floor(min%60))}`};
+  const sunrise=720-4*(lon+ha)-eqtime+tz;
+  const sunset=720-4*(lon-ha)-eqtime+tz;
+  $("sun").textContent=`日の出 ${fmt(sunrise)} / 日の入り ${fmt(sunset)}`;
+  $("sunSub").textContent="簡易計算による目安";
+}
+async function weather(){
+  $("wx").textContent="取得中…";$("wxSub").textContent="";
+  try{
+    const r=await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${area}.json`);
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    const ts=j[0].timeSeries;
+    const wx=ts[0].areas[0].weathers[0];
+    let temp="";
+    const t=ts.find(s=>s.areas[0].temps);
+    if(t)temp=`気温 ${t.areas[0].temps.join(" / ")}℃`;
+    $("wx").textContent=wx.replace(/\s+/g," ");
+    $("wxSub").textContent=`${j[0].publishingOffice} ${new Date(j[0].reportDatetime).toLocaleString("ja-JP")}発表 ${temp}`;
+  }catch(e){
+    $("wx").textContent="取得できませんでした";
+    $("wxSub").textContent="気象庁データへの接続に失敗しました。";
+  }
+}
+$("place").addEventListener("change",e=>{
+  const [la,lo,ar,name]=e.target.value.split(",");
+  lat=+la;lon=+lo;area=ar;placeName=name;tick();weather();
+});
+$("geo").addEventListener("click",()=>{
+  if(!navigator.geolocation){alert("このブラウザでは現在地を取得できません。");return}
+  navigator.geolocation.getCurrentPosition(p=>{
+    lat=p.coords.latitude;lon=p.coords.longitude;placeName="現在地";tick();
+    $("wxSub").textContent="現在地の天気は地点選択の予報区で表示しています。";
+  },()=>alert("現在地を取得できませんでした。"));
+});
+tick();weather();
+setInterval(tick,1000);
+setInterval(weather,15*60*1000);
+</script>
+</body>
+</html>
