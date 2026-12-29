@@ -1,145 +1,4208 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AstroFrame Web版</title>
-<meta name="description" content="AstroFrame Web版。時計・月齢・日の出入り・天気をブラウザで表示します。Windows版・Mac版アプリへのリンク付き。">
+<meta name="description" content="AstroFrame Web版。ホーム・カレンダー・時計・天文・天気・警報・星図をブラウザで表示します。Windows版・Mac版・Kindle版アプリへのリンク付き。">
 <style>
-:root{--bg:#0b1020;--fg:#e8ecf8;--sub:#9aa6c7;--accent:#7fb4ff;--card:#141b33;--line:#2a3560}
-@media (prefers-color-scheme: light){:root{--bg:#f4f6fc;--fg:#16203c;--sub:#5a6a8f;--accent:#1450b4;--card:#fff;--line:#c9d4ee}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
-main{max-width:880px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:28px;margin:8px 0 4px}.sub{color:var(--sub);margin:0 0 20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
-.card h2{font-size:14px;color:var(--sub);margin:0 0 8px;font-weight:600}
-#clock{font-size:56px;font-weight:700;letter-spacing:1px;line-height:1.1}
-.big{font-size:24px;font-weight:700}
-select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.links a{color:#fff;background:var(--accent);text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:700}
-@media (prefers-color-scheme: light){.links a{color:#fff}}
-.links a.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
-footer{color:var(--sub);font-size:13px;margin-top:28px;line-height:1.7}
-footer a{color:var(--accent)}
+:root,
+html[data-theme="dark"] {
+  --bg: #0D1117;
+  --surface: #161B22;
+  --fg: #EBF0F7;
+  --sub: #9BA5B4;
+  --line: #414C5C;
+  --faint: #647691;
+  --accent: #6EAFFF;
+  --stale-bg: #78350F;
+  --stale-fg: #FEF3C7;
+  --moon-lit: #F5ECC6;
+  --moon-dark: #1C222C;
+  --sun: #FAC348;
+  --planet: #FFD282;
+  --sat: #82E6BE;
+  --holiday: #F87171;
+  --saturday: #60A5FA;
+}
+
+html[data-theme="light"] {
+  --bg: #FFFFFF;
+  --surface: #F6F7F9;
+  --fg: #12161C;
+  --sub: #5A6470;
+  --line: #C6CDD6;
+  --faint: #8C96A4;
+  --accent: #1C5CBE;
+  --stale-bg: #FEF3C7;
+  --stale-fg: #78350F;
+  --moon-lit: #EEDC96;
+  --moon-dark: #2A303A;
+  --sun: #D98A16;
+  --planet: #B26614;
+  --sat: #108060;
+  --holiday: #C83030;
+  --saturday: #2462C6;
+}
+
+html[data-theme="red"] {
+  --bg: #0A0000;
+  --surface: #160303;
+  --fg: #EB483A;
+  --sub: #A82E26;
+  --line: #581412;
+  --faint: #78201C;
+  --accent: #FF604C;
+  --stale-bg: #3A0A08;
+  --stale-fg: #EB6050;
+  --moon-lit: #DC3E30;
+  --moon-dark: #1C0404;
+  --sun: #F05240;
+  --planet: #F55C4A;
+  --sat: #D24234;
+  --holiday: #FF6E5C;
+  --saturday: #C6382E;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+a {
+  color: var(--accent);
+}
+
+button, select, input[type="text"] {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 警報・注意報バナー（警戒レベル別配色・枠線なし・角丸なし・レベル表記なし） */
+.warn-banner {
+  border: none;
+  border-radius: 0;
+  padding: 8px 12px;
+  text-align: center;
+  font-weight: 700;
+  width: 100%;
+}
+
+.warn-main-text {
+  font-size: 15px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.warn-sub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.warn-sub-strip {
+  border: none;
+  border-radius: 0;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  word-break: break-word;
+}
+
+.stale-banner {
+  background: var(--stale-bg);
+  color: var(--stale-fg);
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+/* メイン画面領域 */
+.screen-host {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.screen {
+  display: none;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.screen.active {
+  display: block;
+}
+
+/* 罫線・共通 */
+.rule-2 {
+  height: 2px;
+  background: var(--line);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.rule-2-fg {
+  height: 2px;
+  background: var(--fg);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.rule-1 {
+  height: 1px;
+  background: var(--line);
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.btn-flat {
+  background: transparent;
+  border: none;
+  color: var(--sub);
+  padding: 6px 10px;
+  font-size: 15px;
+}
+
+.btn-flat:hover {
+  color: var(--fg);
+}
+
+.btn-outline {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--fg);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.btn-outline:hover {
+  border-color: var(--fg);
+}
+
+.kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.kv-label {
+  color: var(--sub);
+  flex-shrink: 0;
+}
+
+.kv-value {
+  color: var(--fg);
+  font-weight: 700;
+  text-align: right;
+  word-break: break-word;
+}
+
+/* 下部ナビゲーション（7タブ＋ユーティリティ） */
+#navBar {
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  padding: 0 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-btn {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  color: var(--sub);
+  min-height: 44px;
+  position: relative;
+}
+
+.nav-btn .nav-indicator {
+  height: 3px;
+  width: calc(100% - 14px);
+  max-width: 110px;
+  background: transparent;
+  margin-bottom: 8px;
+}
+
+.nav-btn .nav-label {
+  font-size: 15px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.nav-btn.active {
+  color: var(--fg);
+}
+
+.nav-btn.active .nav-indicator {
+  background: var(--fg);
+}
+
+.nav-btn.active .nav-label {
+  font-weight: 700;
+}
+
+.nav-utils {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+.nav-util-btn {
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--fg);
+  font-size: 16px;
+}
+
+.nav-util-btn:hover {
+  border-color: var(--fg);
+}
+
+/* 1. ホーム */
+#screen-home.active {
+  display: grid;
+  grid-template-columns: 62fr 38fr;
+  gap: 12px;
+  padding: 10px 18px 10px 12px;
+  overflow: hidden;
+}
+
+.home-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+.home-star-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+}
+
+.home-star-wrap canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.home-right {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 14px;
+  min-height: 0;
+}
+
+.home-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.home-divider {
+  width: calc(100% - 24px);
+  max-width: 380px;
+  margin: 6px auto 4px;
+}
+
+#homeClock {
+  font-size: clamp(46px, 5.8vw, 72px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+#homeDatePlace {
+  font-size: 17px;
+  color: var(--sub);
+}
+
+#homeMoonCanvas {
+  width: 84px;
+  height: 84px;
+  display: block;
+  margin: 0 auto;
+}
+
+#homeMoonPhase {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+#homeMoonTimes {
+  font-size: 14px;
+  color: var(--sub);
+}
+
+#homeSunTimes {
+  font-size: 16px;
+}
+
+#homeTwilight {
+  font-size: 14px;
+  color: var(--sub);
+}
+
+#homeWxSummary {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+#homeWxDetail {
+  font-size: 14px;
+  color: var(--sub);
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+#homeWxOldNote {
+  font-size: 12px;
+  color: var(--stale-fg);
+  background: var(--stale-bg);
+  padding: 4px 8px;
+}
+
+/* 2. カレンダー */
+#screen-calendar {
+  padding: 18px 32px 14px;
+}
+
+.cal-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+#calMonthPanel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 460px;
+}
+
+.cal-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cal-header-left {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.cal-header-center {
+  font-size: clamp(20px, 2.8vw, 28px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-header-right {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.cal-dow-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.cal-dow-sun { color: var(--holiday); }
+.cal-dow-sat { color: var(--saturday); }
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: minmax(64px, 1fr);
+  flex: 1;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.cal-cell {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  color: var(--fg);
+}
+
+.cal-cell:hover {
+  background: var(--surface);
+}
+
+.cal-day-num {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-cell.is-sun .cal-day-num,
+.cal-cell.is-hol .cal-day-num {
+  color: var(--holiday);
+}
+
+.cal-cell.is-hol .cal-day-num {
+  font-weight: 700;
+}
+
+.cal-cell.is-sat .cal-day-num {
+  color: var(--saturday);
+}
+
+.cal-cell.is-today .cal-day-num {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+  border-radius: 50%;
+}
+
+.cal-hol-name {
+  font-size: 11px;
+  color: var(--holiday);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-phase-name {
+  font-size: 11px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.cal-note {
+  font-size: 12px;
+  color: var(--faint);
+  text-align: center;
+  margin-top: 8px;
+}
+
+/* カレンダー詳細 */
+.cal-detail-grid {
+  display: grid;
+  grid-template-columns: 36fr 64fr;
+  gap: 32px;
+  margin-top: 16px;
+  align-items: start;
+}
+
+.cal-detail-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+#calDetailMoonCanvas {
+  width: 124px;
+  height: 124px;
+  display: block;
+  margin: 0 auto;
+}
+
+.cal-detail-best-time {
+  font-size: clamp(28px, 3.8vw, 40px);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-hourly-wrap {
+  margin: 6px 0;
+}
+
+.cal-hourly-bars {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+  height: 24px;
+}
+
+.cal-hourly-bar {
+  height: 100%;
+}
+
+.cal-hourly-labels {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  font-size: 11px;
+  color: var(--faint);
+  text-align: center;
+  margin-top: 3px;
+}
+
+.cal-detail-footer {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+
+/* 3. 時計 */
+#screen-clock.active {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  cursor: pointer;
+  user-select: text;
+}
+
+.clock-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+#clockDigital {
+  font-size: clamp(54px, 16vw, 152px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+#clockAnalogCanvas {
+  width: 100%;
+  height: 100%;
+  max-width: 620px;
+  max-height: 620px;
+  display: block;
+}
+
+.clock-footer {
+  text-align: center;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+#clockDateLine {
+  font-size: clamp(18px, 2.4vw, 26px);
+  color: var(--fg);
+}
+
+#clockSubLine {
+  font-size: clamp(15px, 2vw, 20px);
+  color: var(--sub);
+}
+
+.clock-hint {
+  font-size: 12px;
+  color: var(--faint);
+  margin-top: 2px;
+}
+
+/* 4. 天文 */
+#screen-astro {
+  padding: 18px 32px 18px;
+}
+
+.page-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-head-3 {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-title {
+  font-size: clamp(20px, 2.5vw, 26px);
+  font-weight: 700;
+  text-align: center;
+  margin: 0;
+}
+
+.astro-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  align-items: start;
+  margin-top: 4px;
+}
+
+.astro-moon-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+#astroMoonCanvas {
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+}
+
+.astro-planet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  margin-top: 4px;
+}
+
+.astro-planet-table th {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sub);
+  border-bottom: 2px solid var(--line);
+  padding: 4px 6px;
+  text-align: right;
+}
+
+.astro-planet-table th:first-child {
+  text-align: left;
+}
+
+.astro-planet-table td {
+  padding: 6px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.astro-planet-table td:first-child {
+  text-align: left;
+}
+
+.astro-planet-table tr.is-up td {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.astro-planet-table tr.is-down td {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+.astro-note {
+  font-size: 12px;
+  color: var(--faint);
+  line-height: 1.5;
+  margin-top: 6px;
+}
+
+.astro-iss-block {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+#astroIssText {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.meteor-section {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meteor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  font-size: 15px;
+}
+
+.season-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.season-btn {
+  background: transparent;
+  border: none;
+  color: var(--sub);
+  padding: 4px 8px;
+  font-size: 15px;
+}
+
+.season-btn.active {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.cheatsheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.cheatsheet-table th {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sub);
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cheatsheet-table td {
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.cheatsheet-table td:first-child {
+  font-weight: 700;
+}
+
+/* 5. 天気 */
+#screen-weather {
+  padding: 18px 32px 18px;
+}
+
+.wx-today-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.wx-day-block {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.wx-icon-canvas {
+  width: 76px;
+  height: 76px;
+  display: block;
+}
+
+.wx-day-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.wx-day-detail {
+  font-size: 14px;
+  color: var(--sub);
+  white-space: pre-line;
+  line-height: 1.55;
+}
+
+.wx-timeline-head {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sub);
+  margin-bottom: 8px;
+}
+
+.wx-timeline-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.wx-tl-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-tl-time {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.wx-tl-bar-host {
+  width: 18px;
+  height: 32px;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 2px solid var(--line);
+}
+
+.wx-tl-bar {
+  width: 100%;
+  background: var(--accent);
+}
+
+.wx-tl-bar.zero {
+  background: var(--line);
+}
+
+.wx-tl-pop {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.wx-tl-temp {
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.wx-weekly-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.wx-weekly-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(84px, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.wx-week-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-week-date {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wx-week-dow {
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.wx-week-icon {
+  width: 56px;
+  height: 48px;
+  display: block;
+}
+
+.wx-week-label {
+  font-size: 13px;
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+
+.wx-week-sub {
+  font-size: 14px;
+  color: var(--sub);
+}
+
+.wx-source {
+  font-size: 13px;
+  color: var(--sub);
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* 6. 星図 */
+#screen-starchart.active {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.star-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 14px;
+  flex-shrink: 0;
+}
+
+.star-mode-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.star-mode-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--sub);
+  padding: 4px 8px;
+  font-size: 15px;
+}
+
+.star-mode-btn.active {
+  color: var(--fg);
+  font-weight: 700;
+  border-bottom-color: var(--fg);
+}
+
+.star-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.chk-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.star-canvas-frame {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--line);
+  padding: 4px;
+  position: relative;
+}
+
+#skyStarCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.star-foot-note {
+  font-size: 12px;
+  color: var(--faint);
+  text-align: center;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+
+/* 7. 設定 */
+#screen-settings {
+  padding: 18px 28px 24px;
+}
+
+.settings-grid {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.settings-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-section:last-child {
+  border-bottom: none;
+}
+
+.settings-h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-row select {
+  padding: 7px 10px;
+  font-size: 14px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.settings-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  font-size: 14px;
+}
+
+.settings-note {
+  font-size: 12px;
+  color: var(--sub);
+  line-height: 1.55;
+  margin: 0;
+}
+
+.app-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.app-links a {
+  display: block;
+  padding: 9px 12px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.app-links a:hover {
+  border-color: var(--fg);
+}
+
+.app-links a.primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.credit-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.65;
+}
+
+/* レスポンシブ */
+@media (max-width: 860px) {
+  #screen-home.active {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 12px 14px 16px;
+    gap: 14px;
+  }
+
+  .home-right {
+    overflow: visible;
+    order: 1;
+    padding: 4px 4px;
+  }
+
+  .home-left {
+    order: 2;
+    flex: none;
+  }
+
+  .home-star-wrap {
+    flex: none;
+    height: min(90vw, 400px);
+  }
+
+  #screen-calendar,
+  #screen-astro,
+  #screen-weather,
+  #screen-settings {
+    padding: 14px 14px 18px;
+  }
+
+  .cal-detail-grid,
+  .astro-cols,
+  .wx-today-row,
+  .settings-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .meteor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-checks {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  #navBar {
+    padding: 0 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .nav-btn {
+    padding: 0 1px 4px;
+    min-height: 44px;
+  }
+
+  .nav-btn .nav-indicator {
+    width: calc(100% - 6px);
+    margin-bottom: 6px;
+  }
+
+  .nav-btn .nav-label {
+    font-size: 11px;
+  }
+
+  .nav-utils {
+    margin-left: 2px;
+  }
+
+  .nav-util-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+
+  #navFullScreenBtn {
+    display: none;
+  }
+
+  .cal-grid {
+    grid-auto-rows: minmax(52px, 1fr);
+  }
+
+  .cal-day-num {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .cal-hol-name,
+  .cal-phase-name {
+    font-size: 9px;
+  }
+
+  .cal-header-center {
+    font-size: 19px;
+  }
+
+  .btn-flat {
+    padding: 4px 6px;
+    font-size: 13px;
+  }
+
+  .wx-day-block {
+    grid-template-columns: 60px 1fr;
+  }
+
+  .wx-icon-canvas {
+    width: 58px;
+    height: 58px;
+  }
+
+  .page-head-3 {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .season-tabs {
+    justify-content: center;
+  }
+
+  .cheatsheet-table {
+    font-size: 13px;
+  }
+
+  .cheatsheet-table th,
+  .cheatsheet-table td {
+    padding: 6px 4px;
+  }
+}
 </style>
 </head>
 <body>
-<main>
-<h1>AstroFrame Web版</h1>
-<p class="sub">時計・月齢・日の出入り・天気をブラウザで表示する簡易版です。星図・警報・SwitchBot・カレンダー連携など全機能はアプリ版をご利用ください。</p>
+<div class="screen-host">
+  <!-- 1. ホーム -->
+  <section id="screen-home" class="screen active" aria-label="ホーム">
+    <div class="home-left">
+      <div class="home-star-wrap">
+        <canvas id="homeStarCanvas" aria-label="今の空の星図"></canvas>
+      </div>
+    </div>
+    <div class="home-right">
+      <div class="home-stack">
+        <div id="homeWarnBanner" class="warn-banner hidden" role="alert">
+          <div id="homeWarnText" class="warn-main-text"></div>
+          <div id="homeWarnSub" class="warn-sub-list hidden"></div>
+        </div>
 
-<p>
-<label>地点
-<select id="place">
-<option value="34.165,135.505,160000,みさと天文台（紀美野町）" selected>みさと天文台（紀美野町）</option>
-<option value="34.230,135.192,300000,海南市">海南市</option>
-<option value="34.693,135.502,270000,大阪市">大阪市</option>
-<option value="35.689,139.692,130000,東京都">東京都</option>
-<option value="43.064,141.347,016000,札幌市">札幌市</option>
-<option value="33.590,130.402,400000,福岡市">福岡市</option>
-<option value="26.212,127.681,471000,那覇市">那覇市</option>
-</select></label>
-<button id="geo" type="button">現在地を使う</button>
-</p>
+        <div id="homeClock">--:--</div>
+        <div id="homeDatePlace"></div>
 
-<div class="grid">
-<section class="card"><h2>現在時刻</h2><div id="clock">--:--:--</div><div id="date" class="sub"></div></section>
-<section class="card"><h2>月</h2><div class="big" id="moon">-</div><div id="moonSub" class="sub"></div></section>
-<section class="card"><h2>太陽</h2><div class="big" id="sun">-</div><div id="sunSub" class="sub"></div></section>
-<section class="card"><h2>天気（気象庁）</h2><div class="big" id="wx">取得中…</div><div id="wxSub" class="sub"></div></section>
+        <div class="rule-2 home-divider"></div>
+
+        <div>
+          <canvas id="homeMoonCanvas" width="84" height="84" aria-label="月相"></canvas>
+          <div id="homeMoonPhase"></div>
+          <div id="homeMoonTimes"></div>
+        </div>
+
+        <div class="rule-2 home-divider"></div>
+
+        <div>
+          <div id="homeSunTimes"></div>
+          <div id="homeTwilight"></div>
+        </div>
+
+        <div class="rule-1 home-divider"></div>
+
+        <div>
+          <div id="homeWxSummary">天気データ取得中…</div>
+          <div id="homeWxDetail"></div>
+          <div id="homeWxOldNote" class="hidden"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. カレンダー -->
+  <section id="screen-calendar" class="screen" aria-label="カレンダー">
+    <div class="cal-shell">
+      <div id="calMonthPanel">
+        <div class="cal-header">
+          <div class="cal-header-left">
+            <button id="calPrevMonth" class="btn-flat" type="button" aria-label="前の月">◀</button>
+          </div>
+          <div id="calMonthTitle" class="cal-header-center"></div>
+          <div class="cal-header-right">
+            <button id="calTodayBtn" class="btn-flat" type="button">今日</button>
+            <button id="calNextMonth" class="btn-flat" type="button" aria-label="次の月">▶</button>
+          </div>
+        </div>
+        <div class="cal-dow-row" aria-hidden="true">
+          <div class="cal-dow-sun">日</div>
+          <div>月</div>
+          <div>火</div>
+          <div>水</div>
+          <div>木</div>
+          <div>金</div>
+          <div class="cal-dow-sat">土</div>
+        </div>
+        <div class="rule-2-fg"></div>
+        <div id="calDaysGrid" class="cal-grid"></div>
+        <div class="cal-note">日付をタップすると月齢・日の出入り等の詳細を開きます。</div>
+      </div>
+
+      <div id="calDetailPanel" class="hidden">
+        <div class="cal-header">
+          <div class="cal-header-left">
+            <button id="calBackBtn" class="btn-flat" type="button">◀ カレンダー</button>
+          </div>
+          <div id="calDetailTitle" class="cal-header-center"></div>
+          <div class="cal-header-right">
+            <button id="calPrevDay" class="btn-flat" type="button">◀ 前日</button>
+            <button id="calNextDay" class="btn-flat" type="button">翌日 ▶</button>
+          </div>
+        </div>
+        <div class="rule-2-fg"></div>
+
+        <div class="cal-detail-grid">
+          <div class="cal-detail-col">
+            <canvas id="calDetailMoonCanvas" width="124" height="124" aria-label="月相"></canvas>
+            <div id="calDetailMoonAge" style="font-size:20px;font-weight:700;text-align:center"></div>
+            <div id="calDetailMoonIllum" style="font-size:15px;color:var(--sub);text-align:center"></div>
+            <div id="calDetailLeftRows" style="display:flex;flex-direction:column;gap:8px;margin-top:6px"></div>
+          </div>
+
+          <div class="cal-detail-col">
+            <div style="font-size:15px;color:var(--sub);text-align:center">おすすめ観望時間</div>
+            <div id="calDetailBestTime" class="cal-detail-best-time"></div>
+            <div id="calDetailBestReason" style="font-size:15px;color:var(--sub);text-align:center"></div>
+            <div class="cal-hourly-wrap">
+              <div id="calHourlyBars" class="cal-hourly-bars"></div>
+              <div id="calHourlyLabels" class="cal-hourly-labels"></div>
+            </div>
+            <div id="calDetailRightRows" style="display:flex;flex-direction:column;gap:8px;margin-top:4px"></div>
+            <div style="text-align:center;margin-top:6px">
+              <div style="font-size:15px;font-weight:600;color:var(--sub)">20:00に見える惑星（近似）</div>
+              <div id="calDetailPlanets" style="font-size:15px;margin-top:4px"></div>
+            </div>
+            <div id="calDetailShowers" class="hidden" style="font-size:15px;font-weight:600;text-align:center;margin-top:6px"></div>
+          </div>
+        </div>
+
+        <div class="cal-detail-footer">
+          <div class="rule-1"></div>
+          <div id="calDetailWeather" style="font-size:16px;font-weight:700;margin-top:4px"></div>
+          <div style="font-size:12px;color:var(--faint)">おすすめ観望時間に天気は考慮しておりません。月齢・出入り・惑星は簡易計算による近似値です。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. 時計 -->
+  <section id="screen-clock" class="screen" aria-label="時計">
+    <div class="clock-stage">
+      <div id="clockDigital">--:--:--</div>
+      <canvas id="clockAnalogCanvas" class="hidden" aria-label="アナログ時計"></canvas>
+    </div>
+    <div class="clock-footer">
+      <div id="clockDateLine"></div>
+      <div id="clockSubLine"></div>
+      <div class="clock-hint">画面クリックでデジタル／アナログ切替</div>
+    </div>
+  </section>
+
+  <!-- 4. 天文 -->
+  <section id="screen-astro" class="screen" aria-label="天文">
+    <div id="astroPage1" class="page-shell">
+      <div class="page-head">
+        <h1 id="astroTitle" class="page-title"></h1>
+        <button id="astroToCheatBtn" class="btn-flat" type="button" style="font-weight:700;color:var(--fg)">天体情報 ›</button>
+      </div>
+      <div class="rule-2-fg"></div>
+
+      <div class="astro-cols">
+        <div>
+          <div class="astro-moon-head">
+            <canvas id="astroMoonCanvas" width="80" height="80" aria-label="月相"></canvas>
+            <div>
+              <div id="astroMoonAge" style="font-size:24px;font-weight:700"></div>
+              <div id="astroMoonDetail" style="font-size:16px;color:var(--sub)"></div>
+            </div>
+          </div>
+          <div id="astroLeftRows" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+
+        <div>
+          <div style="font-size:20px;font-weight:700">惑星（現在・近似）</div>
+          <table class="astro-planet-table">
+            <thead>
+              <tr><th>惑星</th><th>明るさ</th><th>高度</th><th>方角</th></tr>
+            </thead>
+            <tbody id="astroPlanetRows"></tbody>
+          </table>
+          <div class="astro-note">高度が負の惑星は地平線下。太陽・月・惑星の位置は簡易計算（Meeus低精度式・JPL近似ケプラー要素）による近似値です。</div>
+
+          <div class="astro-iss-block">
+            <div id="astroIssText">ISS 軌道要素（TLE）未取得</div>
+            <div id="astroIssNote" class="astro-note">Kepler＋J2永年項による近似計算（SGP4ではない）のため、数分〜数度ずれることがあります。</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="astroMeteorSection" class="meteor-section hidden">
+        <div class="rule-2"></div>
+        <div style="font-size:20px;font-weight:700">主な流星群</div>
+        <div id="astroMeteorGrid" class="meteor-grid"></div>
+      </div>
+    </div>
+
+    <div id="astroPage2" class="page-shell hidden">
+      <div class="page-head-3">
+        <button id="astroBackBtn" class="btn-flat" type="button" style="font-weight:700;color:var(--fg)">‹ 天文情報</button>
+        <h1 id="astroSeasonTitle" class="page-title"></h1>
+        <div class="season-tabs" id="astroSeasonTabs">
+          <button type="button" class="season-btn" data-season="spring">春</button>
+          <button type="button" class="season-btn" data-season="summer">夏</button>
+          <button type="button" class="season-btn" data-season="autumn">秋</button>
+          <button type="button" class="season-btn" data-season="winter">冬</button>
+        </div>
+      </div>
+      <div class="rule-2-fg"></div>
+      <div style="overflow-x:auto">
+        <table class="cheatsheet-table">
+          <thead>
+            <tr><th>天体</th><th>種類</th><th>距離（光年）</th><th>備考</th></tr>
+          </thead>
+          <tbody id="astroCheatRows"></tbody>
+        </table>
+      </div>
+      <div class="astro-note">出典：公開カタログの概算値（デネブ・ベテルギウス・ガーネットスターおよび銀河の距離には大きな不確かさがあります）。</div>
+    </div>
+  </section>
+
+  <!-- 5. 天気 -->
+  <section id="screen-weather" class="screen" aria-label="天気">
+    <div class="page-shell">
+      <h1 id="wxHeader" class="page-title">天気</h1>
+      <div class="rule-2-fg"></div>
+
+      <div id="wxStaleBanner" class="stale-banner hidden"></div>
+
+      <div id="wxWarnBanner" class="warn-banner hidden" role="alert">
+        <div id="wxWarnText" class="warn-main-text"></div>
+        <div id="wxWarnSub" class="warn-sub-list hidden"></div>
+      </div>
+
+      <div class="wx-today-row">
+        <div class="wx-day-block" id="wxTodayPane">
+          <canvas id="wxTodayIcon" class="wx-icon-canvas" width="76" height="76" aria-hidden="true"></canvas>
+          <div>
+            <div class="wx-day-title">今日</div>
+            <div id="wxTodayDetail" class="wx-day-detail">取得中…</div>
+          </div>
+        </div>
+        <div id="wxTimelinePane" class="hidden">
+          <div class="wx-timeline-head">今日の時系列（降水確率・気温）</div>
+          <div id="wxTimelineGrid" class="wx-timeline-grid"></div>
+        </div>
+      </div>
+
+      <div class="rule-1"></div>
+
+      <div class="wx-day-block">
+        <canvas id="wxTomorrowIcon" class="wx-icon-canvas" width="76" height="76" aria-hidden="true"></canvas>
+        <div>
+          <div class="wx-day-title">明日</div>
+          <div id="wxTomorrowDetail" class="wx-day-detail">—</div>
+        </div>
+      </div>
+
+      <div class="rule-2"></div>
+      <div id="wxWeeklyHeader" style="font-size:19px;font-weight:700">週間予報</div>
+      <div class="wx-weekly-scroll">
+        <div id="wxWeeklyGrid" class="wx-weekly-grid"></div>
+      </div>
+      <div id="wxWeeklyEmpty" class="hidden" style="font-size:14px;color:var(--sub)">週間予報データがありません。</div>
+
+      <div id="wxSource" class="wx-source">
+        出典：<a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>（未取得）
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 星図 -->
+  <section id="screen-starchart" class="screen" aria-label="星図">
+    <div class="star-toolbar">
+      <div class="star-mode-tabs">
+        <button type="button" class="star-mode-btn active" data-mode="sky">今の空</button>
+        <button type="button" class="star-mode-btn" data-mode="ecliptic">黄道図</button>
+        <button type="button" class="star-mode-btn" data-mode="solar">太陽系</button>
+      </div>
+      <div class="star-controls">
+        <label class="chk-label"><input type="checkbox" id="starCtlLabels"> 文字</label>
+        <label class="chk-label"><input type="checkbox" id="starCtlLines"> 星座線</label>
+        <label class="chk-label"><input type="checkbox" id="starCtlSats"> 人工衛星</label>
+        <button type="button" id="starRedrawBtn" class="btn-outline">再描画</button>
+      </div>
+    </div>
+    <div class="star-canvas-frame">
+      <canvas id="skyStarCanvas" aria-label="星図"></canvas>
+    </div>
+    <div id="starFootNote" class="star-foot-note"></div>
+  </section>
+
+  <!-- 7. 設定 -->
+  <section id="screen-settings" class="screen" aria-label="設定">
+    <div class="settings-grid">
+      <div class="settings-col">
+        <div class="settings-section">
+          <h2 class="settings-h2">地点</h2>
+          <div class="settings-row">
+            <select id="setPlace" aria-label="観測地点"></select>
+            <button id="setGeoBtn" type="button" class="btn-outline">現在地を使う</button>
+          </div>
+          <p id="setPlaceInfo" class="settings-note"></p>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">表示テーマ・時計</h2>
+          <div class="settings-row">
+            <label for="setTheme" style="font-size:14px">テーマ</label>
+            <select id="setTheme">
+              <option value="dark">ダーク（既定）</option>
+              <option value="light">ライト</option>
+            </select>
+          </div>
+          <label class="chk-label" style="font-size:14px">
+            <input type="checkbox" id="setRedMode"> 赤色表示モード（暗順応用）
+          </label>
+          <p class="settings-note">※警報・注意報バナーは安全情報として警戒レベル別配色をそのまま維持します。</p>
+          <label class="chk-label" style="font-size:14px">
+            <input type="checkbox" id="setClockSeconds"> 時計に秒を表示する（デジタルの秒・アナログの秒針）
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">星図の表示設定（ホームと星図の両方へ反映）</h2>
+          <div class="settings-checks">
+            <label class="chk-label"><input type="checkbox" id="setStarLabels"> 文字（星座名・恒星名・惑星名・衛星名）</label>
+            <label class="chk-label"><input type="checkbox" id="setStarLines"> 星座線（日本式・藤井結び）</label>
+            <label class="chk-label"><input type="checkbox" id="setStarPlanets"> 惑星の表示（簡易計算）</label>
+            <label class="chk-label"><input type="checkbox" id="setStarSatellites"> 人工衛星（CelesTrak・近似）</label>
+            <label class="chk-label"><input type="checkbox" id="setStarIss"> ISS 通過経路（近似）</label>
+            <label class="chk-label"><input type="checkbox" id="setStarEcliptic"> 黄道線</label>
+            <label class="chk-label"><input type="checkbox" id="setStarGrid"> グリッド（高度円・方位線）</label>
+          </div>
+          <p id="setTleStatus" class="settings-note"></p>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">Web版の制限事項</h2>
+          <p class="settings-note">
+            認証情報を使う機能（SwitchBot温湿度計・Googleカレンダー連携）は、ブラウザに認証情報を置かないためWeb版では提供していません。
+            また、飛行機レイヤーはデータ元（adsb.fi）がブラウザからの直接取得（CORS）を許可していないためWeb版では非対応です。全機能はアプリ版をご利用ください。
+          </p>
+        </div>
+      </div>
+
+      <div class="settings-col">
+        <div class="settings-section">
+          <h2 class="settings-h2">アプリ版 AstroFrame</h2>
+          <p class="settings-note">飛行機・SwitchBot・Googleカレンダー連携・写真スライドショー・カスタム地点など全機能を使えるアプリ版はこちらです。</p>
+          <div class="app-links">
+            <a class="primary" href="https://apps.microsoft.com/detail/9nl695mw2m41">Microsoft Store（Windows版）</a>
+            <a class="primary" href="https://github.com/ehjivh/AstroFrame/releases/latest">GitHub Releases（Windows exe / Mac DMG）</a>
+            <a href="https://github.com/ehjivh/AstroFrame">GitHub リポジトリ</a>
+            <a href="https://github.com/ehjivh/Kindle-astroframe">Kindle版</a>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h2 class="settings-h2">出典・ライセンス・プライバシー</h2>
+          <ul class="credit-list">
+            <li>天気・警報データ：<a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>（公共データ利用規約（第1.0版））</li>
+            <li>人工衛星・ISS軌道要素：<a href="https://celestrak.org/" target="_blank" rel="noopener noreferrer">CelesTrak</a>（取得間隔120分以上。軌道伝播はKepler＋J2永年項による近似計算であり、SGP4ではありません）</li>
+            <li>星図・星座線データ：<a href="https://github.com/ehjivh/Astro_Commons" target="_blank" rel="noopener noreferrer">Astro Commons</a>（CC BY 4.0、日本式星座線・藤井結び）および <a href="https://github.com/astronexus/HYG-Database" target="_blank" rel="noopener noreferrer">HYG Database v4.1</a>（CC BY-SA 4.0）</li>
+            <li>流星群データ：<a href="https://www.nao.ac.jp/astro/basic/major-meteor-shower.html" target="_blank" rel="noopener noreferrer">国立天文台「主な流星群」</a>（IMOデータ）</li>
+            <li>天文計算：Meeus低精度式・JPL近似ケプラー要素に基づく簡易計算（観望支援の目安）</li>
+            <li>設定・取得キャッシュはお使いのブラウザの localStorage にのみ保存されます。</li>
+          </ul>
+          <p class="settings-note">プライバシーポリシーは<a href="PRIVACY.html">こちら</a>。</p>
+        </div>
+      </div>
+    </div>
+  </section>
 </div>
 
-<section class="card" style="margin-top:12px">
-<h2>アプリ版 AstroFrame</h2>
-<p>星図・天文情報・警報・人工衛星・飛行機・SwitchBot・Googleカレンダー連携まで使えるアプリ版はこちらです。</p>
-<div class="links">
-<a href="https://apps.microsoft.com/detail/9nl695mw2m41">Microsoft Store（Windows版）</a>
-<a href="https://github.com/ehjivh/AstroFrame/releases/latest">GitHub Releases（Windows exe / Mac DMG）</a>
-<a class="secondary" href="https://github.com/ehjivh/AstroFrame">GitHub リポジトリ</a>
-<a class="secondary" href="https://github.com/ehjivh/Kindle-astroframe">Kindle版</a>
-</div>
-</section>
+<!-- 下部7タブ -->
+<nav id="navBar" aria-label="画面切替">
+  <div class="nav-tabs">
+    <button type="button" class="nav-btn active" data-screen="home"><span class="nav-indicator"></span><span class="nav-label">ホーム</span></button>
+    <button type="button" class="nav-btn" data-screen="calendar"><span class="nav-indicator"></span><span class="nav-label">カレンダー</span></button>
+    <button type="button" class="nav-btn" data-screen="clock"><span class="nav-indicator"></span><span class="nav-label">時計</span></button>
+    <button type="button" class="nav-btn" data-screen="astro"><span class="nav-indicator"></span><span class="nav-label">天文</span></button>
+    <button type="button" class="nav-btn" data-screen="weather"><span class="nav-indicator"></span><span class="nav-label">天気</span></button>
+    <button type="button" class="nav-btn" data-screen="starchart"><span class="nav-indicator"></span><span class="nav-label">星図</span></button>
+    <button type="button" class="nav-btn" data-screen="settings"><span class="nav-indicator"></span><span class="nav-label">設定</span></button>
+  </div>
+  <div class="nav-utils">
+    <button id="navRefreshBtn" type="button" class="nav-util-btn" title="更新" aria-label="更新">↻</button>
+    <button id="navFullScreenBtn" type="button" class="nav-util-btn" title="全画面" aria-label="全画面">⛶</button>
+  </div>
+</nav>
 
-<footer>
-天気データ出典：気象庁（<a href="https://www.jma.go.jp/">jma.go.jp</a>）。月齢・日の出入りは簡易計算による目安です。
-プライバシーポリシーは<a href="PRIVACY.html">こちら</a>。
-</footer>
-</main>
 <script>
 "use strict";
-const $=id=>document.getElementById(id);
-let lat=34.165,lon=135.505,area="160000",placeName="みさと天文台（紀美野町）";
-function pad(n){return String(n).padStart(2,"0")}
-function tick(){
-  const d=new Date();
-  $("clock").textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-  $("date").textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${"日月火水木金土"[d.getDay()]}） ${placeName}`;
-  moon(d); sun(d);
+
+/* ====== 埋め込み星図データ（Astro Commons CC BY 4.0 / HYG Database v4.1 CC BY-SA 4.0） ====== */
+const STAR_DATA = {"s":[[2.1,29.09,2.07],[2.29,59.15,2.28],[2.35,-45.75,3.88],[2.93,-35.13,5.24],[3.31,15.18,2.83],[4.27,38.68,4.61],[4.86,-8.82,3.56],[5.01,-64.88,4.23],[6.41,-77.26,2.82],[6.57,-42.31,2.4],[7.89,-62.96,4.36],[9.22,33.72,4.34],[9.83,30.86,3.27],[10.13,56.54,2.24],[10.9,-17.99,2.04],[11.83,24.27,4.08],[12.17,7.59,4.44],[12.45,41.08,4.53],[14.18,60.72,2.15],[14.19,38.5,3.86],[14.65,-29.36,4.3],[15.74,7.89,4.27],[16.52,-46.72,3.32],[17.1,-55.25,3.94],[17.15,-10.18,3.46],[17.38,47.24,4.26],[17.43,35.62,2.07],[17.86,21.03,4.66],[17.92,30.09,4.51],[18.44,24.58,4.67],[18.44,7.58,6.44],[19.87,27.26,4.74],[21.01,-8.18,3.6],[21.45,60.24,2.66],[22.09,-43.32,3.41],[22.55,6.14,4.84],[22.81,-49.07,3.93],[22.87,15.35,3.62],[24.2,41.41,4.1],[24.43,-57.24,0.45],[24.5,48.63,3.59],[25.36,5.49,4.45],[25.54,-32.33,5.25],[25.92,50.69,4.01],[26.02,-15.94,3.49],[26.35,9.16,4.26],[27.4,-10.69,4.66],[27.87,-10.33,3.74],[28.27,29.58,3.42],[28.38,19.29,3.88],[28.41,-46.3,4.39],[28.6,63.67,3.35],[28.66,20.81,2.64],[28.99,-51.61,3.69],[29.69,-61.57,2.86],[30.0,-21.08,3.99],[30.51,2.76,3.82],[30.97,42.33,2.1],[31.79,23.46,2.01],[32.39,34.99,3.0],[33.23,-30.72,5.27],[34.13,-51.51,3.56],[34.33,33.85,4.03],[34.84,-2.98,6.47],[36.75,-47.7,4.24],[37.04,8.46,4.3],[37.95,89.26,1.97],[39.35,-52.54,5.3],[39.87,0.33,4.08],[40.16,-54.55,5.21],[40.17,-39.86,4.11],[40.64,-50.8,5.4],[40.83,3.24,3.47],[41.03,-13.86,4.24],[41.05,49.23,4.1],[41.23,10.11,4.27],[41.27,-18.57,4.47],[42.27,-32.41,4.45],[42.65,38.32,4.22],[42.67,55.9,3.77],[42.76,-21.0,4.76],[43.56,52.76,3.93],[44.11,-8.9,3.89],[44.57,-40.3,2.88],[44.7,-64.07,4.98],[44.93,8.91,4.71],[45.57,4.09,2.54],[45.6,-23.62,4.08],[45.9,-59.74,5.12],[46.2,53.51,2.91],[46.29,38.84,3.32],[47.04,40.96,2.09],[47.37,44.86,3.79],[47.91,19.73,4.35],[48.02,-28.99,3.8],[48.96,-8.82,4.8],[49.88,-21.76,3.7],[49.97,-43.07,4.26],[50.36,43.33,4.96],[51.08,49.86,1.79],[51.2,9.03,3.61],[51.79,9.73,3.73],[52.27,59.94,4.21],[52.72,12.94,4.14],[53.24,-9.46,3.72],[53.45,-21.63,4.26],[54.12,48.19,4.32],[54.22,0.4,4.29],[55.56,-31.94,4.99],[55.71,-37.31,4.59],[55.73,47.79,3.01],[55.81,-9.77,3.52],[56.05,-64.81,3.84],[56.08,32.29,3.84],[56.3,42.58,3.77],[56.71,-23.25,4.22],[56.81,-74.24,3.26],[56.87,24.11,2.85],[57.36,-36.2,4.17],[57.59,71.33,4.59],[58.53,31.88,2.84],[59.46,40.01,2.9],[59.51,-13.51,2.97],[59.69,-61.4,4.56],[59.74,35.79,3.98],[60.17,12.49,3.41],[60.22,-62.16,4.48],[60.79,5.99,3.91],[61.17,22.08,4.36],[61.65,50.35,4.25],[62.17,47.71,3.96],[62.97,-6.84,4.04],[63.5,-42.29,3.85],[63.61,-62.47,3.33],[63.72,48.41,4.12],[63.88,8.89,4.27],[64.01,-51.49,4.26],[64.12,-59.3,4.44],[64.47,-33.8,3.55],[64.95,15.63,3.65],[65.73,17.54,3.77],[66.01,-34.02,3.97],[66.34,22.29,4.21],[66.37,17.93,4.3],[67.14,15.96,3.84],[67.15,19.18,3.53],[67.71,-44.95,5.07],[68.38,-29.77,4.49],[68.5,-55.05,3.3],[68.89,-30.56,3.81],[68.91,10.16,4.25],[68.98,16.51,0.87],[69.08,-3.35,3.93],[69.54,12.51,4.27],[70.14,-41.86,4.44],[70.51,-37.14,5.04],[70.56,22.96,4.27],[71.38,-3.25,4.01],[72.46,6.96,3.19],[72.65,8.9,4.35],[72.8,5.61,3.68],[73.22,-5.45,4.36],[73.51,66.34,4.26],[73.56,2.44,3.71],[73.8,-74.94,5.47],[74.09,13.51,4.06],[74.25,33.17,2.69],[74.32,53.75,4.43],[75.49,43.82,3.03],[75.62,41.08,3.69],[75.68,-71.31,5.3],[75.7,-49.15,5.37],[75.85,60.44,4.03],[76.24,-49.58,5.05],[76.37,-22.37,3.19],[76.63,41.23,3.18],[76.96,-5.09,2.78],[78.07,-11.87,4.45],[78.23,-16.21,3.29],[78.31,-12.94,4.36],[78.63,-8.2,0.18],[79.17,46.0,0.08],[79.89,-13.18,4.29],[81.28,6.35,1.64],[81.57,28.61,1.65],[82.06,-20.76,2.81],[82.8,-35.47,3.86],[82.97,-76.34,5.18],[83.0,-0.3,2.25],[83.18,-17.82,2.58],[83.41,-62.49,3.76],[83.78,9.93,3.39],[84.05,-1.2,1.69],[84.41,21.14,2.97],[84.91,-34.07,2.65],[85.19,-1.94,1.74],[86.12,-22.45,3.59],[86.19,-65.74,4.34],[86.74,-14.82,3.55],[86.82,-51.07,3.85],[86.94,-9.67,2.07],[87.46,-56.17,4.5],[87.74,-35.77,3.12],[87.83,-20.88,3.76],[88.6,20.28,4.39],[88.79,7.41,0.45],[89.1,-14.17,3.71],[89.38,-35.28,4.36],[89.79,-42.82,3.96],[89.88,44.95,1.9],[89.93,37.21,2.65],[90.6,9.65,4.12],[91.03,23.26,4.16],[91.89,14.77,4.42],[92.56,-74.75,5.08],[92.98,14.21,4.45],[93.71,-6.27,3.99],[93.72,22.51,3.31],[94.14,-35.14,4.37],[94.71,69.32,4.76],[94.91,59.01,4.44],[95.08,-30.06,3.02],[95.53,-33.44,3.85],[95.67,-17.96,1.98],[95.74,22.51,2.87],[95.94,4.6,6.72],[95.99,-52.7,-0.62],[97.04,-32.58,4.47],[97.2,-7.03,3.76],[98.23,7.33,4.47],[99.17,-19.26,3.95],[99.43,16.4,1.93],[99.44,-43.2,3.17],[100.98,25.13,3.06],[101.29,-16.71,-1.44],[101.32,12.9,3.35],[101.97,2.41,4.48],[102.05,-61.94,3.24],[102.46,-32.51,3.5],[102.48,-50.61,2.94],[103.2,33.96,3.6],[103.53,-24.18,3.89],[103.55,-12.04,4.08],[104.03,-17.05,4.36],[104.66,-28.97,1.5],[105.43,-27.93,3.49],[105.76,-23.83,3.02],[105.94,-15.63,4.11],[106.03,20.57,4.01],[107.1,-26.39,1.83],[107.19,-70.5,3.78],[107.78,30.25,4.41],[107.97,-0.49,4.15],[108.14,-46.76,4.49],[108.7,-26.77,4.01],[109.21,-67.96,3.97],[109.29,-37.1,2.71],[109.52,16.54,3.58],[110.03,21.98,3.5],[111.02,-29.3,2.45],[111.68,49.21,4.61],[111.79,8.29,2.89],[112.31,-43.3,3.25],[113.65,31.89,1.58],[114.83,5.23,0.4],[115.31,-9.55,3.94],[115.45,-72.61,3.93],[116.33,28.03,1.16],[117.32,-24.86,3.34],[119.19,-52.98,3.46],[120.9,-40.0,2.21],[121.89,-24.3,2.83],[121.98,-68.62,4.35],[122.38,-47.34,1.75],[124.13,9.19,3.53],[124.63,-76.92,4.05],[125.16,-77.48,4.34],[125.63,-59.51,1.86],[125.71,43.19,4.25],[126.43,-66.14,3.77],[127.57,60.72,3.35],[127.9,18.09,5.33],[128.18,20.44,5.33],[129.41,5.7,4.14],[129.69,3.34,4.45],[130.03,-35.31,3.97],[130.81,3.4,4.3],[130.82,21.47,4.66],[130.9,-33.19,3.68],[131.17,18.15,3.94],[131.18,-54.71,1.93],[131.67,28.76,4.03],[131.69,6.42,3.38],[132.63,-27.71,4.02],[133.85,5.95,3.11],[134.62,11.86,4.26],[134.8,48.04,3.12],[135.16,41.78,3.96],[135.61,-66.4,4.0],[135.64,67.63,4.74],[135.91,47.16,3.57],[136.63,38.45,4.56],[137.0,-43.43,2.23],[138.3,-69.72,1.67],[138.59,2.32,3.89],[139.27,-59.28,2.21],[139.71,36.8,3.82],[140.26,34.39,3.14],[140.53,-55.01,2.47],[141.9,-8.66,1.99],[142.31,-35.95,4.51],[142.68,-40.47,3.6],[142.88,63.06,3.65],[142.93,22.97,4.32],[143.22,51.68,3.17],[143.56,36.4,4.54],[144.96,-1.14,3.9],[145.29,9.89,3.52],[146.46,23.77,2.97],[146.78,-65.07,2.92],[147.75,59.04,3.78],[147.87,-14.85,4.11],[148.03,54.06,4.55],[148.13,-8.11,5.07],[148.19,26.01,3.88],[149.22,-54.57,3.52],[149.72,-35.89,5.23],[151.28,-13.06,4.6],[151.83,16.76,3.48],[151.86,35.24,4.49],[151.98,10.0,4.39],[151.98,-0.37,4.48],[152.09,11.97,1.36],[152.65,-12.35,3.61],[153.43,-70.04,3.29],[153.68,-42.12,3.85],[154.17,23.42,3.43],[154.27,-61.33,3.39],[154.27,42.91,3.45],[154.99,19.84,2.01],[155.58,41.5,3.06],[156.52,-16.84,3.83],[156.79,-31.07,4.28],[156.97,36.71,4.2],[157.57,-0.64,5.08],[158.01,-61.69,3.3],[158.2,9.31,3.84],[158.24,-47.0,5.02],[158.87,-78.61,4.11],[159.33,-48.23,3.84],[160.74,-64.39,2.74],[161.45,-80.54,4.45],[161.69,-49.42,2.69],[162.41,-16.19,3.11],[163.33,34.22,3.79],[164.18,-37.14,4.6],[164.94,-18.3,4.08],[165.46,56.38,2.34],[165.93,61.75,1.81],[166.33,-27.29,4.92],[167.42,44.5,3.0],[167.91,-22.83,4.46],[168.53,20.52,2.56],[168.56,15.43,3.33],[169.62,33.09,3.49],[169.84,-14.78,3.56],[170.25,-54.49,3.9],[170.28,6.03,4.05],[170.98,10.53,4.0],[171.15,-10.86,4.81],[171.22,-17.68,4.06],[171.98,2.86,4.95],[172.85,69.33,3.82],[173.25,-31.86,3.54],[173.95,-63.02,3.11],[174.17,-9.8,4.7],[174.24,-0.82,4.3],[176.19,-18.35,4.71],[176.4,-66.73,3.63],[176.46,6.53,4.04],[176.51,47.78,3.69],[177.27,14.57,2.14],[177.67,1.76,3.59],[178.23,-33.91,4.29],[178.46,53.69,2.41],[179.0,-17.15,5.17],[181.3,8.73,4.12],[182.09,-50.72,2.58],[182.1,-24.73,4.02],[182.53,-22.62,3.02],[183.79,-58.75,2.79],[183.86,57.03,3.32],[183.95,-17.54,2.58],[184.39,-67.96,4.06],[184.59,-79.31,4.24],[184.98,-0.67,3.89],[186.65,-63.1,0.77],[186.73,28.27,4.35],[187.01,-50.23,3.91],[187.47,-16.52,2.94],[187.79,-57.11,1.59],[188.12,-72.13,3.84],[188.37,69.79,3.85],[188.44,41.36,4.24],[188.6,-23.4,2.65],[189.3,-69.14,2.69],[190.38,-48.96,2.2],[190.42,-1.45,2.74],[190.47,10.24,4.88],[191.57,-68.11,3.04],[191.93,-59.69,1.25],[192.31,83.41,5.38],[193.28,-48.94,4.33],[193.36,-40.18,4.25],[193.51,55.96,1.76],[193.9,3.4,3.39],[194.0,38.31,5.61],[195.54,10.96,2.85],[195.57,-71.55,3.61],[197.49,-5.54,4.38],[197.5,17.53,4.32],[197.97,27.88,4.23],[199.73,-23.17,2.99],[200.15,-36.71,2.75],[200.98,54.93,2.23],[201.3,-11.16,0.98],[202.76,-39.41,3.9],[203.67,-0.6,3.38],[204.97,-53.47,2.29],[206.89,49.31,1.85],[207.37,15.8,4.05],[207.38,-41.69,3.41],[207.4,-42.47,3.47],[208.67,18.4,2.68],[208.89,-47.29,2.55],[209.57,-42.1,3.83],[209.67,-44.8,3.87],[210.41,1.54,4.23],[210.43,-45.6,4.34],[210.96,-60.37,0.61],[211.1,64.38,3.67],[211.51,-41.18,4.36],[211.59,-26.68,3.25],[211.67,-36.37,2.06],[213.22,-10.27,4.18],[213.92,19.19,-0.05],[214.0,-6.0,4.07],[214.1,46.09,4.18],[214.85,-46.06,3.55],[215.76,-39.51,4.41],[216.3,51.85,4.04],[216.73,-83.67,4.31],[217.96,30.37,3.57],[218.02,38.31,3.04],[218.88,-42.16,2.33],[219.47,-49.43,4.05],[219.92,-60.84,-0.01],[220.18,16.42,4.49],[220.29,13.73,3.78],[220.48,-47.39,2.3],[220.49,-37.79,4.01],[220.63,-64.97,3.18],[220.76,-5.66,3.87],[220.91,-35.17,4.06],[221.25,27.07,2.35],[221.56,1.89,3.73],[221.97,-79.04,3.83],[222.57,-27.96,4.42],[222.68,74.16,2.07],[222.72,-16.04,2.75],[224.63,-43.13,2.68],[224.79,-42.1,3.13],[225.49,40.39,3.49],[226.02,-25.28,3.25],[228.06,-19.79,4.54],[228.07,-52.1,3.41],[228.88,33.32,3.46],[229.25,-9.38,2.61],[229.38,-58.8,4.07],[229.46,-30.15,4.35],[229.73,-68.68,2.87],[230.18,71.83,3.0],[230.34,-40.65,3.22],[230.45,-36.26,3.57],[230.67,-44.69,3.37],[230.84,-59.32,4.48],[231.12,37.38,4.31],[231.23,58.97,3.29],[231.96,29.11,3.66],[233.23,31.36,4.14],[233.67,26.71,2.22],[233.7,10.54,3.8],[233.79,-41.17,2.8],[233.88,-14.79,3.91],[235.69,26.3,3.81],[236.01,77.79,4.29],[236.02,-15.67,5.41],[236.07,6.43,2.63],[236.55,15.42,3.65],[237.19,18.14,4.09],[237.4,26.07,4.59],[237.41,-3.43,3.54],[237.57,2.2,5.21],[237.7,4.48,3.71],[237.74,-33.63,3.97],[238.46,-16.73,4.13],[238.79,-63.43,2.83],[239.11,15.66,3.85],[239.22,-29.21,3.87],[239.4,26.88,4.14],[239.71,-26.11,2.89],[240.03,-38.4,3.42],[240.08,-22.62,2.29],[240.36,29.85,4.98],[240.47,58.56,4.01],[240.8,-49.23,4.65],[241.36,-19.81,2.56],[241.36,-19.8,4.9],[241.62,-45.17,4.73],[241.65,-36.8,4.22],[242.02,17.05,5.0],[242.19,44.93,4.23],[243.37,-54.63,4.95],[243.59,-3.69,2.73],[244.25,-50.07,4.97],[244.38,75.75,4.95],[244.58,-4.69,3.23],[244.94,46.31,3.91],[244.96,-50.16,4.01],[245.09,-78.7,4.68],[245.3,-25.59,2.9],[245.48,19.15,3.74],[246.0,61.51,2.73],[246.35,14.03,4.57],[246.8,-47.55,4.46],[247.35,-26.43,1.06],[247.56,21.49,2.78],[247.73,1.98,3.82],[247.78,-16.61,4.29],[248.03,-21.47,4.45],[248.36,-78.9,3.86],[248.53,42.44,4.2],[248.97,-28.22,2.82],[249.29,-10.57,2.54],[250.32,31.6,2.81],[250.72,38.92,3.48],[250.77,-77.52,4.23],[251.49,82.04,4.21],[252.17,-69.03,1.91],[252.45,-59.04,3.77],[252.54,-34.29,2.29],[252.97,-38.05,3.0],[253.5,-42.36,4.7],[254.42,9.38,3.19],[254.66,-55.99,3.12],[254.9,-53.16,4.06],[255.07,30.93,3.92],[257.2,65.71,3.17],[257.59,-15.73,2.43],[258.04,-43.24,3.32],[258.66,14.39,2.78],[258.76,24.84,3.12],[258.76,36.81,3.16],[260.21,-12.85,4.32],[260.5,-25.0,3.27],[260.92,37.15,4.15],[261.32,-55.53,2.84],[261.35,-56.38,3.31],[262.61,52.3,2.79],[262.68,26.11,4.41],[262.77,-60.68,3.6],[262.96,-49.88,2.84],[263.05,86.59,4.35],[263.07,55.17,4.86],[263.4,-37.1,1.62],[263.73,12.56,2.08],[264.33,-43.0,1.86],[264.4,-15.4,3.54],[264.46,-8.12,4.58],[264.87,46.01,3.82],[265.35,-12.88,4.24],[265.62,-39.03,2.39],[265.87,4.57,2.76],[266.43,-64.72,3.61],[266.62,27.72,3.42],[266.9,-40.13,2.99],[266.97,2.71,3.75],[267.46,-37.04,3.19],[268.38,56.87,3.73],[269.06,37.25,3.86],[269.15,51.49,2.24],[269.44,29.25,3.7],[269.76,-9.77,3.32],[271.45,-30.42,2.98],[271.66,-50.09,3.65],[271.89,28.76,3.84],[271.96,26.1,5.79],[272.19,20.81,4.37],[272.81,-45.95,4.52],[273.44,-21.06,3.84],[274.41,-36.76,3.1],[275.19,71.34,4.22],[275.25,-29.83,2.72],[275.33,-2.9,3.23],[275.81,-61.49,4.35],[276.04,-34.38,1.79],[276.74,-45.97,3.49],[276.99,-25.42,2.82],[277.21,-49.07,4.1],[277.3,-14.57,4.67],[278.8,-8.24,3.85],[279.23,38.78,0.03],[280.76,-71.43,4.01],[280.95,-38.32,5.11],[281.19,37.61,4.34],[281.41,-26.99,3.17],[281.79,-4.75,4.22],[282.52,33.36,3.52],[283.05,-62.19,4.22],[283.43,36.97,5.58],[283.82,-26.3,2.05],[284.05,4.2,4.62],[284.43,-21.11,3.52],[284.68,-37.11,4.83],[284.74,32.69,3.25],[284.91,15.07,4.02],[285.65,-29.88,2.6],[285.78,-42.09,4.74],[286.17,-21.74,3.76],[286.35,13.86,2.99],[286.56,-4.88,3.43],[286.6,-37.06,4.23],[286.74,-27.67,3.32],[287.09,-40.5,4.57],[287.37,-37.9,4.11],[287.44,-21.02,2.88],[287.51,-39.34,4.1],[288.14,67.66,3.07],[288.89,73.36,4.45],[289.28,53.37,3.8],[290.42,-17.85,3.92],[290.66,-44.46,3.96],[290.71,-54.42,5.03],[290.97,-40.62,3.96],[291.37,3.11,3.36],[292.18,24.67,4.44],[292.43,51.73,3.76],[292.68,27.96,3.05],[293.52,7.38,4.45],[294.11,50.22,4.49],[295.02,18.01,4.39],[295.26,17.48,4.39],[296.24,45.13,2.86],[296.56,10.61,2.72],[296.85,18.53,3.68],[297.04,70.27,3.84],[297.64,32.91,7.91],[297.69,8.87,0.76],[298.37,24.08,4.57],[298.82,-41.87,4.12],[298.83,6.41,3.71],[298.96,-26.3,4.7],[299.06,11.42,5.28],[299.08,35.08,3.89],[299.69,19.49,3.51],[299.93,-35.28,4.37],[299.96,-34.7,5.3],[300.15,-72.91,3.97],[301.85,-52.88,4.93],[302.17,-66.18,3.55],[302.83,-0.82,3.24],[303.57,15.2,4.94],[304.41,-12.51,4.3],[305.25,-14.78,3.05],[305.56,40.26,2.23],[306.41,-56.73,1.94],[306.83,-18.21,5.08],[307.4,62.99,4.21],[308.3,11.3,4.03],[309.39,14.6,3.64],[309.39,-47.29,3.11],[309.91,15.91,3.77],[310.36,45.28,1.25],[310.49,-66.76,5.14],[310.86,15.07,4.43],[311.24,-66.2,3.42],[311.32,61.84,3.41],[311.52,-25.27,4.13],[311.55,33.97,2.48],[311.66,16.12,5.15],[311.92,-9.5,3.78],[312.12,-43.99,5.11],[312.49,-33.78,4.89],[312.96,-26.92,4.12],[313.03,27.1,4.56],[313.7,-58.45,3.67],[315.32,-32.26,4.67],[316.49,-17.23,4.08],[316.78,-25.01,4.49],[317.59,10.13,4.7],[318.23,30.23,3.21],[318.62,10.01,4.47],[318.96,5.25,3.92],[319.48,-32.17,4.71],[319.64,62.59,2.45],[319.97,-53.45,4.39],[320.19,-40.81,4.8],[320.56,-16.83,4.28],[320.72,6.81,5.16],[321.61,-65.37,4.21],[321.67,-22.41,3.77],[322.16,70.56,3.23],[322.89,-5.57,2.9],[324.27,-19.47,4.51],[325.02,-16.66,3.69],[325.37,-77.39,3.73],[326.05,9.88,2.38],[326.16,25.64,4.14],[326.24,-33.03,4.35],[326.76,-16.13,2.85],[328.48,-37.36,3.0],[329.48,-54.99,4.4],[330.83,-56.79,4.69],[331.45,-0.32,2.95],[331.53,-39.54,4.47],[331.61,-13.87,4.29],[331.75,25.35,3.77],[332.06,-46.96,1.73],[332.1,-32.99,4.5],[332.5,33.18,4.28],[332.55,6.2,3.52],[332.66,-11.56,5.43],[332.71,58.2,3.39],[333.47,39.71,4.5],[333.58,-27.77,5.45],[333.76,57.04,4.18],[333.99,37.75,4.14],[334.21,-7.78,4.17],[334.63,-60.26,2.87],[335.26,46.54,4.55],[335.41,-1.39,3.86],[335.89,52.23,4.42],[336.13,49.48,4.55],[336.32,1.38,4.8],[336.83,-64.97,4.51],[337.21,-0.02,3.65],[337.29,58.42,4.07],[337.32,-43.5,3.97],[337.38,47.71,4.34],[337.62,43.12,4.52],[337.82,50.28,3.76],[337.88,-32.35,4.29],[338.84,-0.12,4.04],[340.16,-27.04,4.18],[340.37,10.83,3.41],[340.67,-46.88,2.07],[340.75,30.22,2.93],[341.52,-81.38,4.13],[341.63,23.57,3.97],[341.67,12.17,4.2],[342.14,-51.32,3.49],[342.42,66.2,3.5],[342.5,24.6,3.51],[343.13,-32.88,4.46],[343.15,-7.58,3.73],[343.66,-15.82,3.27],[343.99,-32.54,4.2],[344.41,-29.62,1.17],[345.22,-52.75,4.11],[345.48,42.33,3.62],[345.94,28.08,2.44],[346.19,15.21,2.49],[346.67,-23.74,4.48],[346.72,-43.52,4.28],[347.36,-21.17,3.68],[347.59,-45.25,3.88],[348.58,-6.05,4.22],[349.29,3.28,3.7],[349.36,-58.24,3.99],[349.71,-32.53,4.41],[351.51,-20.64,4.38],[351.73,1.26,4.95],[351.99,6.38,4.27],[353.24,-37.82,4.38],[354.39,46.46,3.81],[354.53,43.27,4.29],[354.84,77.63,3.21],[354.95,-14.22,4.97],[354.99,5.63,4.13],[355.1,44.33,4.15],[355.51,1.78,4.49],[357.23,-28.13,4.59],[359.83,6.86,4.03],[359.98,-65.58,4.49]],"l":[["Aql",671,662],["Aql",662,653],["Aql",653,629],["Aql",629,625],["Aql",653,657],["Aql",657,660],["Aql",660,670],["Aql",657,648],["Aql",648,644],["Aql",644,630],["And",769,785],["And",785,5],["And",5,11],["And",11,0],["And",0,12],["And",12,26],["And",26,38],["And",38,57],["And",785,789],["And",789,784],["And",12,15],["And",26,19],["And",19,17],["And",17,25],["And",25,40],["Scl",20,791],["Scl",791,779],["Scl",779,783],["Scl",783,3],["Scl",3,42],["Scl",42,20],["Ara",571,555],["Ara",555,554],["Ara",554,549],["Ara",549,570],["Ara",570,567],["Ara",567,566],["Ara",566,594],["Ara",594,571],["Lib",505,496],["Lib",496,493],["Lib",493,477],["Lib",477,469],["Lib",469,473],["Lib",493,474],["Lib",474,469],["Cet",65,72],["Cet",72,86],["Cet",86,85],["Cet",85,75],["Cet",75,65],["Cet",65,68],["Cet",68,63],["Cet",63,47],["Cet",47,32],["Cet",32,24],["Cet",24,14],["Cet",14,6],["Cet",63,73],["Cet",47,46],["Cet",46,44],["Cet",44,55],["Ari",58,52],["Ari",52,49],["Ari",49,93],["Sct",616,610],["Sct",610,609],["Pyx",270,285],["Pyx",285,288],["Pyx",288,293],["Boo",453,472],["Boo",472,476],["Boo",476,464],["Boo",464,445],["Boo",445,457],["Boo",457,458],["Boo",430,433],["Boo",433,445],["Boo",445,452],["Boo",452,453],["Boo",453,447],["Boo",447,450],["Boo",476,486],["Cae",146,154],["Cae",154,155],["Cae",155,146],["Cha",275,348],["Cha",348,394],["Cha",394,351],["Cha",351,276],["Cha",276,275],["Cnc",291,287],["Cnc",287,289],["Cnc",289,295],["Cnc",289,281],["Cnc",281,274],["Cnc",287,282],["Cnc",282,281],["Cap",672,673],["Cap",673,676],["Cap",676,687],["Cap",687,693],["Cap",693,698],["Cap",698,710],["Cap",710,713],["Cap",713,714],["Cap",714,707],["Cap",707,697],["Cap",697,673],["Cap",714,719],["Car",226,269],["Car",269,277],["Car",277,305],["Car",305,337],["Car",337,345],["Car",345,350],["Car",350,334],["Car",334,303],["Car",303,226],["Car",303,319],["Car",319,305],["Cas",51,33],["Cas",33,18],["Cas",18,13],["Cas",13,1],["Cen",449,443],["Cen",443,463],["Cen",463,460],["Cen",460,449],["Cen",449,441],["Cen",441,435],["Cen",431,432],["Cen",432,436],["Cen",436,438],["Cen",438,434],["Cen",434,412],["Cen",412,406],["Cen",406,398],["Cen",398,387],["Cen",387,366],["Cen",366,374],["Cen",434,428],["Cen",471,454],["Cen",454,435],["Cen",435,431],["Cen",431,426],["Cen",426,423],["Cen",423,413],["Cen",439,428],["Cen",428,456],["Cep",677,686],["Cep",686,704],["Cep",704,711],["Cep",711,786],["Cep",786,761],["Cep",761,732],["Cep",732,704],["Cep",732,735],["Cep",735,746],["Com",420,421],["Com",421,397],["CVn",416,403],["Aur",184,210],["Aur",210,209],["Aur",209,181],["Aur",181,166],["Aur",166,184],["Aur",181,168],["Aur",168,175],["Aur",168,169],["Col",186,194],["Col",194,202],["Col",202,207],["Col",207,218],["Col",218,222],["Col",202,208],["Cir",485,461],["Cir",461,478],["Crt",385,377],["Crt",377,370],["Crt",370,361],["Crt",361,356],["Crt",356,365],["Crt",365,369],["Crt",369,375],["Crt",375,385],["CrA",613,623],["CrA",623,631],["CrA",631,634],["CrA",634,636],["CrA",636,633],["CrA",633,627],["CrB",489,488],["CrB",488,490],["CrB",490,494],["CrB",494,500],["CrB",500,509],["CrB",509,513],["Crv",388,389],["Crv",389,392],["Crv",392,399],["Crv",399,404],["Crv",404,389],["Cru",396,400],["Cru",410,390],["Cyg",639,646],["Cyg",646,649],["Cyg",649,652],["Cyg",652,674],["Cyg",674,688],["Cyg",688,700],["Cyg",682,674],["Cyg",674,663],["Cyg",663,656],["Cyg",656,647],["Del",678,679],["Del",679,684],["Del",684,689],["Del",689,681],["Del",681,679],["Dor",136,148],["Dor",148,190],["Dor",190,197],["Dra",573,568],["Dra",568,590],["Dra",590,588],["Dra",588,573],["Dra",588,637],["Dra",637,655],["Dra",655,638],["Dra",638,601],["Dra",601,557],["Dra",557,532],["Dra",532,514],["Dra",514,487],["Dra",487,440],["Dra",440,402],["Dra",402,372],["Nor",528,524],["Nor",524,515],["Nor",515,518],["Nor",518,534],["Nor",534,528],["Nor",528,522],["Nor",522,528],["Eri",176,161],["Eri",161,157],["Eri",157,152],["Eri",152,131],["Eri",131,122],["Eri",122,111],["Eri",111,104],["Eri",104,95],["Eri",95,82],["Eri",82,76],["Eri",76,80],["Eri",80,87],["Eri",87,96],["Eri",96,105],["Eri",105,115],["Eri",115,147],["Eri",147,149],["Eri",149,141],["Eri",141,138],["Eri",138,118],["Eri",118,109],["Eri",109,97],["Eri",97,83],["Eri",83,70],["Eri",70,64],["Eri",64,61],["Eri",61,53],["Eri",53,39],["Sge",664,654],["Sge",654,651],["Sge",654,650],["For",108,94],["For",94,77],["For",77,60],["Gem",212,217],["Gem",217,224],["Gem",224,233],["Gem",233,251],["Gem",251,263],["Gem",263,267],["Gem",267,258],["Gem",258,248],["Gem",248,231],["Gem",231,235],["Gem",251,240],["Gem",258,257],["Cam",167,172],["Cam",172,162],["Cam",162,119],["Cam",119,102],["Cam",162,219],["Cam",219,411],["Cam",219,119],["CMa",247,234],["CMa",234,242],["CMa",242,247],["CMa",247,243],["CMa",243,230],["CMa",230,223],["CMa",243,246],["CMa",246,249],["CMa",249,254],["CMa",254,259],["CMa",230,241],["CMa",241,244],["CMa",244,238],["CMa",238,227],["CMa",249,245],["CMa",245,244],["CMa",244,221],["UMa",429,424],["UMa",424,414],["UMa",414,391],["UMa",391,384],["UMa",384,357],["UMa",357,358],["UMa",358,391],["UMa",358,312],["UMa",312,280],["UMa",280,299],["UMa",299,312],["UMa",312,320],["UMa",320,322],["UMa",322,314],["UMa",314,300],["UMa",300,296],["UMa",322,380],["UMa",380,360],["UMa",360,340],["UMa",340,338],["UMa",384,380],["UMa",380,364],["Gru",720,724],["Gru",724,747],["Gru",747,755],["Gru",755,760],["Gru",760,768],["Gru",727,755],["Gru",755,775],["Gru",775,773],["Her",521,527],["Her",527,541],["Her",541,545],["Her",545,544],["Her",544,536],["Her",536,531],["Her",531,520],["Her",520,533],["Her",536,560],["Her",560,561],["Her",561,556],["Her",556,562],["Her",579,589],["Her",589,565],["Her",565,562],["Her",562,545],["Her",561,569],["Her",569,584],["Her",584,591],["Her",591,595],["Her",595,596],["Her",596,597],["Hor",132,71],["Hor",71,67],["Hor",67,69],["Hor",69,88],["Hor",88,84],["Hya",467,442],["Hya",442,422],["Hya",422,383],["Hya",383,373],["Hya",373,359],["Hya",359,353],["Hya",353,341],["Hya",341,333],["Hya",333,327],["Hya",327,321],["Hya",321,309],["Hya",309,316],["Hya",316,304],["Hya",304,294],["Hya",294,286],["Hya",286,284],["Hya",294,292],["Hya",292,283],["Hya",294,283],["Hyi",116,8],["Hyi",8,54],["Hyi",54,116],["Ind",680,705],["Ind",705,721],["Ind",721,722],["Ind",705,695],["Lac",736,733],["Lac",733,749],["Lac",749,739],["Lac",739,748],["Lac",748,742],["Lac",742,750],["Lac",750,741],["Mon",265,252],["Mon",252,236],["Mon",236,225],["Mon",225,229],["Mon",228,225],["Mon",225,216],["Lep",182,178],["Lep",178,189],["Lep",189,198],["Lep",198,206],["Lep",189,185],["Lep",185,174],["Lep",198,203],["Lep",203,196],["Lep",177,179],["Lep",179,178],["Lep",189,203],["Leo",313,318],["Leo",318,324],["Leo",324,336],["Leo",336,339],["Leo",339,328],["Leo",328,332],["Leo",332,346],["Leo",346,330],["Leo",330,317],["Leo",328,362],["Leo",362,381],["Leo",381,363],["Leo",363,332],["Leo",363,368],["Leo",368,367],["Leo",367,371],["Leo",371,376],["Lup",511,504],["Lup",504,519],["Lup",519,511],["Lup",511,492],["Lup",492,484],["Lup",484,475],["Lup",475,459],["Lup",459,470],["Lup",470,482],["Lup",482,483],["Lup",483,479],["Lup",492,482],["Lup",475,455],["Lup",455,448],["Lyn",307,306],["Lyn",306,301],["Lyn",301,297],["Lyn",297,278],["Lyn",278,260],["Lyn",260,220],["Lyr",611,614],["Lyr",614,617],["Lyr",617,624],["Lyr",624,619],["Lyr",619,614],["Ant",355,342],["Ant",342,326],["Ant",326,310],["Mic",691,706],["Mic",706,703],["Mic",703,696],["Mic",696,692],["Mus",401,405],["Mus",405,393],["Mus",393,378],["Mus",418,409],["Mus",409,405],["Oct",451,715],["Oct",715,757],["Oct",757,451],["Aps",466,540],["Aps",540,546],["Aps",546,529],["Oph",564,558],["Oph",558,543],["Oph",543,526],["Oph",526,537],["Oph",537,553],["Oph",553,575],["Oph",575,582],["Oph",582,586],["Oph",586,578],["Oph",578,563],["Oph",563,558],["Oph",543,538],["Oph",538,539],["Ori",204,213],["Ori",213,215],["Ori",215,211],["Ori",211,205],["Ori",205,195],["Ori",195,200],["Ori",200,180],["Ori",180,188],["Ori",188,183],["Ori",183,191],["Ori",191,205],["Ori",183,165],["Ori",165,159],["Ori",159,158],["Ori",158,160],["Ori",160,163],["Ori",195,192],["Ori",192,188],["Pav",675,685],["Pav",685,683],["Pav",683,667],["Pav",667,612],["Pav",612,583],["Pav",583,604],["Pav",604,618],["Pav",618,669],["Pav",669,685],["Pav",685,709],["Pav",669,667],["Peg",729,756],["Peg",756,770],["Peg",770,0],["Peg",0,4],["Peg",4,771],["Peg",771,759],["Peg",759,754],["Peg",754,730],["Peg",730,716],["Peg",771,770],["Peg",770,762],["Peg",762,758],["Peg",758,726],["Peg",726,717],["Pic",237,201],["Pic",201,199],["Pic",199,173],["Pic",173,171],["Per",129,134],["Per",134,130],["Per",130,110],["Per",110,106],["Per",106,99],["Per",99,89],["Per",89,79],["Per",79,43],["Per",89,81],["Per",81,74],["Per",74,91],["Per",91,90],["Per",90,78],["Per",74,92],["Per",92,98],["Per",98,114],["Per",114,121],["Per",121,124],["Per",124,120],["Per",120,113],["Equ",701,702],["Equ",702,699],["Equ",702,708],["CMi",264,261],["LMi",354,343],["LMi",343,329],["LMi",329,315],["Vul",694,658],["Vul",658,645],["UMi",66,572],["UMi",572,547],["UMi",547,495],["UMi",495,525],["UMi",525,481],["UMi",481,468],["Phe",23,22],["Phe",22,34],["Phe",34,50],["Phe",50,36],["Phe",36,22],["Phe",22,9],["Phe",9,2],["Psc",28,31],["Psc",31,29],["Psc",29,27],["Psc",27,37],["Psc",37,45],["Psc",45,56],["Psc",56,41],["Psc",41,35],["Psc",35,30],["Psc",30,21],["Psc",21,16],["Psc",16,792],["Psc",792,788],["Psc",788,782],["Psc",782,777],["Psc",777,781],["Psc",781,790],["Psc",790,792],["PsA",767,753],["PsA",753,734],["PsA",734,718],["PsA",718,728],["PsA",728,751],["PsA",751,763],["PsA",763,766],["PsA",766,767],["Vol",298,279],["Vol",279,272],["Vol",272,266],["Vol",266,250],["Vol",250,255],["Vol",255,279],["Pup",270,271],["Pup",271,268],["Pup",268,256],["Pup",256,232],["Pup",232,226],["Pup",226,239],["Pup",239,253],["Pup",253,262],["Pup",262,270],["Pup",273,270],["Pup",270,256],["Pup",256,262],["Pup",232,239],["Ret",112,133],["Ret",133,137],["Ret",137,126],["Ret",126,123],["Ret",123,112],["Sgr",641,643],["Sgr",643,626],["Sgr",626,632],["Sgr",632,620],["Sgr",620,615],["Sgr",615,607],["Sgr",607,599],["Sgr",659,665],["Sgr",665,666],["Sgr",666,661],["Sgr",661,632],["Sgr",640,635],["Sgr",635,628],["Sgr",628,620],["Sgr",628,622],["Sgr",607,602],["Sgr",602,605],["Sgr",605,600],["Sgr",602,593],["Sco",517,512],["Sco",512,510],["Sco",510,508],["Sco",512,530],["Sco",530,535],["Sco",535,542],["Sco",542,550],["Sco",550,551],["Sco",551,552],["Sco",552,559],["Sco",559,576],["Sco",576,585],["Sco",585,581],["Sco",581,574],["Sco",574,587],["Ser",526,523],["Ser",523,501],["Ser",501,502],["Ser",502,503],["Ser",503,497],["Ser",497,491],["Ser",491,498],["Ser",498,507],["Ser",507,499],["Ser",499,498],["Ser",621,603],["Ser",603,592],["Ser",592,580],["Ser",580,577],["Ser",577,563],["Sex",344,331],["Sex",331,323],["Men",214,187],["Men",187,164],["Men",164,170],["Tau",184,156],["Tau",156,145],["Tau",145,143],["Tau",143,140],["Tau",140,139],["Tau",193,151],["Tau",151,144],["Tau",144,139],["Tau",139,125],["Tau",125,101],["Tau",101,100],["Tau",100,127],["Tau",127,107],["Tau",125,153],["Tau",153,150],["Tau",150,135],["Tau",145,142],["Tau",142,128],["Tau",128,117],["Tau",117,103],["Tau",103,101],["Tel",598,606],["Tel",606,608],["Tel",608,642],["Tel",642,668],["Tuc",744,738],["Tuc",738,778],["Tuc",778,10],["Tuc",10,7],["Tuc",7,793],["Tuc",793,744],["Tri",48,59],["Tri",59,62],["Tri",62,48],["TrA",548,506],["TrA",506,480],["TrA",480,548],["Aqr",690,712],["Aqr",712,723],["Aqr",723,737],["Aqr",737,731],["Aqr",731,725],["Aqr",723,740],["Aqr",740,745],["Aqr",745,752],["Aqr",752,776],["Aqr",776,787],["Aqr",787,780],["Aqr",780,767],["Aqr",767,772],["Aqr",772,774],["Aqr",774,765],["Aqr",765,764],["Aqr",764,752],["Aqr",745,743],["Vir",382,395],["Vir",395,407],["Vir",407,415],["Vir",415,417],["Vir",417,408],["Vir",408,386],["Vir",386,379],["Vir",465,437],["Vir",437,415],["Vir",415,427],["Vir",462,446],["Vir",446,419],["Vir",419,407],["Vir",425,419],["Vir",419,444],["Vel",352,349],["Vel",349,347],["Vel",347,335],["Vel",335,311],["Vel",311,302],["Vel",302,273],["Vel",273,290],["Vel",290,308],["Vel",308,325],["Vel",325,352]],"c":{"And":"アンドロメダ","Ant":"ポンプ","Aps":"ふうちょう","Aql":"わし","Aqr":"みずがめ","Ara":"さいだん","Ari":"おひつじ","Aur":"ぎょしゃ","Boo":"うしかい","CMa":"おおいぬ","CMi":"こいぬ","CVn":"りょうけん","Cae":"ちょうこくぐ","Cam":"きりん","Cap":"やぎ","Car":"りゅうこつ","Cas":"カシオペヤ","Cen":"ケンタウルス","Cep":"ケフェウス","Cet":"くじら","Cha":"カメレオン","Cir":"コンパス","Cnc":"かに","Col":"はと","Com":"かみのけ","CrA":"みなみのかんむり","CrB":"かんむり","Crt":"コップ","Cru":"みなみじゅうじ","Crv":"からす","Cyg":"はくちょう","Del":"いるか","Dor":"かじき","Dra":"りゅう","Equ":"こうま","Eri":"エリダヌス","For":"ろ","Gem":"ふたご","Gru":"つる","Her":"ヘルクレス","Hor":"とけい","Hya":"うみへび","Hyi":"みずへび","Ind":"インディアン","LMi":"こじし","Lac":"とかげ","Leo":"しし","Lep":"うさぎ","Lib":"てんびん","Lup":"おおかみ","Lyn":"やまねこ","Lyr":"こと","Men":"テーブルさん","Mic":"けんびきょう","Mon":"いっかくじゅう","Mus":"はえ","Nor":"じょうぎ","Oct":"はちぶんぎ","Oph":"へびつかい","Ori":"オリオン","Pav":"くじゃく","Peg":"ペガスス","Per":"ペルセウス","Phe":"ほうおう","Pic":"がか","PsA":"みなみのうお","Psc":"うお","Pup":"とも","Pyx":"らしんばん","Ret":"レチクル","Scl":"ちょうこくしつ","Sco":"さそり","Sct":"たて","Ser":"へび","Sex":"ろくぶんぎ","Sge":"や","Sgr":"いて","Tau":"おうし","Tel":"ぼうえんきょう","TrA":"みなみのさんかく","Tri":"さんかく","Tuc":"きょしちょう","UMa":"おおぐま","UMi":"こぐま","Vel":"ほ","Vir":"おとめ","Vol":"とびうお","Vul":"こぎつね"},"b":[[234,"シリウス",-1.46],[226,"カノープス",-0.72],[445,"アルクトゥルス",-0.04],[456,"リジル・ケンタウルス",-0.01],[611,"ベガ",0.03],[180,"リゲル",0.11],[264,"プロキオン",0.34],[39,"アケルナル",0.5],[205,"ベテルギウス",0.58],[439,"ハダル",0.6],[181,"カペラ",0.71],[657,"アルタイル",0.77],[151,"アルデバラン",0.85],[425,"スピカ",1.04],[535,"アンタレス",1.09],[267,"ポルックス",1.15],[767,"フォーマルハウト",1.16],[682,"デネブ",1.25],[410,"ミモザ",1.3],[332,"レグルス",1.35],[396,"アクルックス",1.4],[244,"アダーラ",1.51],[574,"シャウラ",1.62],[400,"ガクルックス",1.63],[183,"ベラトリックス",1.64],[184,"エルナト",1.68],[303,"ミアプラキドゥス",1.68],[192,"アルニラム",1.7],[195,"アルニタク",1.7],[727,"アルナイル",1.74],[414,"アリオト",1.76],[273,"スハイル・ムーリフ",1.78],[605,"カウス・アウストラリス",1.8],[99,"ミルファク",1.82],[249,"ウェズン",1.84],[429,"ベネトナシュ",1.85],[576,"サルガス",1.86],[358,"ドゥーベ",1.87],[231,"アルヘナ",1.9],[675,"ピーコック",1.91],[548,"アトリア",1.92],[263,"カストル",1.96],[223,"ムルジム",1.98],[309,"アルファルド",1.98],[58,"ハマル",2.0],[66,"ポラリス",2.01],[290,"クー･シー",2.03],[14,"デネブ・カイトス",2.04],[200,"サイフ",2.05],[0,"アルフェラッツ",2.06],[26,"ミラク",2.06],[443,"メンケント",2.06],[620,"ヌンキ",2.06],[468,"コカブ",2.08],[575,"ラス・アルハゲ",2.1],[91,"アルゴル",2.12],[755,"グライド",2.13],[381,"デネボラ",2.14],[270,"ナオス",2.21],[302,"スハイル・ワズン",2.23],[590,"エルタニン",2.23],[490,"ゲンマ",2.24],[674,"サドル",2.24],[13,"シェダル",2.25],[305,"アスピディスケ",2.25],[57,"アルマク",2.26],[1,"カフ",2.27],[424,"ミザール",2.27],[428,"バーダン",2.27],[339,"アルギエバ",2.28],[459,"カッカブ",2.28],[512,"ジュバ",2.29],[550,"ウェイ",2.29],[454,"イータ・ケンタウリ",2.32],[357,"メラク",2.35],[9,"アンカ",2.37],[581,"ギルタブ",2.38],[18,"ツィー",2.39],[259,"アルドラ",2.4],[277,"アヴィオール",2.4],[716,"エニフ",2.4],[770,"シェアト",2.42],[384,"フェクダ",2.43],[704,"アルデラミン",2.44],[308,"ほ座カッパ星",2.46],[771,"マルカブ",2.49],[688,"ギェナー",2.5],[86,"メンカル",2.53],[543,"へびつかい座ゼータ星",2.54],[434,"ケンタウルス座ゼータ星",2.55],[362,"ゾスマ",2.56],[189,"アルネブ",2.58],[392,"からす座ガンマ星",2.59],[516,"アクラブ",2.59],[194,"ファクト",2.6],[404,"クラズ",2.6],[626,"アスケラ",2.6],[477,"ズベン・エス・カマリ",2.61],[210,"ボガルダス",2.62],[497,"ウヌクアルハイ",2.63]]};
+
+/* ====== 定数・配色（ThemePalette.cs / WarningLevelColors 準拠） ====== */
+const THEME_PALETTES = {
+  dark: {
+    isRed: false, bg: "#0D1117", surface: "#161B22", fg: "#EBF0F7", sub: "#9BA5B4",
+    line: "#414C5C", faint: "#647691", accent: "#6EAFFF", staleBg: "#78350F", staleFg: "#FEF3C7",
+    moonLit: "#F5ECC6", moonDark: "#1C222C", sun: "#FAC348", planet: "#FFD282", sat: "#82E6BE",
+    holiday: "#F87171", saturday: "#60A5FA",
+  },
+  light: {
+    isRed: false, bg: "#FFFFFF", surface: "#F6F7F9", fg: "#12161C", sub: "#5A6470",
+    line: "#C6CDD6", faint: "#8C96A4", accent: "#1C5CBE", staleBg: "#FEF3C7", staleFg: "#78350F",
+    moonLit: "#EEDC96", moonDark: "#2A303A", sun: "#D98A16", planet: "#B26614", sat: "#108060",
+    holiday: "#C83030", saturday: "#2462C6",
+  },
+  red: {
+    isRed: true, bg: "#0A0000", surface: "#160303", fg: "#EB483A", sub: "#A82E26",
+    line: "#581412", faint: "#78201C", accent: "#FF604C", staleBg: "#3A0A08", staleFg: "#EB6050",
+    moonLit: "#DC3E30", moonDark: "#1C0404", sun: "#F05240", planet: "#F55C4A", sat: "#D24234",
+    holiday: "#FF6E5C", saturday: "#C6382E",
+  },
+};
+
+const WARNING_LEVEL_STYLES = {
+  5: { bg: "#000000", fg: "#FFFFFF", priority: 50 },
+  4: { bg: "#AA00AA", fg: "#FFFFFF", priority: 40 },
+  3: { bg: "#FF2800", fg: "#FFFFFF", priority: 30 },
+  0: { bg: "#FF2800", fg: "#FFFFFF", priority: 25 },
+  2: { bg: "#FAF500", fg: "#000000", priority: 20 },
+};
+
+const PLACES = [
+  { id: "misato", label: "みさと天文台（紀美野町）", lat: 34.165, lon: 135.505, office: "300000", subarea: "300010", tempArea: "和歌山", mun: "紀美野町", munCode: "3030400", areaLabel: "和歌山県北部", weeklyLabel: "和歌山県" },
+  { id: "kainan", label: "海南市", lat: 34.230, lon: 135.192, office: "300000", subarea: "300010", tempArea: "和歌山", mun: "海南市", munCode: "3020200", areaLabel: "和歌山県北部", weeklyLabel: "和歌山県" },
+  { id: "osaka", label: "大阪市", lat: 34.693, lon: 135.502, office: "270000", subarea: "270000", tempArea: "大阪", mun: "大阪市", munCode: "2710000", areaLabel: "大阪府", weeklyLabel: "大阪府" },
+  { id: "tokyo", label: "東京都", lat: 35.689, lon: 139.692, office: "130000", subarea: "130010", tempArea: "東京", mun: "千代田区", munCode: "1310100", areaLabel: "東京地方", weeklyLabel: "東京都" },
+  { id: "sapporo", label: "札幌市", lat: 43.064, lon: 141.347, office: "016000", subarea: "016010", tempArea: "札幌", mun: "札幌市", munCode: "0110000", areaLabel: "石狩地方", weeklyLabel: "石狩・空知・後志地方" },
+  { id: "fukuoka", label: "福岡市", lat: 33.590, lon: 130.402, office: "400000", subarea: "400010", tempArea: "福岡", mun: "福岡市", munCode: "4013000", areaLabel: "福岡地方", weeklyLabel: "福岡県" },
+  { id: "naha", label: "那覇市", lat: 26.212, lon: 127.681, office: "471000", subarea: "471010", tempArea: "那覇", mun: "那覇市", munCode: "4720100", areaLabel: "沖縄本島中南部", weeklyLabel: "沖縄本島地方" },
+];
+
+const METEOR_SHOWERS = [
+  { name: "しぶんぎ座流星群", fm: 12, fd: 28, tm: 1, td: 12, pm: 1, pd: 4, zhr: 80, jp: 30 },
+  { name: "4月こと座流星群", fm: 4, fd: 14, tm: 4, td: 30, pm: 4, pd: 22, zhr: 18, jp: 10 },
+  { name: "みずがめ座η流星群", fm: 4, fd: 19, tm: 5, td: 28, pm: 5, pd: 6, zhr: 50, jp: 5 },
+  { name: "みずがめ座δ南流星群", fm: 7, fd: 12, tm: 8, td: 23, pm: 7, pd: 31, zhr: 25, jp: 5 },
+  { name: "ペルセウス座流星群", fm: 7, fd: 17, tm: 8, td: 24, pm: 8, pd: 13, zhr: 100, jp: 40 },
+  { name: "10月りゅう座流星群", fm: 10, fd: 6, tm: 10, td: 10, pm: 10, pd: 9, zhr: 5, jp: 2 },
+  { name: "オリオン座流星群", fm: 10, fd: 2, tm: 11, td: 7, pm: 10, pd: 21, zhr: 20, jp: 10 },
+  { name: "おうし座南流星群", fm: 9, fd: 20, tm: 11, td: 20, pm: 11, pd: 5, zhr: 7, jp: 3 },
+  { name: "おうし座北流星群", fm: 10, fd: 20, tm: 12, td: 10, pm: 11, pd: 12, zhr: 5, jp: 2 },
+  { name: "しし座流星群", fm: 11, fd: 6, tm: 11, td: 30, pm: 11, pd: 18, zhr: 10, jp: 4 },
+  { name: "ふたご座流星群", fm: 12, fd: 4, tm: 12, td: 20, pm: 12, pd: 14, zhr: 150, jp: 60 },
+];
+
+const CHEAT_SHEET = {
+  spring: {
+    label: "春",
+    items: [
+      ["レグルス", "恒星", "約79", "しし座α・4重星系"],
+      ["アルギエバ", "二重星", "約130", "しし座γ・金と橙"],
+      ["デネボラ", "恒星", "約36", "しし座β"],
+      ["スピカ", "連星", "約250", "おとめ座α"],
+      ["イザール", "二重星", "約210", "うしかい座ε・プルケリマ"],
+      ["アークトゥルス", "恒星", "約37", "うしかい座α・橙色巨星"],
+      ["イオタ", "二重星", "約330", "かに座ι・金と青"],
+      ["ミザール・アルコル", "多重星", "約83／81", "おおぐま座ζ・視力検査の星"],
+      ["北極星", "多重星", "約430", "こぐま座α・変光星"],
+      ["M44 プレセペ", "散開星団", "約580", "かに座・約1,000個、年齢約6億年"],
+      ["M67", "散開星団", "約2,700", "かに座・約500個、年齢約40億年"],
+      ["M3", "球状星団", "約3.4万", "りょうけん座・約50万個"],
+      ["M51 子持ち銀河", "渦巻銀河", "約2,300万", "りょうけん座・伴銀河と相互作用"],
+      ["M81・M82", "銀河", "約1,200万", "おおぐま座・渦巻と不規則"],
+      ["M104 ソンブレロ", "渦巻銀河", "約2,900万", "おとめ座・暗黒帯"],
+    ],
+  },
+  summer: {
+    label: "夏",
+    items: [
+      ["M7 トレミー星団", "散開星団", "約980", "さそり座・約80個"],
+      ["M13", "球状星団", "約2.2万", "ヘルクレス座・数十万個"],
+      ["M57 リング星雲", "惑星状星雲", "約2,300", "こと座・直径約1.3光年"],
+      ["ベガ", "恒星", "約25", "こと座α・夏の大三角"],
+      ["デネブ", "恒星", "約2,600", "はくちょう座α・白色超巨星、距離は不確か"],
+      ["アルビレオ", "二重星", "約420", "はくちょう座β・金と青"],
+      ["アルタイル", "恒星", "約17", "わし座α・高速自転"],
+      ["アンタレス", "連星", "約550", "さそり座α・赤色超巨星"],
+    ],
+  },
+  autumn: {
+    label: "秋",
+    items: [
+      ["フォーマルハウト", "恒星", "約25", "みなみのうお座α"],
+      ["M2", "球状星団", "約3.8万", "みずがめ座"],
+      ["M15", "球状星団", "約3.4万", "ペガスス座"],
+      ["M34", "散開星団", "約1,500", "ペルセウス座・約100個"],
+      ["二重星団", "散開星団×2", "約7,500", "ペルセウス座・hとχ"],
+      ["ガーネットスター", "恒星", "約3,000〜5,300", "ケフェウス座μ・赤色超巨星、距離は不確か"],
+      ["NGC 288", "球状星団", "約2.9万", "ちょうこくしつ座"],
+      ["アルマク", "多重星", "約350", "アンドロメダ座γ・金と青"],
+      ["M33 さんかく座銀河", "渦巻銀河", "約273万", "局所銀河群"],
+    ],
+  },
+  winter: {
+    label: "冬",
+    items: [
+      ["リゲル", "多重星", "約860", "オリオン座β・青色超巨星"],
+      ["ベテルギウス", "恒星", "約550", "オリオン座α・赤色超巨星、距離は不確か"],
+      ["アルデバラン", "恒星", "約65", "おうし座α・橙色巨星"],
+      ["カペラ", "連星", "約43", "ぎょしゃ座α"],
+      ["ポルックス", "恒星", "約34", "ふたご座β・惑星あり"],
+      ["カストル", "6重星系", "約51", "ふたご座α"],
+      ["プロキオン", "連星", "約11", "こいぬ座α"],
+      ["シリウス", "連星", "約8.6", "おおいぬ座α・白色矮星を伴う"],
+      ["M35", "散開星団", "約2,800", "ふたご座・約200個"],
+      ["M36", "散開星団", "約4,100", "ぎょしゃ座・約60個"],
+      ["M37", "散開星団", "約4,500", "ぎょしゃ座・明るい星約150個"],
+      ["M38", "散開星団", "約4,200", "ぎょしゃ座・約100個"],
+      ["M45 すばる", "散開星団", "約440", "おうし座・約1,000個"],
+      ["NGC 7789", "散開星団", "約7,600", "カシオペヤ座・約1,000個"],
+      ["M42 オリオン大星雲", "散光星雲", "約1,340", "星形成領域"],
+      ["M79", "球状星団", "約4.1万", "うさぎ座"],
+    ],
+  },
+};
+
+const SCREEN_ORDER = ["home", "calendar", "clock", "astro", "weather", "starchart", "settings"];
+const WEEKDAYS_JA = ["日", "月", "火", "水", "木", "金", "土"];
+const MONTH_CUM_DAYS = [0, 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const SETTINGS_KEY = "astroframe_web_settings_v1";
+const TLE_CACHE_KEY = "astroframe_web_tle_v1";
+const WX_CACHE_PREFIX = "astroframe_web_wx_v1_";
+const WX_REFRESH_MS = 15 * 60 * 1000;
+const WX_OLD_THRESHOLD_MS = 2 * 60 * 60 * 1000;
+const TLE_REFRESH_MS = 120 * 60 * 1000; // CelesTrak利用ポリシー（120分以上）
+const CELESTRAK_VISUAL_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle";
+
+const DEFAULT_SETTINGS = {
+  placeId: "misato",
+  customGeo: null,
+  theme: "dark",
+  redMode: false,
+  clockAnalog: false,
+  clockSeconds: true,
+  starLabels: true,
+  starLines: true,
+  starPlanets: true,
+  starSatellites: true,
+  starIss: true,
+  starEcliptic: true,
+  starGrid: true,
+};
+
+/* ====== 天文計算（AstroFrame.Core AstronomyCalculator.cs 移植） ====== */
+const Astro = (() => {
+  const SYNODIC = 29.530588853;
+  const NEW_MOON_JD = 2451550.1;
+  const AU_KM = 149597870.7;
+  const DEG = Math.PI / 180;
+  const PHASE_NAMES = ["新月", "三日月", "上弦", "上弦過ぎの月", "満月", "満月過ぎの月", "下弦", "有明月"];
+  const AZ_NAMES = ["北", "北北東", "北東", "東北東", "東", "東南東", "南東", "南南東", "南", "南南西", "南西", "西南西", "西", "西北西", "北西", "北北西"];
+  const SOLAR_TERMS = ["春分", "清明", "穀雨", "立夏", "小満", "芒種", "夏至", "小暑", "大暑", "立秋", "処暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪", "冬至", "小寒", "大寒", "立春", "雨水", "啓蟄"];
+  const PLANET_KEYS = ["mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"];
+  const PLANET_EL = {
+    mercury: { ja: "水星", a: 0.38709927, e: 0.20563593, i: 7.00497902, l: 252.25032350, lp: 77.45779628, om: 48.33076593, da: 0.00000037, de: 0.00001906, di: -0.00594749, dl: 149472.67411175, dlp: 0.16047689, dom: -0.12534081 },
+    venus:   { ja: "金星", a: 0.72333566, e: 0.00677672, i: 3.39467605, l: 181.97909950, lp: 131.60246718, om: 76.67984255, da: 0.00000390, de: -0.00004107, di: -0.00078890, dl: 58517.81538729, dlp: 0.00268329, dom: -0.27769418 },
+    earth:   { ja: "地球", a: 1.00000261, e: 0.01671123, i: -0.00001531, l: 100.46457166, lp: 102.93768193, om: 0, da: 0.00000562, de: -0.00004392, di: -0.01294668, dl: 35999.37244981, dlp: 0.32327364, dom: 0 },
+    mars:    { ja: "火星", a: 1.52371034, e: 0.09339410, i: 1.84969142, l: -4.55343205, lp: -23.94362959, om: 49.55953891, da: 0.00001847, de: 0.00007882, di: -0.00813131, dl: 19140.30268499, dlp: 0.44441088, dom: -0.29257343 },
+    jupiter: { ja: "木星", a: 5.20288700, e: 0.04838624, i: 1.30439695, l: 34.39644051, lp: 14.72847983, om: 100.47390909, da: -0.00011607, de: -0.00013253, di: -0.00183714, dl: 3034.74612775, dlp: 0.21252668, dom: 0.20469106, ex: [-0.00012452, 0.06064060, -0.35635438, 38.35125] },
+    saturn:  { ja: "土星", a: 9.53667594, e: 0.05386179, i: 2.48599187, l: 49.95424423, lp: 92.59887831, om: 113.66242448, da: -0.00125060, de: -0.00050991, di: 0.00193609, dl: 1222.49362201, dlp: -0.41897216, dom: -0.28867794, ex: [0.00025899, -0.13434469, 0.87320147, 38.35125] },
+    uranus:  { ja: "天王星", a: 19.18916464, e: 0.04725744, i: 0.77263783, l: 313.23810451, lp: 170.95427630, om: 74.01692503, da: -0.00196176, de: -0.00004397, di: -0.00242939, dl: 428.48202785, dlp: 0.40805281, dom: 0.04240589, ex: [-0.00058331, -0.97731848, 0.17689245, 7.67025] },
+    neptune: { ja: "海王星", a: 30.06992276, e: 0.00859048, i: 1.77004347, l: -55.12002969, lp: 44.96476227, om: 131.78422574, da: 0.00026291, de: 0.00005105, di: 0.00035372, dl: 218.45945325, dlp: -0.32241464, dom: -0.00508664, ex: [-0.00041348, 0.68346318, -0.10162547, 7.67025] },
+  };
+
+  function norm360(x) { const r = x % 360; return r < 0 ? r + 360 : r; }
+  function norm180(x) { let r = norm360(x); if (r > 180) r -= 360; return r; }
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function sinD(d) { return Math.sin(d * DEG); }
+  function cosD(d) { return Math.cos(d * DEG); }
+  function jdFromUnix(sec) { return sec / 86400 + 2440587.5; }
+  function jdFromDate(d) { return jdFromUnix(d.getTime() / 1000); }
+  function jdToUnix(jd) { return (jd - 2440587.5) * 86400; }
+  function jdToDate(jd) { return new Date(Math.round(jdToUnix(jd) * 1000)); }
+  function jstMidnightJd(y, m, d) { return jdFromUnix((Date.UTC(y, m - 1, d, 0, 0, 0) - 9 * 3600 * 1000) / 1000); }
+  function jc(jd) { return (jd - 2451545) / 36525; }
+
+  function gmst(jd) {
+    const t = jc(jd);
+    return norm360(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * t * t - (t * t * t) / 38710000);
+  }
+  function lst(jd, lon) { return norm360(gmst(jd) + lon); }
+  function obliquity(jd) {
+    const t = jc(jd);
+    return 23 + (26 + (21.448 - t * (46.815 + t * (0.00059 - t * 0.001813))) / 60) / 60;
+  }
+  function eclToEq(lam, beta, jd) {
+    const eps = obliquity(jd);
+    const ra = Math.atan2(sinD(lam) * cosD(eps) - Math.tan(beta * DEG) * sinD(eps), cosD(lam)) / DEG;
+    const dec = Math.asin(clamp(sinD(beta) * cosD(eps) + cosD(beta) * sinD(eps) * sinD(lam), -1, 1)) / DEG;
+    return { ra: norm360(ra), dec };
+  }
+  function eclipticPoint(lam, jd) { return eclToEq(norm360(lam), 0, jd); }
+
+  function sunPos(jd) {
+    const n = jd - 2451545;
+    const l = norm360(280.460 + 0.9856474 * n);
+    const g = norm360(357.528 + 0.9856003 * n);
+    const lam = norm360(l + 1.915 * sinD(g) + 0.020 * sinD(2 * g));
+    const r = 1.00014 - 0.01671 * cosD(g) - 0.00014 * cosD(2 * g);
+    const eq = eclToEq(lam, 0, jd);
+    return { ra: eq.ra, dec: eq.dec, lam, r };
+  }
+
+  function moonPos(jd) {
+    const t = jc(jd);
+    const lp = norm360(218.3165 + 481267.8813 * t);
+    const d = norm360(297.8502 + 445267.1115 * t);
+    const m = norm360(357.5291 + 35999.0503 * t);
+    const mp = norm360(134.9634 + 477198.8676 * t);
+    const f = norm360(93.2721 + 483202.0175 * t);
+    const lam = norm360(lp + 6.289 * sinD(mp) + 1.274 * sinD(2 * d - mp) + 0.658 * sinD(2 * d) + 0.214 * sinD(2 * mp) - 0.186 * sinD(m) - 0.114 * sinD(2 * f));
+    const beta = 5.128 * sinD(f) + 0.281 * sinD(mp + f) + 0.278 * sinD(mp - f) + 0.173 * sinD(2 * d - f);
+    const dist = 385001 - 20905 * cosD(mp) - 3699 * cosD(2 * d - mp) - 2956 * cosD(2 * d) - 570 * cosD(2 * mp);
+    const eq = eclToEq(lam, beta, jd);
+    return { ra: eq.ra, dec: eq.dec, lam, beta, distKm: dist };
+  }
+
+  function moonPhase(jd) {
+    let age = (jd - NEW_MOON_JD) % SYNODIC;
+    if (age < 0) age += SYNODIC;
+    const s = sunPos(jd);
+    const m = moonPos(jd);
+    const elong = norm180(m.lam - s.lam);
+    const pa = Math.atan2(s.r * sinD(Math.abs(elong)), m.distKm / AU_KM - s.r * cosD(elong)) / DEG;
+    const illum = (1 + Math.cos(pa * DEG)) / 2;
+    const idx = clamp(Math.floor(((age / SYNODIC * 8 + 0.5) % 8 + 8) % 8), 0, 7);
+    return { age, illum, phaseAngle: pa, elong, name: PHASE_NAMES[idx], isWaxing: elong >= 0 };
+  }
+
+  function helioXyz(key, jd) {
+    const el = PLANET_EL[key];
+    const t = jc(jd);
+    const a = el.a + el.da * t;
+    const e = el.e + el.de * t;
+    const inc = el.i + el.di * t;
+    let l = norm360(el.l + el.dl * t);
+    const lp = el.lp + el.dlp * t;
+    const om = el.om + el.dom * t;
+    if (el.ex) l = norm360(l + el.ex[0] * t * t + el.ex[1] * cosD(el.ex[3] * t) + el.ex[2] * sinD(el.ex[3] * t));
+    const w = norm360(lp - om);
+    const mRad = norm180(l - lp) * DEG;
+    let eRad = mRad + e * Math.sin(mRad) * (1 + e * Math.cos(mRad));
+    for (let k = 0; k < 8; k++) eRad -= (eRad - e * Math.sin(eRad) - mRad) / (1 - e * Math.cos(eRad));
+    const xp = a * (Math.cos(eRad) - e);
+    const yp = a * Math.sqrt(1 - e * e) * Math.sin(eRad);
+    const cw = cosD(w), sw = sinD(w), co = cosD(om), so = sinD(om), ci = cosD(inc), si = sinD(inc);
+    return {
+      x: (cw * co - sw * so * ci) * xp + (-sw * co - cw * so * ci) * yp,
+      y: (cw * so + sw * co * ci) * xp + (-sw * so + cw * co * ci) * yp,
+      z: (sw * si) * xp + (cw * si) * yp,
+      a,
+    };
+  }
+
+  function planetPos(key, jd) {
+    const el = PLANET_EL[key];
+    const p = helioXyz(key, jd);
+    const e = helioXyz("earth", jd);
+    const gx = p.x - e.x, gy = p.y - e.y, gz = p.z - e.z;
+    const dist = Math.hypot(gx, gy, gz);
+    const rH = Math.hypot(p.x, p.y, p.z);
+    const rE = Math.hypot(e.x, e.y, e.z);
+    const lam = norm360(Math.atan2(gy, gx) / DEG);
+    const beta = Math.asin(clamp(gz / dist, -1, 1)) / DEG;
+    const eq = eclToEq(lam, beta, jd);
+    const cosI = clamp((rH * rH + dist * dist - rE * rE) / (2 * rH * dist), -1, 1);
+    const i = Math.acos(cosI) / DEG;
+    const log = 5 * Math.log10(Math.max(rH * dist, 1e-9));
+    let mag;
+    if (key === "mercury") mag = -0.42 + log + 0.038 * i - 0.000273 * i * i + 0.000002 * i * i * i;
+    else if (key === "venus") mag = -4.40 + log + 0.0009 * i + 0.000239 * i * i - 0.00000065 * i * i * i;
+    else if (key === "mars") mag = -1.52 + log + 0.016 * i;
+    else if (key === "jupiter") mag = -9.40 + log + 0.005 * i;
+    else if (key === "saturn") mag = -8.88 + log + 0.044 * i;
+    else if (key === "uranus") mag = -7.19 + log;
+    else mag = -6.87 + log;
+    return { key, name: el.ja, ra: eq.ra, dec: eq.dec, dist, mag };
+  }
+
+  function helio(key, jd) {
+    const el = PLANET_EL[key];
+    const p = helioXyz(key, jd);
+    return { key, name: el.ja, x: p.x, y: p.y, z: p.z, r: Math.hypot(p.x, p.y, p.z), lon: norm360(Math.atan2(p.y, p.x) / DEG), a: p.a };
+  }
+
+  function eqToHoriz(ra, dec, jd, lat, lon) {
+    const ha = norm180(lst(jd, lon) - ra);
+    const sinAlt = clamp(sinD(dec) * sinD(lat) + cosD(dec) * cosD(lat) * cosD(ha), -1, 1);
+    const alt = Math.asin(sinAlt) / DEG;
+    const az = Math.atan2(sinD(ha), cosD(ha) * sinD(lat) - Math.tan(dec * DEG) * cosD(lat)) / DEG + 180;
+    return { alt, az: norm360(az) };
+  }
+
+  function azName(az) {
+    const norm = ((az + 11.25) % 360 + 360) % 360;
+    return AZ_NAMES[clamp(Math.floor(norm / 22.5), 0, 15)];
+  }
+
+  function findCrossings(altFn, target, jdStart, jdEnd) {
+    const events = [];
+    const step = 5 / 1440;
+    let prevJd = jdStart, prevV = altFn(jdStart) - target;
+    for (let jd = jdStart + step; jd <= jdEnd + 1e-9; jd += step) {
+      const v = altFn(jd) - target;
+      if ((prevV < 0 && v >= 0) || (prevV > 0 && v <= 0)) {
+        let lo = prevJd, hi = jd, loV = prevV;
+        for (let k = 0; k < 32; k++) {
+          const mid = (lo + hi) / 2;
+          const mV = altFn(mid) - target;
+          if ((loV < 0 && mV >= 0) || (loV > 0 && mV <= 0)) hi = mid;
+          else { lo = mid; loV = mV; }
+        }
+        events.push({ jd: (lo + hi) / 2, kind: prevV < 0 ? "rise" : "set" });
+      }
+      prevJd = jd; prevV = v;
+    }
+    return events;
+  }
+
+  function findCulmination(altFn, jdStart, jdEnd) {
+    const step = 5 / 1440;
+    let bestJd = jdStart, bestAlt = -90;
+    for (let jd = jdStart; jd <= jdEnd; jd += step) {
+      const a = altFn(jd);
+      if (a > bestAlt) { bestAlt = a; bestJd = jd; }
+    }
+    let a = bestJd - step, b = bestJd + step;
+    const gr = (Math.sqrt(5) - 1) / 2;
+    let c = b - gr * (b - a), d = a + gr * (b - a);
+    for (let k = 0; k < 24; k++) {
+      if (altFn(c) < altFn(d)) a = c; else b = d;
+      c = b - gr * (b - a); d = a + gr * (b - a);
+    }
+    const jdC = (a + b) / 2;
+    return { jd: jdC, alt: altFn(jdC) };
+  }
+
+  function sunAltFn(lat, lon) { return jd => { const s = sunPos(jd); return eqToHoriz(s.ra, s.dec, jd, lat, lon).alt; }; }
+  function moonAltFn(lat, lon) { return jd => { const m = moonPos(jd); return eqToHoriz(m.ra, m.dec, jd, lat, lon).alt; }; }
+
+  function sunEvents(lat, lon, dayStartJd) {
+    const fn = sunAltFn(lat, lon);
+    const jdEnd = dayStartJd + 1;
+    const pick = target => {
+      let rise = null, set = null;
+      for (const ev of findCrossings(fn, target, dayStartJd, jdEnd)) {
+        if (ev.kind === "rise" && rise === null) rise = ev.jd;
+        if (ev.kind === "set" && set === null) set = ev.jd;
+      }
+      return { rise, set };
+    };
+    const h0 = pick(-0.833), civ = pick(-6), nau = pick(-12), ast = pick(-18);
+    return {
+      sunrise: h0.rise, sunset: h0.set,
+      civilDawn: civ.rise, civilDusk: civ.set,
+      nauticalDawn: nau.rise, nauticalDusk: nau.set,
+      astroDawn: ast.rise, astroDusk: ast.set,
+      transit: findCulmination(fn, dayStartJd, jdEnd),
+    };
+  }
+
+  function moonEvents(lat, lon, dayStartJd) {
+    const fn = moonAltFn(lat, lon);
+    let rise = null, set = null;
+    for (const ev of findCrossings(fn, 0.125, dayStartJd, dayStartJd + 1)) {
+      if (ev.kind === "rise" && rise === null) rise = ev.jd;
+      if (ev.kind === "set" && set === null) set = ev.jd;
+    }
+    return { rise, set, transit: findCulmination(fn, dayStartJd, dayStartJd + 1) };
+  }
+
+  function solarLonCrossing(target, jdStart) {
+    const diff = jd => norm180(sunPos(jd).lam - target);
+    let lo = jdStart, hi = jdStart + 40;
+    if (diff(lo) > 0) return null;
+    for (let k = 0; k < 50; k++) {
+      const mid = (lo + hi) / 2;
+      if (diff(mid) < 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function solarTerm(jd) {
+    const lon = sunPos(jd).lam;
+    const idx = ((Math.floor(lon / 15) % 24) + 24) % 24;
+    const nextTarget = ((idx + 1) * 15) % 360;
+    return { current: SOLAR_TERMS[idx], nextName: SOLAR_TERMS[(idx + 1) % 24], nextJd: solarLonCrossing(nextTarget, jd) };
+  }
+
+  function solarTermOnDate(y, m, d) {
+    const jd0 = jstMidnightJd(y, m, d);
+    const l0 = sunPos(jd0).lam, l1 = sunPos(jd0 + 1).lam;
+    const idx = ((Math.floor(l1 / 15) % 24) + 24) % 24;
+    const target = idx * 15;
+    return (norm180(l0 - target) <= 0 && norm180(l1 - target) > 0) ? SOLAR_TERMS[idx] : null;
+  }
+
+  function newMoonNear(jd) {
+    const elong = j => norm180(moonPos(j).lam - sunPos(j).lam);
+    let best = null, prevJ = jd - 16, prevV = elong(prevJ);
+    for (let j = jd - 15.5; j <= jd + 16; j += 0.5) {
+      const v = elong(j);
+      if (prevV < 0 && v >= 0) {
+        let a = prevJ, b = j;
+        for (let k = 0; k < 40; k++) {
+          const mid = (a + b) / 2;
+          if (elong(mid) < 0) a = mid; else b = mid;
+        }
+        const nm = (a + b) / 2;
+        if (best === null || Math.abs(nm - jd) < Math.abs(best - jd)) best = nm;
+      }
+      prevJ = j; prevV = v;
+    }
+    return best;
+  }
+
+  function jstDayNumber(jd) {
+    const ms = jdToUnix(jd) * 1000 + 9 * 3600 * 1000;
+    return Math.floor(ms / 86400000);
+  }
+
+  function lunisolarDate(jd) {
+    const today = jstDayNumber(jd);
+    const firstNm = newMoonNear(jd - 400);
+    if (firstNm === null) return null;
+    const months = [];
+    let nm = firstNm;
+    for (let i = 0; i < 18; i++) {
+      const nextNm = newMoonNear(nm + 29.53);
+      if (nextNm === null) break;
+      months.push({ startDay: jstDayNumber(nm), nextDay: jstDayNumber(nextNm), startJd: nm, nextJd: nextNm, chuki: [] });
+      nm = nextNm;
+    }
+    for (const mo of months) {
+      const target = (Math.ceil(sunPos(mo.startJd).lam / 30) * 30) % 360;
+      const cr = solarLonCrossing(target, mo.startJd);
+      if (cr !== null) {
+        const cd = jstDayNumber(cr);
+        if (cd >= mo.startDay && cd < mo.nextDay) mo.chuki.push(target);
+      }
+    }
+    let curIdx = -1;
+    for (let i = 0; i < months.length; i++) {
+      if (today >= months[i].startDay && today < months[i].nextDay) curIdx = i;
+    }
+    if (curIdx < 0) return null;
+    let anchor = -1;
+    for (let i = curIdx; i >= 0; i--) {
+      if (months[i].chuki.some(t => Math.abs(t - 270) < 0.001)) { anchor = i; break; }
+    }
+    if (anchor < 0) return null;
+    let num = 11, leap = false;
+    for (let i = anchor + 1; i <= curIdx; i++) {
+      if (months[i].chuki.length === 0) leap = true;
+      else { num = (num % 12) + 1; leap = false; }
+    }
+    return { month: num, day: today - months[curIdx].startDay + 1, isLeap: leap, text: `${leap ? "閏" : ""}${num}月${today - months[curIdx].startDay + 1}日` };
+  }
+
+  function bestWindow(lat, lon, y, m, d) {
+    const startMs = Date.UTC(y, m - 1, d, 17, 0, 0) - 9 * 3600 * 1000;
+    const sFn = sunAltFn(lat, lon), mFn = moonAltFn(lat, lon);
+    const steps = [];
+    for (let i = 0; i <= 90; i++) {
+      const ms = startMs + i * 10 * 60000;
+      const jd = jdFromUnix(ms / 1000);
+      const sunAlt = sFn(jd), moonAlt = mFn(jd);
+      const illum = moonPhase(jd).illum;
+      const dark = sunAlt < -18 ? 3 : sunAlt < -15 ? 2.5 : sunAlt < -12 ? 2 : sunAlt < -9 ? 1.2 : sunAlt < -6 ? 0.5 : 0;
+      const moonlight = moonAlt > 0 ? illum * (0.4 + 0.6 * moonAlt / 90) * 2.2 : 0;
+      steps.push({ ms, score: dark - moonlight, sunAlt, moonAlt, illum });
+    }
+    let bestIdx = 0, bestScore = -Infinity;
+    for (let i = 0; i < steps.length; i++) {
+      if (steps[i].score > bestScore) { bestScore = steps[i].score; bestIdx = i; }
+    }
+    let lo = bestIdx, hi = bestIdx;
+    while (lo > 0 && steps[lo - 1].score >= bestScore - 0.3) lo--;
+    while (hi < steps.length - 1 && steps[hi + 1].score >= bestScore - 0.3) hi++;
+    const hourly = [];
+    for (let h = 0; h <= 15; h++) hourly.push(steps[h * 6]);
+    return {
+      startMs: steps[lo].ms, endMs: steps[hi].ms + 10 * 60000,
+      bestScore, moonIllumAtBest: steps[bestIdx].illum,
+      moonAltAtBest: steps[bestIdx].moonAlt, moonAltAtStart: steps[lo].moonAlt,
+      hourly,
+    };
+  }
+
+  function projectAltAz(alt, az, cx, cy, r) {
+    const rad = (90 - Math.max(alt, 0)) / 90 * r;
+    const a = az * DEG;
+    return { x: cx - rad * Math.sin(a), y: cy - rad * Math.cos(a) };
+  }
+
+  return {
+    SYNODIC, PLANET_KEYS, norm360, norm180, clamp, jdFromUnix, jdFromDate, jdToDate, jstMidnightJd,
+    gmst, eclipticPoint, sunPos, moonPos, moonPhase, planetPos, helio, eqToHoriz, azName,
+    sunEvents, moonEvents, solarTerm, solarTermOnDate, lunisolarDate, bestWindow, projectAltAz,
+  };
+})();
+
+/* ====== TLE 伝播（Kepler＋J2永年項近似、SGP4ではない。TlePropagator.cs 移植） ====== */
+const Tle = (() => {
+  const MU = 398600.8;
+  const R_EARTH = 6378.137;
+  const J2 = 1.08262668e-3;
+  const ISS_ID = 25544;
+
+  function parseTlePair(l1, l2) {
+    if (!l1 || !l2 || l1.length < 32 || l2.length < 63) return null;
+    const ey = parseFloat(l1.slice(18, 20));
+    const ed = parseFloat(l1.slice(20, 32));
+    const incl = parseFloat(l2.slice(8, 16));
+    const raan = parseFloat(l2.slice(17, 25));
+    const ecc = parseFloat("0." + l2.slice(26, 33).trim());
+    const argp = parseFloat(l2.slice(34, 42));
+    const ma = parseFloat(l2.slice(43, 51));
+    const mm = parseFloat(l2.slice(52, 63));
+    if ([ey, ed, incl, raan, ecc, argp, ma, mm].some(v => !Number.isFinite(v)) || mm <= 0) return null;
+    const year = ey < 57 ? 2000 + Math.floor(ey) : 1900 + Math.floor(ey);
+    const epochUnix = Date.UTC(year, 0, 1, 0, 0, 0) / 1000 + (ed - 1) * 86400;
+    const n = mm * 2 * Math.PI / 86400;
+    const a = Math.cbrt(MU / (n * n));
+    return {
+      epochUnix, inclRad: incl * Math.PI / 180, raanRad: raan * Math.PI / 180,
+      ecc, argpRad: argp * Math.PI / 180, maRad: ma * Math.PI / 180, n, a,
+    };
+  }
+
+  function parseGroup(text) {
+    const entries = [];
+    let iss = null;
+    if (!text) return { iss, sats: entries };
+    const lines = text.split(/\r?\n/).filter(l => l.length > 0);
+    let name = null, l1 = null;
+    for (const raw of lines) {
+      if (raw.startsWith("1 ")) {
+        l1 = raw;
+      } else if (raw.startsWith("2 ")) {
+        if (l1 && l1.length >= 7) {
+          const norad = parseInt(l1.slice(2, 7).trim(), 10);
+          const el = parseTlePair(l1, raw);
+          if (Number.isFinite(norad) && el) {
+            if (norad === ISS_ID) iss = el;
+            else entries.push({ name: name || `NORAD ${norad}`, norad, el });
+          }
+        }
+        name = null; l1 = null;
+      } else {
+        const t = raw.startsWith("0 ") ? raw.slice(2).trim() : raw.trim();
+        name = t || null;
+        l1 = null;
+      }
+    }
+    return { iss, sats: entries };
+  }
+
+  function propagateEci(el, unixSec) {
+    const dt = unixSec - el.epochUnix;
+    const { a, ecc: e, inclRad: inc, n } = el;
+    const p = a * (1 - e * e);
+    const factor = -1.5 * J2 * Math.pow(R_EARTH / p, 2) * n;
+    const sinI = Math.sin(inc), cosI = Math.cos(inc);
+    const raan = el.raanRad + factor * cosI * dt;
+    const argp = el.argpRad + factor * (2.5 * sinI * sinI - 2) * dt;
+    const ma = el.maRad + n * dt + factor * Math.sqrt(1 - e * e) * (1.5 * sinI * sinI - 1) * dt;
+    let ea = ma;
+    for (let k = 0; k < 8; k++) ea -= (ea - e * Math.sin(ea) - ma) / (1 - e * Math.cos(ea));
+    const nu = Math.atan2(Math.sqrt(1 - e * e) * Math.sin(ea), Math.cos(ea) - e);
+    const r = a * (1 - e * Math.cos(ea));
+    const u = argp + nu;
+    const cw = Math.cos(raan), sw = Math.sin(raan), cu = Math.cos(u), su = Math.sin(u);
+    return { x: r * (cw * cu - sw * su * cosI), y: r * (sw * cu + cw * su * cosI), z: r * su * sinI, r };
+  }
+
+  function toAltAz(pos, unixSec, latDeg, lonDeg) {
+    const jd = Astro.jdFromUnix(unixSec);
+    const theta = Astro.gmst(jd) * Math.PI / 180 + lonDeg * Math.PI / 180;
+    const lat = latDeg * Math.PI / 180;
+    const cl = Math.cos(lat), sl = Math.sin(lat), ct = Math.cos(theta), st = Math.sin(theta);
+    const dx = pos.x - R_EARTH * cl * ct;
+    const dy = pos.y - R_EARTH * cl * st;
+    const dz = pos.z - R_EARTH * sl;
+    const range = Math.hypot(dx, dy, dz);
+    if (range < 1e-6) return { alt: 90, az: 0, range: 0 };
+    const south = sl * ct * dx + sl * st * dy - cl * dz;
+    const east = -st * dx + ct * dy;
+    const up = cl * ct * dx + cl * st * dy + sl * dz;
+    return { alt: Math.asin(Astro.clamp(up / range, -1, 1)) * 180 / Math.PI, az: Astro.norm360(Math.atan2(east, -south) * 180 / Math.PI), range };
+  }
+
+  function sunUnit(sun) {
+    const ra = sun.ra * Math.PI / 180, dec = sun.dec * Math.PI / 180;
+    return { x: Math.cos(dec) * Math.cos(ra), y: Math.cos(dec) * Math.sin(ra), z: Math.sin(dec) };
+  }
+
+  function isSunlit(pos, su) {
+    const dot = pos.x * su.x + pos.y * su.y + pos.z * su.z;
+    if (dot > 0) return true;
+    return (pos.r * pos.r - dot * dot) > R_EARTH * R_EARTH;
+  }
+
+  function visibleSatellites(entries, unixSec, lat, lon, minEl = 10, maxCount = 5) {
+    const jd = Astro.jdFromUnix(unixSec);
+    const sun = Astro.sunPos(jd);
+    if (Astro.eqToHoriz(sun.ra, sun.dec, jd, lat, lon).alt >= -6) return [];
+    const su = sunUnit(sun);
+    const out = [];
+    for (const entry of entries) {
+      const pos = propagateEci(entry.el, unixSec);
+      const aa = toAltAz(pos, unixSec, lat, lon);
+      if (aa.alt >= minEl && isSunlit(pos, su)) out.push({ name: entry.name, norad: entry.norad, alt: aa.alt, az: aa.az });
+    }
+    out.sort((a, b) => b.alt - a.alt);
+    return out.slice(0, maxCount);
+  }
+
+  function findNextIssPass(el, nowMs, lat, lon, horizonHours = 36, minMaxAlt = 10) {
+    if (!el) return null;
+    let start = Math.floor(nowMs / 1000);
+    start -= start % 30;
+    const end = start + horizonHours * 3600;
+    let pStart = null, pEnd = 0, maxAlt = 0, path = null;
+    for (let t = start; t < end; t += 30) {
+      const pos = propagateEci(el, t);
+      const aa = toAltAz(pos, t, lat, lon);
+      let vis = false;
+      if (aa.alt > 0) {
+        const jd = Astro.jdFromUnix(t);
+        const sun = Astro.sunPos(jd);
+        if (Astro.eqToHoriz(sun.ra, sun.dec, jd, lat, lon).alt < -6) vis = isSunlit(pos, sunUnit(sun));
+      }
+      if (vis) {
+        if (pStart === null) { pStart = t; maxAlt = 0; path = []; }
+        pEnd = t;
+        if (aa.alt > maxAlt) maxAlt = aa.alt;
+        path.push(aa);
+      } else if (pStart !== null) {
+        if (maxAlt >= minMaxAlt) return { startMs: pStart * 1000, endMs: pEnd * 1000, maxAlt, path };
+        pStart = null; path = null;
+      }
+    }
+    if (pStart !== null && maxAlt >= minMaxAlt && path) return { startMs: pStart * 1000, endMs: pEnd * 1000, maxAlt, path };
+    return null;
+  }
+
+  return { parseGroup, propagateEci, toAltAz, visibleSatellites, findNextIssPass };
+})();
+
+/* ====== 気象庁パーサー（JmaWeatherParser.cs 移植） ====== */
+const Jma = (() => {
+  const WARN_NAMES = {
+    "02": "暴風雪警報", "03": "大雨警報", "04": "洪水警報", "05": "暴風警報",
+    "06": "大雪警報", "07": "波浪警報", "08": "高潮警報",
+    "10": "大雨注意報", "12": "大雪注意報", "13": "風雪注意報", "14": "雷注意報",
+    "15": "強風注意報", "16": "波浪注意報", "17": "融雪注意報", "18": "洪水注意報",
+    "19": "高潮注意報", "20": "濃霧注意報", "21": "乾燥注意報", "22": "なだれ注意報",
+    "23": "低温注意報", "24": "霜注意報", "25": "着氷注意報", "26": "着雪注意報",
+    "32": "暴風特別警報", "33": "大雨特別警報", "34": "高潮特別警報",
+    "35": "波浪特別警報", "36": "暴風雪特別警報", "37": "大雪特別警報",
+  };
+  const CODE_LABELS = {
+    "100": "晴れ", "101": "晴れ時々くもり", "102": "晴れ一時雨", "103": "晴れ時々雨", "104": "晴れ一時雪", "105": "晴れ時々雪",
+    "110": "晴れ後時々くもり", "111": "晴れ後くもり", "112": "晴れ後一時雨", "113": "晴れ後時々雨", "114": "晴れ後雨",
+    "200": "くもり", "201": "くもり時々晴れ", "202": "くもり一時雨", "203": "くもり時々雨", "204": "くもり一時雪", "205": "くもり時々雪",
+    "210": "くもり後時々晴れ", "211": "くもり後晴れ", "212": "くもり後一時雨", "213": "くもり後時々雨", "214": "くもり後雨",
+    "300": "雨", "301": "雨時々晴れ", "302": "雨時々止む", "303": "雨時々雪", "308": "雨で暴風を伴う",
+    "311": "雨後晴れ", "313": "雨後くもり", "314": "雨後時々雪",
+    "400": "雪", "401": "雪時々晴れ", "402": "雪時々止む", "403": "雪時々雨", "411": "雪後晴れ", "413": "雪後くもり",
+  };
+
+  function codeLabel(code) {
+    if (!code) return "";
+    if (CODE_LABELS[code]) return CODE_LABELS[code];
+    return { "1": "晴れ", "2": "くもり", "3": "雨", "4": "雪" }[code[0]] || code;
+  }
+
+  function iconKind(code) {
+    if (!code) return "unknown";
+    if (code === "201" || code === "210" || code === "211") return "partly_cloudy";
+    if (code[0] === "1") return (code.length >= 3 && (code[2] === "1" || code[2] === "0") && code !== "100") ? "partly_cloudy" : "sunny";
+    if (code[0] === "2") return (code.length >= 3 && "234".includes(code[2])) ? "cloudy_rain" : "cloudy";
+    if (code[0] === "3") return "rain";
+    if (code[0] === "4") return "snow";
+    return "unknown";
+  }
+
+  function warningName(code) { return WARN_NAMES[code] || `警報・注意報${code}`; }
+
+  function warningLevel(code, name) {
+    const t = (name || "").trim();
+    if (t.endsWith("特別警報")) return 5;
+    if (t.endsWith("危険警報")) return 4;
+    if (t.endsWith("警報")) return 3;
+    if (t.endsWith("注意報")) return 2;
+    const c = (code || "").trim();
+    if (["32", "33", "34", "35", "36", "37"].includes(c)) return 5;
+    if (["02", "03", "04", "05", "06", "07", "08"].includes(c)) return 3;
+    if (["10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26"].includes(c)) return 2;
+    return 0;
+  }
+
+  function groupWarnings(warnings) {
+    if (!warnings || !warnings.length) return [];
+    const buckets = new Map();
+    for (const w of warnings) {
+      const lv = warningLevel(w.code, w.name);
+      if (!buckets.has(lv)) buckets.set(lv, []);
+      buckets.get(lv).push(w);
+    }
+    return Array.from(buckets.entries())
+      .sort((a, b) => (WARNING_LEVEL_STYLES[b[0]] || WARNING_LEVEL_STYLES[0]).priority - (WARNING_LEVEL_STYLES[a[0]] || WARNING_LEVEL_STYLES[0]).priority)
+      .map(([level, list]) => ({ level, style: WARNING_LEVEL_STYLES[level] || WARNING_LEVEL_STYLES[0], warnings: list }));
+  }
+
+  function parseIntOrNull(s) {
+    if (s === null || s === undefined || String(s).trim() === "") return null;
+    const n = parseInt(String(s).trim(), 10);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function findArea(ts, code, name) {
+    const areas = ts && Array.isArray(ts.areas) ? ts.areas : [];
+    if (!areas.length) return null;
+    for (const a of areas) {
+      const info = a.area || {};
+      if (code && info.code === code) return a;
+      if (name && info.name === name) return a;
+    }
+    return areas[0];
+  }
+
+  function parseForecast(jsonText, subarea, tempArea, office) {
+    try {
+      const root = JSON.parse(jsonText);
+      if (!Array.isArray(root) || !root.length) return null;
+      const first = root[0];
+      const days = [];
+      const weekly = [];
+      const ts = Array.isArray(first.timeSeries) ? first.timeSeries : [];
+      if (ts[0]) {
+        const area = findArea(ts[0], subarea, null);
+        const tds = ts[0].timeDefines || [];
+        if (area) {
+          for (let i = 0; i < tds.length; i++) {
+            days.push({
+              date: String(tds[i] || "").slice(0, 10),
+              code: area.weatherCodes ? area.weatherCodes[i] : null,
+              text: area.weathers ? area.weathers[i] : null,
+              wind: area.winds ? area.winds[i] : null,
+              tempMin: null, tempMax: null, pops: [], temps: [],
+            });
+          }
+        }
+      }
+      if (ts[1]) {
+        const area = findArea(ts[1], subarea, null);
+        const tds = ts[1].timeDefines || [];
+        if (area) {
+          for (let i = 0; i < tds.length; i++) {
+            const iso = String(tds[i] || "");
+            const date = iso.slice(0, 10);
+            const hour = parseInt(iso.slice(11, 13), 10) || 0;
+            const pop = parseIntOrNull(area.pops ? area.pops[i] : null);
+            if (pop !== null) {
+              for (const d of days) if (d.date === date) d.pops.push({ hour, pop });
+            }
+          }
+        }
+      }
+      if (ts[2]) {
+        const area = findArea(ts[2], null, tempArea);
+        const tds = ts[2].timeDefines || [];
+        if (area) {
+          for (let i = 0; i < tds.length; i++) {
+            const iso = String(tds[i] || "");
+            const date = iso.slice(0, 10);
+            const hour = parseInt(iso.slice(11, 13), 10) || 0;
+            const temp = parseIntOrNull(area.temps ? area.temps[i] : null);
+            if (temp !== null) {
+              for (const d of days) {
+                if (d.date === date) {
+                  d.temps.push({ hour, temp });
+                  if (hour < 9) d.tempMin = temp;
+                  else d.tempMax = temp;
+                }
+              }
+            }
+          }
+        }
+      }
+      if (root[1] && Array.isArray(root[1].timeSeries)) {
+        const wts = root[1].timeSeries[0];
+        const tts = root[1].timeSeries[1];
+        const wArea = wts ? (findArea(wts, subarea, null) || findArea(wts, office, null)) : null;
+        const tArea = tts ? findArea(tts, null, tempArea) : null;
+        const tds = (wts && wts.timeDefines) || [];
+        if (wArea) {
+          for (let i = 0; i < tds.length; i++) {
+            weekly.push({
+              date: String(tds[i] || "").slice(0, 10),
+              code: wArea.weatherCodes ? wArea.weatherCodes[i] : null,
+              pop: parseIntOrNull(wArea.pops ? wArea.pops[i] : null),
+              tempMin: tArea ? parseIntOrNull(tArea.tempsMin ? tArea.tempsMin[i] : null) : null,
+              tempMax: tArea ? parseIntOrNull(tArea.tempsMax ? tArea.tempsMax[i] : null) : null,
+            });
+          }
+        }
+      }
+      return { reportDatetime: first.reportDatetime || null, publishingOffice: first.publishingOffice || null, days, weekly };
+    } catch {
+      return null;
+    }
+  }
+
+  function parseWarnings(jsonText, munCode) {
+    try {
+      const root = JSON.parse(jsonText);
+      if (!Array.isArray(root)) return [];
+      const items = root.map(el => ({ t: el.reportDatetime || "", el })).sort((a, b) => a.t.localeCompare(b.t));
+      const active = new Set();
+      for (const { el } of items) {
+        const arr = el && el.warning && Array.isArray(el.warning.class20Items) ? el.warning.class20Items : [];
+        for (const areaItem of arr) {
+          if (areaItem.areaCode !== munCode) continue;
+          const kinds = Array.isArray(areaItem.kinds) ? areaItem.kinds : [];
+          for (const k of kinds) {
+            if (k.status === "発表警報・注意報はなし") active.clear();
+            else if (k.code) {
+              if (k.status === "解除") active.delete(k.code);
+              else active.add(k.code);
+            }
+          }
+        }
+      }
+      return Array.from(active).sort().map(code => ({ code, name: warningName(code) }));
+    } catch {
+      return [];
+    }
+  }
+
+  function buildTimeline(day) {
+    if (!day) return [];
+    const map = new Map();
+    for (const p of day.pops) map.set(p.hour, { hour: p.hour, pop: p.pop, temp: (map.get(p.hour) || {}).temp ?? null });
+    for (const t of day.temps) map.set(t.hour, { hour: t.hour, pop: (map.get(t.hour) || {}).pop ?? null, temp: t.temp });
+    return Array.from(map.values()).sort((a, b) => a.hour - b.hour);
+  }
+
+  function findForDate(forecast, dateStr) {
+    if (!forecast) return null;
+    for (const d of forecast.days) {
+      if (d.date === dateStr) {
+        const label = d.text && d.text.trim() ? d.text.replace(/\s+/g, " ").trim() : codeLabel(d.code);
+        const pop = d.pops.length ? Math.max(...d.pops.map(p => p.pop)) : null;
+        return { date: d.date, label, pop, tempMin: d.tempMin, tempMax: d.tempMax };
+      }
+    }
+    for (const w of forecast.weekly) {
+      if (w.date === dateStr) return { date: w.date, label: codeLabel(w.code), pop: w.pop, tempMin: w.tempMin, tempMax: w.tempMax };
+    }
+    return null;
+  }
+
+  return { codeLabel, iconKind, warningName, warningLevel, groupWarnings, parseForecast, parseWarnings, buildTimeline, findForDate };
+})();
+
+/* ====== 祝日・流星群・ラベル配置 ====== */
+function getJapaneseHolidaysInMonth(year, month) {
+  const nthMon = (y, m, n) => {
+    const dow = new Date(y, m - 1, 1).getDay();
+    return 1 + ((1 - dow + 7) % 7) + (n - 1) * 7;
+  };
+  const eqDay = (y, spring) => Math.floor((spring ? 20.8431 : 23.2488) + 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4));
+  const res = {};
+  if (month === 1) { res[1] = "元日"; res[nthMon(year, 1, 2)] = "成人の日"; }
+  else if (month === 2) { res[11] = "建国記念の日"; res[23] = "天皇誕生日"; }
+  else if (month === 3) { res[eqDay(year, true)] = "春分の日"; }
+  else if (month === 4) { res[29] = "昭和の日"; }
+  else if (month === 5) { res[3] = "憲法記念日"; res[4] = "みどりの日"; res[5] = "こどもの日"; }
+  else if (month === 7) { res[nthMon(year, 7, 3)] = "海の日"; }
+  else if (month === 8) { res[11] = "山の日"; }
+  else if (month === 9) { res[nthMon(year, 9, 3)] = "敬老の日"; res[eqDay(year, false)] = "秋分の日"; }
+  else if (month === 10) { res[nthMon(year, 10, 2)] = "スポーツの日"; }
+  else if (month === 11) { res[3] = "文化の日"; res[23] = "勤労感謝の日"; }
+  const dim = new Date(year, month, 0).getDate();
+  for (const k of Object.keys(res).map(Number)) {
+    if (new Date(year, month - 1, k).getDay() === 0) {
+      let d = k + 1;
+      while (d <= dim && res[d]) d++;
+      if (d <= dim && !res[d]) res[d] = "振替休日";
+    }
+  }
+  for (let d = 2; d <= dim - 1; d++) {
+    if (!res[d] && res[d - 1] && res[d + 1] && new Date(year, month - 1, d).getDay() !== 0) res[d] = "国民の休日";
+  }
+  return res;
 }
-function moon(d){
-  // 既知の新月 2000-01-06 18:14 UTC を基準とする簡易計算
-  const synodic=29.530588853;
-  const age=((d-Date.UTC(2000,0,6,18,14))/86400000)%synodic;
-  const a=age<0?age+synodic:age;
-  const illum=(1-Math.cos(2*Math.PI*a/synodic))/2*100;
-  const names=[[1.5,"新月"],[6,"三日月"],[8.5,"上弦の月"],[13,"上弦過ぎの月"],[16,"満月"],[21,"下弦過ぎの月"],[23.5,"下弦の月"],[28,"有明月"],[99,"新月"]];
-  const name=names.find(([lim])=>a<lim)[1];
-  $("moon").textContent=`月齢 ${a.toFixed(1)}　${name}`;
-  $("moonSub").textContent=`輝面比 約${illum.toFixed(0)}%`;
+
+function getActiveMeteorShowers(month, day) {
+  const num = (m, d) => MONTH_CUM_DAYS[Astro.clamp(m, 1, 12)] + d;
+  const today = num(month, day);
+  const out = [];
+  for (const s of METEOR_SHOWERS) {
+    const f = num(s.fm, s.fd), t = num(s.tm, s.td);
+    const inside = f <= t ? (today >= f && today <= t) : (today >= f || today <= t);
+    if (inside) {
+      const p = num(s.pm, s.pd);
+      let diff = Math.abs(today - p);
+      diff = Math.min(diff, 365 - diff);
+      out.push({ ...s, nearPeak: diff <= 2, period: `${s.fm}/${s.fd}〜${s.tm}/${s.td}`, peak: `${s.pm}/${s.pd}` });
+    }
+  }
+  return out;
 }
-function sun(d){
-  // NOAA簡易式による日の出・日の入り（目安）
-  const rad=Math.PI/180;
-  const start=new Date(d.getFullYear(),0,0);
-  const doy=Math.floor((d-start)/86400000);
-  const gamma=2*Math.PI/365*(doy-1);
-  const eqtime=229.18*(0.000075+0.001868*Math.cos(gamma)-0.032077*Math.sin(gamma)-0.014615*Math.cos(2*gamma)-0.040849*Math.sin(2*gamma));
-  const decl=0.006918-0.399912*Math.cos(gamma)+0.070257*Math.sin(gamma)-0.006758*Math.cos(2*gamma)+0.000907*Math.sin(2*gamma)-0.002697*Math.cos(3*gamma)+0.00148*Math.sin(3*gamma);
-  const latR=lat*rad;
-  const cosHa=(Math.cos(90.833*rad)/(Math.cos(latR)*Math.cos(decl)))-Math.tan(latR)*Math.tan(decl);
-  if(cosHa<-1||cosHa>1){$("sun").textContent="日の出入りなし";$("sunSub").textContent="";return}
-  const ha=Math.acos(cosHa)/rad;
-  const tz=-d.getTimezoneOffset();
-  const fmt=min=>{min=((min%1440)+1440)%1440;return `${pad(Math.floor(min/60))}:${pad(Math.floor(min%60))}`};
-  const sunrise=720-4*(lon+ha)-eqtime+tz;
-  const sunset=720-4*(lon-ha)-eqtime+tz;
-  $("sun").textContent=`日の出 ${fmt(sunrise)} / 日の入り ${fmt(sunset)}`;
-  $("sunSub").textContent="簡易計算による目安";
+
+function placeLabel(ax, ay, w, h, offset, occupied, bounds, pad = 2) {
+  const farX = offset + 14, stepY = h + 6;
+  const cands = [
+    [ax + offset, ay - h / 2], [ax + offset, ay - offset - h * 0.5], [ax + offset, ay + offset * 0.4],
+    [ax - offset - w, ay - h / 2], [ax - offset - w, ay - offset - h * 0.5], [ax - offset - w, ay + offset * 0.4],
+    [ax - w / 2, ay - offset - h], [ax - w / 2, ay + offset],
+    [ax + offset, ay - h / 2 - stepY], [ax + offset, ay - h / 2 + stepY],
+    [ax + farX, ay - h / 2], [ax - farX - w, ay - h / 2],
+    [ax - offset - w, ay - h / 2 - stepY], [ax - offset - w, ay - h / 2 + stepY],
+    [ax - w / 2, ay - offset - h - stepY], [ax - w / 2, ay + offset + stepY],
+  ];
+  const clampR = (x, y) => {
+    if (!bounds) return { x, y, w, h };
+    return {
+      x: Astro.clamp(x, bounds.x, Math.max(bounds.x, bounds.x + bounds.w - w)),
+      y: Astro.clamp(y, bounds.y, Math.max(bounds.y, bounds.y + bounds.h - h)),
+      w, h,
+    };
+  };
+  let best = clampR(cands[0][0], cands[0][1]), bestArea = Infinity;
+  for (const [cx, cy] of cands) {
+    const r = clampR(cx, cy);
+    let area = 0;
+    for (const o of occupied) {
+      const x1 = Math.max(r.x - pad, o.x), y1 = Math.max(r.y - pad, o.y);
+      const x2 = Math.min(r.x + r.w + pad, o.x + o.w), y2 = Math.min(r.y + r.h + pad, o.y + o.h);
+      if (x2 > x1 && y2 > y1) area += (x2 - x1) * (y2 - y1);
+    }
+    if (area <= 0) return r;
+    if (area < bestArea) { bestArea = area; best = r; }
+  }
+  return best;
 }
-async function weather(){
-  $("wx").textContent="取得中…";$("wxSub").textContent="";
-  try{
-    const r=await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${area}.json`);
-    if(!r.ok)throw new Error(r.status);
-    const j=await r.json();
-    const ts=j[0].timeSeries;
-    const wx=ts[0].areas[0].weathers[0];
-    let temp="";
-    const t=ts.find(s=>s.areas[0].temps);
-    if(t)temp=`気温 ${t.areas[0].temps.join(" / ")}℃`;
-    $("wx").textContent=wx.replace(/\s+/g," ");
-    $("wxSub").textContent=`${j[0].publishingOffice} ${new Date(j[0].reportDatetime).toLocaleString("ja-JP")}発表 ${temp}`;
-  }catch(e){
-    $("wx").textContent="取得できませんでした";
-    $("wxSub").textContent="気象庁データへの接続に失敗しました。";
+
+/* ====== アプリ状態 ====== */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const obj = JSON.parse(raw);
+    return { ...DEFAULT_SETTINGS, ...obj };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
   }
 }
-$("place").addEventListener("change",e=>{
-  const [la,lo,ar,name]=e.target.value.split(",");
-  lat=+la;lon=+lo;area=ar;placeName=name;tick();weather();
-});
-$("geo").addEventListener("click",()=>{
-  if(!navigator.geolocation){alert("このブラウザでは現在地を取得できません。");return}
-  navigator.geolocation.getCurrentPosition(p=>{
-    lat=p.coords.latitude;lon=p.coords.longitude;placeName="現在地";tick();
-    $("wxSub").textContent="現在地の天気は地点選択の予報区で表示しています。";
-  },()=>alert("現在地を取得できませんでした。"));
-});
-tick();weather();
-setInterval(tick,1000);
-setInterval(weather,15*60*1000);
+
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch {}
+}
+
+function findNearestPlace(lat, lon) {
+  const rad = Math.PI / 180;
+  let best = PLACES[0], bestD = Infinity;
+  for (const p of PLACES) {
+    const dLat = (p.lat - lat) * rad, dLon = (p.lon - lon) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(p.lat * rad) * Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+    if (c < bestD) { bestD = c; best = p; }
+  }
+  return best;
+}
+
+const initNow = new Date();
+const state = {
+  settings: loadSettings(),
+  screen: "home",
+  starMode: "sky",
+  astroPage: 1,
+  seasonKey: (() => {
+    const m = initNow.getMonth() + 1;
+    return (m >= 3 && m <= 5) ? "spring" : (m >= 6 && m <= 8) ? "summer" : (m >= 9 && m <= 11) ? "autumn" : "winter";
+  })(),
+  calYear: initNow.getFullYear(),
+  calMonth: initNow.getMonth() + 1,
+  calSelected: { y: initNow.getFullYear(), m: initNow.getMonth() + 1, d: initNow.getDate() },
+  calShowingDetail: false,
+  wx: { forecast: null, warnings: [], forecastAt: 0, warningAt: 0, isStale: false, error: null },
+  tle: { iss: null, sats: [], fetchedAt: 0, error: null },
+  issPass: null,
+  issPassComputedAt: 0,
+  issPassPlaceKey: "",
+};
+
+function getPalette() {
+  if (state.settings.redMode) return THEME_PALETTES.red;
+  return state.settings.theme === "light" ? THEME_PALETTES.light : THEME_PALETTES.dark;
+}
+
+function getCurrentPlace() {
+  const geo = state.settings.customGeo;
+  if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lon)) {
+    const base = PLACES.find(p => p.id === geo.nearestId) || findNearestPlace(geo.lat, geo.lon);
+    return { ...base, id: "__geo__", label: "現在地", lat: geo.lat, lon: geo.lon, isGeo: true, baseLabel: base.label };
+  }
+  return PLACES.find(p => p.id === state.settings.placeId) || PLACES[0];
+}
+
+function fmtTimeMs(ms, withSec = false) {
+  const d = new Date(ms);
+  return withSec ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtJdTime(jd) { return jd === null || jd === undefined ? "—" : fmtTimeMs(Astro.jdToDate(jd).getTime()); }
+function fmtMonthDayTime(ms) {
+  const d = new Date(ms);
+  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function fmtDateJa(d) { return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${WEEKDAYS_JA[d.getDay()]}）`; }
+
+/* ====== Canvas 共通ヘルパー ====== */
+function prepCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.floor(rect.width), h = Math.floor(rect.height);
+  if (w < 2 || h < 2) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+  if (canvas.width !== tw || canvas.height !== th) {
+    canvas.width = tw;
+    canvas.height = th;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function drawMoonPhase(ctx, cx, cy, r, illum, isWaxing, pal) {
+  if (r < 2) return;
+  const cl = Astro.clamp(illum, 0, 1);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = pal.moonDark;
+  ctx.fill();
+
+  const k = 2 * cl - 1;
+  ctx.fillStyle = pal.moonLit;
+  ctx.beginPath();
+  const rInt = Math.ceil(r);
+  for (let dy = -rInt; dy <= rInt; dy++) {
+    const under = r * r - dy * dy;
+    if (under <= 0) continue;
+    const half = Math.sqrt(under);
+    const term = half * k;
+    const x1 = isWaxing ? cx - term : cx - half;
+    const x2 = isWaxing ? cx + half : cx + term;
+    if (x2 > x1) ctx.rect(x1, cy + dy - 0.5, x2 - x1, 1.3);
+  }
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = pal.sub;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawWeatherIcon(canvas, code, pal) {
+  const rect = canvas.getBoundingClientRect();
+  const w = rect.width || canvas.width || 64;
+  const h = rect.height || canvas.height || 64;
+  const dpr = window.devicePixelRatio || 1;
+  const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+  if (canvas.width !== tw || canvas.height !== th) { canvas.width = tw; canvas.height = th; }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  if (!code) return;
+
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.9 * 0.28;
+  const kind = Jma.iconKind(code);
+  const rainColor = pal.isRed ? pal.sub : pal.accent;
+
+  const sun = (sx, sy, sr) => {
+    ctx.fillStyle = pal.sun;
+    ctx.strokeStyle = pal.sun;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr * 0.82, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(sx + sr * 1.12 * Math.cos(a), sy + sr * 1.12 * Math.sin(a));
+      ctx.lineTo(sx + sr * 1.48 * Math.cos(a), sy + sr * 1.48 * Math.sin(a));
+      ctx.stroke();
+    }
+  };
+  const cloud = (bx, by, br) => {
+    ctx.fillStyle = pal.fg;
+    ctx.beginPath();
+    ctx.arc(bx - br * 0.45, by + br * 0.08, br * 0.42, 0, Math.PI * 2);
+    ctx.arc(bx, by - br * 0.16, br * 0.52, 0, Math.PI * 2);
+    ctx.arc(bx + br * 0.48, by + br * 0.1, br * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(bx - br * 0.65, by + br * 0.05, br * 1.3, br * 0.45);
+  };
+  const drops = (dx, dy, span) => {
+    ctx.strokeStyle = rainColor;
+    ctx.lineWidth = 2.2;
+    for (let i = -1; i <= 1; i++) {
+      const x = dx + i * span * 0.55;
+      ctx.beginPath();
+      ctx.moveTo(x, dy);
+      ctx.lineTo(x - 3, dy + 9);
+      ctx.stroke();
+    }
+  };
+
+  if (kind === "sunny") sun(cx, cy, r);
+  else if (kind === "partly_cloudy") { sun(cx - r * 0.45, cy - r * 0.35, r * 0.72); cloud(cx + r * 0.15, cy + r * 0.25, r * 1.15); }
+  else if (kind === "cloudy") cloud(cx, cy + r * 0.1, r * 1.3);
+  else if (kind === "cloudy_rain") { cloud(cx, cy - r * 0.18, r * 1.15); drops(cx, cy + r * 0.55, r * 0.85); }
+  else if (kind === "rain") { cloud(cx, cy - r * 0.22, r * 1.2); drops(cx, cy + r * 0.55, r * 0.95); }
+  else if (kind === "snow") {
+    cloud(cx, cy - r * 0.22, r * 1.2);
+    ctx.fillStyle = pal.fg;
+    for (const [ox, oy] of [[-0.55, 0.65], [0, 0.78], [0.55, 0.65]]) {
+      ctx.beginPath(); ctx.arc(cx + r * ox, cy + r * oy, r * 0.15, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+/* ====== アナログ時計描画（AnalogClockControl.cs 移植） ====== */
+function drawAnalogClock(canvas, now, pal, showSeconds) {
+  const prep = prepCanvas(canvas);
+  if (!prep) return;
+  const { ctx, w, h } = prep;
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const r = Math.max(24, Math.min(w, h) * 0.42);
+
+  ctx.strokeStyle = pal.fg; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = pal.line; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 8, 0, Math.PI * 2); ctx.stroke();
+
+  for (let i = 0; i < 60; i++) {
+    const a = (i * 6 - 90) * Math.PI / 180;
+    const major = i % 5 === 0;
+    const inner = r - (major ? 22 : 11), outer = r - 4;
+    ctx.strokeStyle = major ? pal.fg : pal.sub;
+    ctx.lineWidth = major ? 3.5 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx + inner * Math.cos(a), cy + inner * Math.sin(a));
+    ctx.lineTo(cx + outer * Math.cos(a), cy + outer * Math.sin(a));
+    ctx.stroke();
+  }
+
+  const fontSize = Astro.clamp(r * 0.14, 11, 34);
+  ctx.fillStyle = pal.fg;
+  ctx.font = `700 ${fontSize}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const nr = r * 0.77;
+  for (let hr = 1; hr <= 12; hr++) {
+    const a = (hr * 30 - 90) * Math.PI / 180;
+    ctx.fillText(String(hr), cx + nr * Math.cos(a), cy + nr * Math.sin(a));
+  }
+
+  const hrA = (((now.getHours() % 12) + now.getMinutes() / 60) * 30 - 90) * Math.PI / 180;
+  ctx.strokeStyle = pal.fg; ctx.lineWidth = 7; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.50 * Math.cos(hrA), cy + r * 0.50 * Math.sin(hrA)); ctx.stroke();
+
+  const minA = ((now.getMinutes() + now.getSeconds() / 60) * 6 - 90) * Math.PI / 180;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.72 * Math.cos(minA), cy + r * 0.72 * Math.sin(minA)); ctx.stroke();
+
+  if (showSeconds) {
+    const secA = (now.getSeconds() * 6 - 90) * Math.PI / 180;
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.14 * Math.cos(secA), cy - r * 0.14 * Math.sin(secA));
+    ctx.lineTo(cx + r * 0.80 * Math.cos(secA), cy + r * 0.80 * Math.sin(secA));
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = pal.accent;
+  ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ====== 星図描画（StarChartControl.cs 移植） ====== */
+function drawStarChart(canvas, mode, compact) {
+  const prep = prepCanvas(canvas);
+  if (!prep || !STAR_DATA) return;
+  const { ctx, w, h } = prep;
+  const pal = getPalette();
+  const place = getCurrentPlace();
+  const opt = state.settings;
+  const now = new Date();
+  const jd = Astro.jdFromDate(now);
+
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, w, h);
+
+  if (mode === "ecliptic") { drawEclipticChart(ctx, w, h, jd, now, place, opt, pal); return; }
+  if (mode === "solar") { drawSolarSystemChart(ctx, w, h, jd, now, opt, pal, compact); return; }
+
+  const margin = compact ? 32 : 42;
+  const cx = w / 2, cy = h / 2;
+  const radius = Math.max(40, Math.min(w, h) / 2 - margin);
+  const labelFont = `${compact ? 11 : 13}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  const boldFont = `600 ${compact ? 12 : 13.5}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  const dirFont = `700 ${compact ? 14 : 16}px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  const occupied = [];
+  const bounds = { x: 4, y: 4, w: Math.max(1, w - 8), h: Math.max(1, h - 8) };
+
+  // グリッド（方位線30°ごと、高度円30°/60°）
+  if (opt.starGrid) {
+    ctx.save();
+    ctx.strokeStyle = pal.line;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    for (let az = 0; az < 360; az += 30) {
+      const a = az * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx - radius * Math.sin(a), cy - radius * Math.cos(a));
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(cx, cy, radius * 2 / 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, radius / 3, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 地平線（太実線）
+  ctx.strokeStyle = pal.fg;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 方位ラベル（北上・東左・南下・西右）
+  ctx.fillStyle = pal.fg;
+  ctx.font = dirFont;
+  ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+  ctx.fillText("北", cx, cy - radius - 6);
+  ctx.textBaseline = "top";
+  ctx.fillText("南", cx, cy + radius + 6);
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  ctx.fillText("東", cx - radius - 8, cy);
+  ctx.textAlign = "left";
+  ctx.fillText("西", cx + radius + 8, cy);
+
+  // 黄道線
+  if (opt.starEcliptic) {
+    ctx.save();
+    ctx.strokeStyle = pal.line;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    let started = false;
+    for (let lam = 0; lam <= 360; lam += 3) {
+      const pt = Astro.eclipticPoint(lam, jd);
+      const hz = Astro.eqToHoriz(pt.ra, pt.dec, jd, place.lat, place.lon);
+      if (hz.alt >= -1) {
+        const p = Astro.projectAltAz(hz.alt, hz.az, cx, cy, radius);
+        if (!started) { ctx.moveTo(p.x, p.y); started = true; }
+        else ctx.lineTo(p.x, p.y);
+      } else {
+        started = false;
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 恒星投影
+  const projected = new Map();
+  const stars = STAR_DATA.s;
+  for (let i = 0; i < stars.length; i++) {
+    const [ra, dec, mag] = stars[i];
+    const hz = Astro.eqToHoriz(ra, dec, jd, place.lat, place.lon);
+    if (hz.alt < -2) continue;
+    const p = Astro.projectAltAz(hz.alt, hz.az, cx, cy, radius);
+    projected.set(i, { x: p.x, y: p.y, alt: hz.alt, mag });
+  }
+
+  // 日本式星座線（藤井結び）
+  const centroids = new Map();
+  ctx.strokeStyle = pal.faint;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const [abbr, i, j] of STAR_DATA.l) {
+    const a = projected.get(i), b = projected.get(j);
+    if (!a || !b) continue;
+    if (opt.starLines) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+    const c = centroids.get(abbr) || { x: 0, y: 0, alt: 0, n: 0 };
+    c.x += a.x + b.x; c.y += a.y + b.y; c.alt += a.alt + b.alt; c.n += 2;
+    centroids.set(abbr, c);
+  }
+  if (opt.starLines) ctx.stroke();
+
+  // 恒星点描画
+  ctx.fillStyle = pal.fg;
+  for (const p of projected.values()) {
+    const r = p.mag < 0 ? 3.8 : p.mag < 1 ? 3.1 : p.mag < 2 ? 2.4 : p.mag < 3 ? 1.9 : 1.3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const drawLabel = (text, ax, ay, font, color, offset) => {
+    ctx.font = font;
+    const tw = ctx.measureText(text).width;
+    const th = parseFloat(font.match(/(\d+(?:\.\d+)?)px/)[1]) * 1.15;
+    const r = placeLabel(ax, ay, tw, th, offset, occupied, bounds, 2);
+    ctx.fillStyle = color;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(text, r.x, r.y);
+    occupied.push(r);
+  };
+
+  // 星座名
+  if (opt.starLabels) {
+    ctx.font = labelFont;
+    ctx.fillStyle = pal.sub;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const [abbr, c] of centroids.entries()) {
+      const name = STAR_DATA.c[abbr];
+      if (name && c.n >= 4 && c.alt / c.n > 15) {
+        const tw = ctx.measureText(name).width;
+        const lx = c.x / c.n, ly = c.y / c.n;
+        ctx.fillText(name, lx, ly);
+        occupied.push({ x: lx - tw / 2, y: ly - 7, w: tw, h: 14 });
+      }
+    }
+    // 明るい恒星名（重なり回避付き）
+    for (const [idx, name, mag] of STAR_DATA.b) {
+      if (mag < 1.5) {
+        const p = projected.get(idx);
+        if (p && p.alt > 10) drawLabel(name, p.x, p.y, labelFont, pal.fg, 6);
+      }
+    }
+  }
+
+  // ISS次回可視通過経路
+  if (opt.starIss && state.issPass && state.issPass.path && state.issPass.path.length) {
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    let last = null;
+    state.issPass.path.forEach((aa, idx) => {
+      const p = Astro.projectAltAz(aa.alt, aa.az, cx, cy, radius);
+      if (idx === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      last = p;
+    });
+    ctx.stroke();
+    ctx.fillStyle = pal.accent;
+    for (const aa of state.issPass.path) {
+      const p = Astro.projectAltAz(aa.alt, aa.az, cx, cy, radius);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    if (last && opt.starLabels) drawLabel(`ISS ${fmtTimeMs(state.issPass.startMs)}`, last.x, last.y, boldFont, pal.accent, 8);
+  }
+
+  // 太陽
+  const sun = Astro.sunPos(jd);
+  const sunH = Astro.eqToHoriz(sun.ra, sun.dec, jd, place.lat, place.lon);
+  if (sunH.alt >= -2) {
+    const sp = Astro.projectAltAz(sunH.alt, sunH.az, cx, cy, radius);
+    ctx.fillStyle = pal.sun;
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, 8.5, 0, Math.PI * 2); ctx.fill();
+    if (opt.starLabels) drawLabel("太陽", sp.x, sp.y, boldFont, pal.fg, 11);
+  }
+
+  // 月
+  const moon = Astro.moonPos(jd);
+  const moonH = Astro.eqToHoriz(moon.ra, moon.dec, jd, place.lat, place.lon);
+  if (moonH.alt >= -2) {
+    const mp = Astro.projectAltAz(moonH.alt, moonH.az, cx, cy, radius);
+    const mpInfo = Astro.moonPhase(jd);
+    drawMoonPhase(ctx, mp.x, mp.y, 10, mpInfo.illum, mpInfo.isWaxing, pal);
+    if (opt.starLabels) drawLabel("月", mp.x, mp.y, boldFont, pal.fg, 12);
+  }
+
+  // 惑星
+  if (opt.starPlanets) {
+    for (const key of Astro.PLANET_KEYS) {
+      const pos = Astro.planetPos(key, jd);
+      const hz = Astro.eqToHoriz(pos.ra, pos.dec, jd, place.lat, place.lon);
+      if (hz.alt < -2) continue;
+      const p = Astro.projectAltAz(hz.alt, hz.az, cx, cy, radius);
+      ctx.fillStyle = pal.bg;
+      ctx.strokeStyle = pal.planet;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+      ctx.strokeRect(p.x - 4, p.y - 4, 8, 8);
+      if (opt.starLabels) drawLabel(pos.name, p.x, p.y, boldFont, pal.planet, 8);
+    }
+  }
+
+  // 人工衛星（太陽高度 < -6°、日照下、仰角 >= 10°、最大5機）
+  if (opt.starSatellites && state.tle.sats.length > 0) {
+    const vis = Tle.visibleSatellites(state.tle.sats, now.getTime() / 1000, place.lat, place.lon);
+    for (const sat of vis) {
+      const p = Astro.projectAltAz(sat.alt, sat.az, cx, cy, radius);
+      const d = 6;
+      ctx.strokeStyle = pal.sat; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - d); ctx.lineTo(p.x + d, p.y); ctx.lineTo(p.x, p.y + d); ctx.lineTo(p.x - d, p.y);
+      ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = pal.sat;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2); ctx.fill();
+      if (opt.starLabels) drawLabel(sat.name, p.x, p.y, labelFont, pal.sat, d + 4);
+    }
+  }
+}
+
+function drawEclipticChart(ctx, w, h, jdNow, now, place, opt, pal) {
+  const midnightJd = Astro.jstMidnightJd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const sunToday = Astro.sunEvents(place.lat, place.lon, midnightJd);
+  const sunTom = Astro.sunEvents(place.lat, place.lon, midnightJd + 1);
+  const panels = [];
+  if (sunToday.sunset !== null) panels.push({ title: "日の入30分後", jd: sunToday.sunset + 30 / 1440 });
+  if (sunTom.sunrise !== null) panels.push({ title: "日の出30分前", jd: sunTom.sunrise - 30 / 1440 });
+  if (!panels.length) return;
+
+  const gap = 14, panelH = (h - gap * (panels.length + 1)) / panels.length;
+  panels.forEach((panel, pi) => {
+    const top = gap + pi * (panelH + gap);
+    const plotX = 44, plotW = Math.max(80, w - plotX - 20);
+    const plotY = top + 30, plotH = Math.max(60, panelH - 58);
+    const sun = Astro.sunPos(panel.jd);
+    const centerAz = Astro.eqToHoriz(sun.ra, sun.dec, panel.jd, place.lat, place.lon).az;
+
+    ctx.fillStyle = pal.fg;
+    ctx.font = `700 14px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(`${panel.title}　${fmtMonthDayTime(Astro.jdToDate(panel.jd).getTime())}（中心方位 ${centerAz.toFixed(0)}°・${place.label}）`, 10, top + 4);
+
+    ctx.strokeStyle = pal.fg; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(plotX, plotY + plotH); ctx.lineTo(plotX + plotW, plotY + plotH); ctx.stroke();
+
+    if (opt.starGrid) {
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1;
+      ctx.font = `11px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.fillStyle = pal.sub; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      for (let alt = 10; alt <= 50; alt += 10) {
+        const y = plotY + plotH - alt / 50 * plotH;
+        ctx.beginPath(); ctx.moveTo(plotX, y); ctx.lineTo(plotX + plotW, y); ctx.stroke();
+        ctx.fillText(`${alt}°`, plotX - 6, y);
+      }
+      for (let d = -60; d <= 60; d += 15) {
+        const x = plotX + (d + 60) / 120 * plotW;
+        ctx.beginPath(); ctx.moveTo(x, plotY); ctx.lineTo(x, plotY + plotH); ctx.stroke();
+      }
+    }
+
+    ctx.fillStyle = pal.sub;
+    ctx.font = `11px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (let az = Math.ceil((centerAz - 60) / 22.5) * 22.5; az <= centerAz + 60; az += 22.5) {
+      const d = ((az - centerAz + 540) % 360) - 180;
+      ctx.fillText(Astro.azName((az + 360) % 360), plotX + (d + 60) / 120 * plotW, plotY + plotH + 6);
+    }
+
+    const proj = (ra, dec) => {
+      const hz = Astro.eqToHoriz(ra, dec, panel.jd, place.lat, place.lon);
+      const d = ((hz.az - centerAz + 540) % 360) - 180;
+      if (d < -62 || d > 62 || hz.alt < -3 || hz.alt > 52) return null;
+      return { x: plotX + (d + 60) / 120 * plotW, y: plotY + plotH - Math.max(hz.alt, 0) / 50 * plotH, alt: hz.alt };
+    };
+
+    if (opt.starEcliptic) {
+      ctx.strokeStyle = pal.sub; ctx.lineWidth = 1.8; ctx.beginPath();
+      let started = false;
+      for (let lam = 0; lam <= 360; lam += 2) {
+        const pt = Astro.eclipticPoint(lam, panel.jd);
+        const p = proj(pt.ra, pt.dec);
+        if (p) { if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y); }
+        else started = false;
+      }
+      ctx.stroke();
+    }
+
+    const sp = new Map();
+    for (let i = 0; i < STAR_DATA.s.length; i++) {
+      const [ra, dec, mag] = STAR_DATA.s[i];
+      const p = proj(ra, dec);
+      if (p) sp.set(i, { ...p, mag });
+    }
+    if (opt.starLines) {
+      ctx.strokeStyle = pal.faint; ctx.lineWidth = 1; ctx.beginPath();
+      for (const [, i, j] of STAR_DATA.l) {
+        const a = sp.get(i), b = sp.get(j);
+        if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      }
+      ctx.stroke();
+    }
+    ctx.fillStyle = pal.fg;
+    for (const p of sp.values()) {
+      const r = p.mag < 2 ? 2.4 : 1.4;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const moon = Astro.moonPos(panel.jd);
+    const mp = proj(moon.ra, moon.dec);
+    if (mp) {
+      const phase = Astro.moonPhase(panel.jd);
+      drawMoonPhase(ctx, mp.x, mp.y, 9, phase.illum, phase.isWaxing, pal);
+      if (opt.starLabels) {
+        ctx.fillStyle = pal.fg; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText("月", mp.x + 12, mp.y);
+      }
+    }
+    if (opt.starPlanets) {
+      for (const key of Astro.PLANET_KEYS) {
+        const pos = Astro.planetPos(key, panel.jd);
+        const pp = proj(pos.ra, pos.dec);
+        if (pp && pp.alt > -1) {
+          ctx.fillStyle = pal.planet;
+          ctx.beginPath(); ctx.arc(pp.x, pp.y, 4.5, 0, Math.PI * 2); ctx.fill();
+          if (opt.starLabels) {
+            ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+            ctx.fillText(pos.name, pp.x + 6, pp.y - 4);
+          }
+        }
+      }
+    }
+  });
+}
+
+function drawSolarSystemChart(ctx, w, h, jd, now, opt, pal, compact) {
+  const showSide = !compact && w >= 540;
+  const cx = showSide ? w * 0.40 : w / 2;
+  const cy = h / 2;
+  const maxR = Math.max(40, Math.min(h, showSide ? w * 0.72 : w) / 2 - 28);
+  const orbR = au => maxR * Math.sqrt(au / 30.1);
+  const specs = pal.isRed
+    ? [
+        ["mercury", 4, "#AF3026", false], ["venus", 6, "#E14638", false], ["earth", 6.5, "#F55646", false], ["mars", 5.5, "#D2382C", false],
+        ["jupiter", 11, "#EB4C3C", false], ["saturn", 9.5, "#C83E32", true], ["uranus", 7.5, "#A52E24", false], ["neptune", 7.5, "#912820", false],
+      ]
+    : [
+        ["mercury", 4, "#BEBEBE", false], ["venus", 6, "#F0D7A0", false], ["earth", 6.5, "#64AFFF", false], ["mars", 5.5, "#EB785F", false],
+        ["jupiter", 11, "#DCB991", false], ["saturn", 9.5, "#EBD7A0", true], ["uranus", 7.5, "#96DCE6", false], ["neptune", 7.5, "#6E91F0", false],
+      ];
+
+  const positions = specs.map(([key, size, color, ring]) => {
+    const p = Astro.helio(key, jd);
+    if (opt.starGrid) {
+      ctx.strokeStyle = pal.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, orbR(p.a), 0, Math.PI * 2); ctx.stroke();
+    }
+    return { ...p, size, color, ring };
+  });
+
+  ctx.fillStyle = pal.sun;
+  ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.font = `12px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+  if (opt.starLabels) {
+    ctx.fillStyle = pal.fg; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("太陽", cx, cy + 14);
+  }
+
+  let listY = 30;
+  const infoX = w * 0.77;
+  if (showSide) {
+    ctx.fillStyle = pal.sub; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillText(`${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`, infoX, listY);
+    listY += 26;
+  }
+
+  for (const p of positions) {
+    const rp = orbR(p.r), rad = p.lon * Math.PI / 180;
+    const x = cx + rp * Math.cos(rad), y = cy - rp * Math.sin(rad);
+    if (opt.starPlanets) {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(x, y, p.size, 0, Math.PI * 2); ctx.fill();
+      if (p.ring) {
+        ctx.strokeStyle = p.color; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(x, y, p.size * 1.9, p.size * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      if (opt.starLabels) {
+        ctx.fillStyle = pal.fg; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(p.name, x + p.size + 5, y);
+      }
+    }
+    if (showSide) {
+      ctx.fillStyle = pal.fg; ctx.font = `600 13px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillText(p.name, infoX, listY);
+      ctx.fillStyle = pal.sub; ctx.font = `13px "Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif`;
+      ctx.fillText(`${p.r.toFixed(2)} AU`, infoX + 68, listY);
+      listY += 26;
+    }
+  }
+  if (showSide) {
+    ctx.fillStyle = pal.faint; ctx.textAlign = "left";
+    ctx.fillText("軌道半径は √a 比例（近似）", infoX, listY + 10);
+  }
+}
+
+/* ====== 警報バナー描画（レベル表記なし・枠線なし・角丸なし） ====== */
+function renderWarningBanner(bannerEl, mainEl, subEl, textPrefix, warnings) {
+  subEl.innerHTML = "";
+  const groups = Jma.groupWarnings(warnings);
+  if (!groups.length) {
+    bannerEl.classList.add("hidden");
+    subEl.classList.add("hidden");
+    return;
+  }
+  const top = groups[0];
+  bannerEl.style.background = top.style.bg;
+  bannerEl.style.color = top.style.fg;
+  mainEl.textContent = `${textPrefix}${top.warnings.map(w => w.name).join("・")}`;
+  if (groups.length > 1) {
+    for (let i = 1; i < groups.length; i++) {
+      const g = groups[i];
+      const div = document.createElement("div");
+      div.className = "warn-sub-strip";
+      div.style.background = g.style.bg;
+      div.style.color = g.style.fg;
+      div.textContent = g.warnings.map(w => w.name).join("・");
+      subEl.appendChild(div);
+    }
+    subEl.classList.remove("hidden");
+  } else {
+    subEl.classList.add("hidden");
+  }
+  bannerEl.classList.remove("hidden");
+}
+
+function makeKvRow(label, value) {
+  const row = document.createElement("div");
+  row.className = "kv-row";
+  const l = document.createElement("span");
+  l.className = "kv-label";
+  l.textContent = label;
+  const v = document.createElement("span");
+  v.className = "kv-value";
+  v.textContent = value;
+  row.appendChild(l);
+  row.appendChild(v);
+  return row;
+}
+
+/* ====== 各画面描画 ====== */
+function applyTheme() {
+  const themeAttr = state.settings.redMode ? "red" : (state.settings.theme === "light" ? "light" : "dark");
+  document.documentElement.setAttribute("data-theme", themeAttr);
+}
+
+function recomputeIssPass() {
+  const place = getCurrentPlace();
+  const key = `${place.lat.toFixed(3)},${place.lon.toFixed(3)},${state.tle.fetchedAt}`;
+  const nowMs = Date.now();
+  if (state.issPassPlaceKey === key && nowMs - state.issPassComputedAt < 5 * 60 * 1000) return;
+  state.issPass = state.tle.iss ? Tle.findNextIssPass(state.tle.iss, nowMs, place.lat, place.lon) : null;
+  state.issPassComputedAt = nowMs;
+  state.issPassPlaceKey = key;
+}
+
+function renderHome() {
+  const now = new Date();
+  const place = getCurrentPlace();
+  const pal = getPalette();
+
+  $("homeClock").textContent = fmtTimeMs(now.getTime(), state.settings.clockSeconds);
+  $("homeDatePlace").textContent = `${fmtDateJa(now)}　${place.label}`;
+
+  const jdNow = Astro.jdFromDate(now);
+  const midnightJd = Astro.jstMidnightJd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const phase = Astro.moonPhase(jdNow);
+  const moonEv = Astro.moonEvents(place.lat, place.lon, midnightJd);
+  const sunEv = Astro.sunEvents(place.lat, place.lon, midnightJd);
+
+  const mc = $("homeMoonCanvas");
+  const mctx = mc.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  if (mc.width !== Math.round(84 * dpr)) { mc.width = Math.round(84 * dpr); mc.height = Math.round(84 * dpr); }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, 84, 84);
+  drawMoonPhase(mctx, 42, 42, 36, phase.illum, phase.isWaxing, pal);
+
+  $("homeMoonPhase").textContent = `月齢 ${phase.age.toFixed(1)}　${phase.name}`;
+  $("homeMoonTimes").textContent = `月の出 ${fmtJdTime(moonEv.rise)} ／ 月の入 ${fmtJdTime(moonEv.set)}`;
+  $("homeSunTimes").textContent = `日の出 ${fmtJdTime(sunEv.sunrise)} ／ 日の入 ${fmtJdTime(sunEv.sunset)}`;
+  $("homeTwilight").textContent = `天文薄明 ${fmtJdTime(sunEv.astroDawn)} / ${fmtJdTime(sunEv.astroDusk)}`;
+
+  renderWarningBanner($("homeWarnBanner"), $("homeWarnText"), $("homeWarnSub"), `${place.mun}: `, state.wx.warnings);
+
+  const fc = state.wx.forecast;
+  if (fc && fc.days && fc.days.length) {
+    const today = fc.days[0];
+    const summary = Jma.codeLabel(today.code) || (today.text ? today.text.replace(/\s+/g, " ") : "—");
+    const temps = `最低 ${today.tempMin !== null ? today.tempMin + "℃" : "—"} ／ 最高 ${today.tempMax !== null ? today.tempMax + "℃" : "—"}`;
+    const pop = today.pops.length ? `降水確率 ${today.pops.map(p => `${p.hour}時:${p.pop}%`).join(" / ")}` : "降水確率 —";
+    $("homeWxSummary").textContent = summary;
+    $("homeWxDetail").textContent = `${temps}\n${pop}`;
+    const isOld = state.wx.forecastAt > 0 && (Date.now() - state.wx.forecastAt) >= WX_OLD_THRESHOLD_MS;
+    if (state.wx.isStale || isOld) {
+      const f = state.wx.forecastAt ? fmtMonthDayTime(state.wx.forecastAt) : "不明";
+      $("homeWxOldNote").textContent = state.wx.isStale ? `※取得失敗のため前回値を表示（取得 ${f}）` : `※天気データが2時間以上古いです（取得 ${f}）`;
+      $("homeWxOldNote").classList.remove("hidden");
+    } else {
+      $("homeWxOldNote").classList.add("hidden");
+    }
+  } else if (state.wx.error) {
+    $("homeWxSummary").textContent = "天気データ未取得";
+    $("homeWxDetail").textContent = state.wx.error;
+    $("homeWxOldNote").classList.add("hidden");
+  } else {
+    $("homeWxSummary").textContent = "天気データ取得中…";
+    $("homeWxDetail").textContent = "";
+    $("homeWxOldNote").classList.add("hidden");
+  }
+
+  recomputeIssPass();
+  drawStarChart($("homeStarCanvas"), "sky", true);
+}
+
+function renderCalendar() {
+  $("calMonthPanel").classList.toggle("hidden", state.calShowingDetail);
+  $("calDetailPanel").classList.toggle("hidden", !state.calShowingDetail);
+  if (state.calShowingDetail) { renderCalendarDetail(); return; }
+
+  const y = state.calYear, m = state.calMonth;
+  $("calMonthTitle").textContent = `${y}年${m}月`;
+  const grid = $("calDaysGrid");
+  grid.innerHTML = "";
+
+  const startCol = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const today = new Date();
+  const isThisMonth = today.getFullYear() === y && today.getMonth() + 1 === m;
+  const holidays = getJapaneseHolidaysInMonth(y, m);
+
+  // 月相（主要4位相）
+  const cyclicDist = (a, t) => Math.min(Math.abs(a - t), Math.abs(a - t - Astro.SYNODIC), Math.abs(a - t + Astro.SYNODIC));
+  const isNearestQ = (age, t) => {
+    const d = cyclicDist(age, t);
+    return d < 0.75 && d <= cyclicDist(age - 1, t) && d < cyclicDist(age + 1, t);
+  };
+
+  for (let i = 0; i < startCol; i++) {
+    const blank = document.createElement("div");
+    blank.style.borderBottom = "1px solid var(--line)";
+    grid.appendChild(blank);
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dow = (startCol + day - 1) % 7;
+    const isToday = isThisMonth && day === today.getDate();
+    const hol = holidays[day];
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cal-cell" + (isToday ? " is-today" : "") + (hol ? " is-hol" : "") + (dow === 0 ? " is-sun" : "") + (dow === 6 ? " is-sat" : "");
+    const numEl = document.createElement("span");
+    numEl.className = "cal-day-num";
+    numEl.textContent = String(day);
+    btn.appendChild(numEl);
+
+    if (hol) {
+      const hEl = document.createElement("span");
+      hEl.className = "cal-hol-name";
+      hEl.textContent = hol;
+      btn.appendChild(hEl);
+    }
+    const age = Astro.moonPhase(Astro.jstMidnightJd(y, m, day) + 0.5).age;
+    let ph = "";
+    if (isNearestQ(age, 0)) ph = "●新月";
+    else if (isNearestQ(age, 7.38)) ph = "◐上弦";
+    else if (isNearestQ(age, 14.77)) ph = "○満月";
+    else if (isNearestQ(age, 22.15)) ph = "◑下弦";
+    if (ph) {
+      const pEl = document.createElement("span");
+      pEl.className = "cal-phase-name";
+      pEl.textContent = ph;
+      btn.appendChild(pEl);
+    }
+    btn.addEventListener("click", () => {
+      state.calSelected = { y, m, d: day };
+      state.calShowingDetail = true;
+      renderCalendar();
+    });
+    grid.appendChild(btn);
+  }
+}
+
+function renderCalendarDetail() {
+  const { y, m, d } = state.calSelected;
+  const place = getCurrentPlace();
+  const pal = getPalette();
+  const selDate = new Date(y, m - 1, d, 12, 0, 0);
+  $("calDetailTitle").textContent = `${fmtDateJa(selDate)}　${place.label}`;
+
+  const jdNoon = Astro.jdFromDate(new Date(Date.UTC(y, m - 1, d, 3, 0, 0))); // 12:00 JST
+  const jdMid = Astro.jstMidnightJd(y, m, d);
+  const phase = Astro.moonPhase(jdNoon);
+  const moonEv = Astro.moonEvents(place.lat, place.lon, jdMid);
+  const sunEv = Astro.sunEvents(place.lat, place.lon, jdMid);
+  const kyureki = Astro.lunisolarDate(jdNoon);
+  const exactTerm = Astro.solarTermOnDate(y, m, d);
+  const hol = getJapaneseHolidaysInMonth(y, m)[d];
+
+  const mc = $("calDetailMoonCanvas");
+  const mctx = mc.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  if (mc.width !== Math.round(124 * dpr)) { mc.width = Math.round(124 * dpr); mc.height = Math.round(124 * dpr); }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, 124, 124);
+  drawMoonPhase(mctx, 62, 62, 54, phase.illum, phase.isWaxing, pal);
+
+  $("calDetailMoonAge").textContent = `月齢 ${phase.age.toFixed(1)}日　${phase.name}`;
+  $("calDetailMoonIllum").textContent = `輝面比 ${(phase.illum * 100).toFixed(0)}%`;
+
+  const left = $("calDetailLeftRows");
+  left.innerHTML = "";
+  if (hol) {
+    const r = makeKvRow("祝日", hol);
+    r.lastChild.style.color = pal.holiday;
+    left.appendChild(r);
+  }
+  left.appendChild(makeKvRow("月の出", fmtJdTime(moonEv.rise)));
+  left.appendChild(makeKvRow("月の入", fmtJdTime(moonEv.set)));
+  left.appendChild(makeKvRow("南中", `${fmtJdTime(moonEv.transit.jd)}（高度${moonEv.transit.alt.toFixed(0)}°）`));
+  if (kyureki) left.appendChild(makeKvRow("旧暦（概算）", kyureki.text));
+  if (exactTerm) left.appendChild(makeKvRow("二十四節気", exactTerm));
+
+  const bw = Astro.bestWindow(place.lat, place.lon, y, m, d);
+  $("calDetailBestTime").textContent = `${fmtTimeMs(bw.startMs)} - ${fmtTimeMs(bw.endMs)}`;
+  let reason = "天文薄明の終了後、最も暗い時間帯";
+  if (bw.bestScore < 1.0) reason = "この夜は条件が厳しい（月明かり・薄明）";
+  else if (bw.moonAltAtStart < 0 && bw.moonIllumAtBest > 0.3) reason = "天文薄明の終了後で、月も沈んでいる時間帯";
+  else if (bw.moonIllumAtBest < 0.15) reason = "新月に近く、月明かりが少ない夜";
+  else if (bw.moonAltAtBest > 0 && bw.moonIllumAtBest > 0.5) reason = "月明かりがあるため、明るい天体向き";
+  $("calDetailBestReason").textContent = reason;
+
+  const bars = $("calHourlyBars"), labels = $("calHourlyLabels");
+  bars.innerHTML = ""; labels.innerHTML = "";
+  bw.hourly.forEach((step, idx) => {
+    const b = document.createElement("div");
+    b.className = "cal-hourly-bar";
+    b.style.background = step.score >= 2.4 ? pal.fg : step.score >= 1.6 ? pal.sub : step.score >= 0.8 ? pal.faint : step.score >= 0 ? pal.line : pal.bg;
+    if (step.score < 0) b.style.borderTop = `2px solid ${pal.line}`;
+    bars.appendChild(b);
+    const l = document.createElement("div");
+    l.textContent = idx % 3 === 0 ? pad(new Date(step.ms).getHours()) : "";
+    labels.appendChild(l);
+  });
+
+  const right = $("calDetailRightRows");
+  right.innerHTML = "";
+  right.appendChild(makeKvRow("日の入 / 日の出", `${fmtJdTime(sunEv.sunset)} / ${fmtJdTime(sunEv.sunrise)}`));
+  right.appendChild(makeKvRow("天文薄明 終了 / 開始", `${fmtJdTime(sunEv.astroDusk)} / ${fmtJdTime(sunEv.astroDawn)}`));
+  right.appendChild(makeKvRow("市民薄明 終了 / 開始", `${fmtJdTime(sunEv.civilDusk)} / ${fmtJdTime(sunEv.civilDawn)}`));
+
+  const jdEve = Astro.jdFromUnix((Date.UTC(y, m - 1, d, 20, 0, 0) - 9 * 3600 * 1000) / 1000);
+  const visP = [];
+  for (const key of Astro.PLANET_KEYS) {
+    const p = Astro.planetPos(key, jdEve);
+    const hz = Astro.eqToHoriz(p.ra, p.dec, jdEve, place.lat, place.lon);
+    if (hz.alt > 5) visP.push(`${p.name}（高度${hz.alt.toFixed(0)}°${Astro.azName(hz.az)}）`);
+  }
+  $("calDetailPlanets").textContent = visP.length ? visP.join("、") : "なし";
+
+  const showers = getActiveMeteorShowers(m, d);
+  const shEl = $("calDetailShowers");
+  if (showers.length) {
+    shEl.textContent = "流星群　" + showers.map(s => s.nearPeak ? `${s.name}（極大期）` : s.name).join("、");
+    shEl.classList.remove("hidden");
+  } else {
+    shEl.classList.add("hidden");
+  }
+
+  const dateStr = `${y}-${pad(m)}-${pad(d)}`;
+  const sum = Jma.findForDate(state.wx.forecast, dateStr);
+  if (!state.wx.forecast) {
+    $("calDetailWeather").textContent = "天気（気象庁） 予報を取得できていません";
+  } else if (!sum) {
+    $("calDetailWeather").textContent = "天気（気象庁） この日の予報データはありません";
+  } else {
+    const parts = [`天気（気象庁） ${sum.label}`];
+    if (sum.pop !== null) parts.push(`降水確率 ${sum.pop}%`);
+    if (sum.tempMin !== null && sum.tempMax !== null) parts.push(`${sum.tempMin}〜${sum.tempMax}℃`);
+    else if (sum.tempMax !== null) parts.push(`最高 ${sum.tempMax}℃`);
+    else if (sum.tempMin !== null) parts.push(`最低 ${sum.tempMin}℃`);
+    $("calDetailWeather").textContent = parts.join("　");
+  }
+}
+
+function renderClock() {
+  const now = new Date();
+  const place = getCurrentPlace();
+  const pal = getPalette();
+  const phase = Astro.moonPhase(Astro.jdFromDate(now));
+  const analog = state.settings.clockAnalog;
+
+  $("clockDigital").classList.toggle("hidden", analog);
+  $("clockAnalogCanvas").classList.toggle("hidden", !analog);
+  $("clockDigital").textContent = fmtTimeMs(now.getTime(), state.settings.clockSeconds);
+  $("clockDateLine").textContent = fmtDateJa(now);
+  $("clockSubLine").textContent = `${place.label}　月齢 ${phase.age.toFixed(1)}（${phase.name}）`;
+  if (analog) drawAnalogClock($("clockAnalogCanvas"), now, pal, state.settings.clockSeconds);
+}
+
+function renderAstro() {
+  $("astroPage1").classList.toggle("hidden", state.astroPage !== 1);
+  $("astroPage2").classList.toggle("hidden", state.astroPage !== 2);
+
+  if (state.astroPage === 2) {
+    const season = CHEAT_SHEET[state.seasonKey] || CHEAT_SHEET.winter;
+    $("astroSeasonTitle").textContent = `${season.label}の観望天体`;
+    document.querySelectorAll(".season-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.season === state.seasonKey));
+    const tbody = $("astroCheatRows");
+    tbody.innerHTML = "";
+    for (const [name, kind, dist, note] of season.items) {
+      const tr = document.createElement("tr");
+      [name, kind, dist, note].forEach((val, idx) => {
+        const td = document.createElement("td");
+        td.textContent = val;
+        if (idx === 1 || idx === 3) td.style.color = "var(--sub)";
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    }
+    return;
+  }
+
+  const now = new Date();
+  const place = getCurrentPlace();
+  const pal = getPalette();
+  const jdNow = Astro.jdFromDate(now);
+  const jdMid = Astro.jstMidnightJd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  $("astroTitle").textContent = `${fmtDateJa(now)}　天文情報（${place.label}）`;
+
+  const phase = Astro.moonPhase(jdNow);
+  const mPos = Astro.moonPos(jdNow);
+  const mHz = Astro.eqToHoriz(mPos.ra, mPos.dec, jdNow, place.lat, place.lon);
+  const mEv = Astro.moonEvents(place.lat, place.lon, jdMid);
+  const sEv = Astro.sunEvents(place.lat, place.lon, jdMid);
+  const term = Astro.solarTerm(jdNow);
+  const kyureki = Astro.lunisolarDate(jdNow);
+
+  const mc = $("astroMoonCanvas");
+  const mctx = mc.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  if (mc.width !== Math.round(80 * dpr)) { mc.width = Math.round(80 * dpr); mc.height = Math.round(80 * dpr); }
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mctx.clearRect(0, 0, 80, 80);
+  drawMoonPhase(mctx, 40, 40, 34, phase.illum, phase.isWaxing, pal);
+
+  $("astroMoonAge").textContent = `月齢 ${phase.age.toFixed(1)}日`;
+  $("astroMoonDetail").textContent = `${phase.name}　輝面比 ${(phase.illum * 100).toFixed(0)}%`;
+
+  const left = $("astroLeftRows");
+  left.innerHTML = "";
+  left.appendChild(makeKvRow("月の出", fmtJdTime(mEv.rise)));
+  left.appendChild(makeKvRow("月の入", fmtJdTime(mEv.set)));
+  left.appendChild(makeKvRow("南中", `${fmtJdTime(mEv.transit.jd)}（高度${mEv.transit.alt.toFixed(0)}°）`));
+  left.appendChild(makeKvRow("現在の月", `高度${mHz.alt.toFixed(0)}° ${Astro.azName(mHz.az)}`));
+  const spacer = document.createElement("div"); spacer.style.height = "6px"; left.appendChild(spacer);
+  left.appendChild(makeKvRow("日の出", fmtJdTime(sEv.sunrise)));
+  left.appendChild(makeKvRow("日の入", fmtJdTime(sEv.sunset)));
+  left.appendChild(makeKvRow("市民薄明", `${fmtJdTime(sEv.civilDawn)} - ${fmtJdTime(sEv.civilDusk)}`));
+  left.appendChild(makeKvRow("航海薄明", `${fmtJdTime(sEv.nauticalDawn)} - ${fmtJdTime(sEv.nauticalDusk)}`));
+  left.appendChild(makeKvRow("天文薄明", `${fmtJdTime(sEv.astroDawn)} - ${fmtJdTime(sEv.astroDusk)}`));
+  const nt = term.nextJd ? (() => { const dt = Astro.jdToDate(term.nextJd); return `${pad(dt.getMonth() + 1)}/${pad(dt.getDate())}`; })() : "—";
+  left.appendChild(makeKvRow("二十四節気", `${term.current}（次 ${term.nextName} ${nt}）`));
+  left.appendChild(makeKvRow("旧暦（概算）", kyureki ? kyureki.text : "不明"));
+
+  const pBody = $("astroPlanetRows");
+  pBody.innerHTML = "";
+  for (const key of Astro.PLANET_KEYS) {
+    const pos = Astro.planetPos(key, jdNow);
+    const hz = Astro.eqToHoriz(pos.ra, pos.dec, jdNow, place.lat, place.lon);
+    const tr = document.createElement("tr");
+    tr.className = hz.alt >= 0 ? "is-up" : "is-down";
+    [pos.name, `${pos.mag.toFixed(1)}等`, `${hz.alt.toFixed(0)}°`, Astro.azName(hz.az)].forEach(txt => {
+      const td = document.createElement("td"); td.textContent = txt; tr.appendChild(td);
+    });
+    pBody.appendChild(tr);
+  }
+
+  recomputeIssPass();
+  const issEl = $("astroIssText");
+  if (!state.tle.iss) {
+    issEl.textContent = state.tle.error ? `ISS 軌道要素取得失敗（${state.tle.error}）` : "ISS 軌道要素（TLE）未取得";
+    issEl.style.color = "var(--sub)";
+  } else if (!state.issPass) {
+    issEl.textContent = "ISS 36時間以内に見える通過なし";
+    issEl.style.color = "var(--sub)";
+  } else {
+    issEl.textContent = `ISS ${fmtMonthDayTime(state.issPass.startMs)}〜${fmtTimeMs(state.issPass.endMs)}　最大高度${state.issPass.maxAlt.toFixed(0)}°`;
+    issEl.style.color = "var(--fg)";
+  }
+  const tleSuffix = state.tle.fetchedAt ? `（CelesTrak TLE取得 ${fmtMonthDayTime(state.tle.fetchedAt)}）` : "";
+  $("astroIssNote").textContent = `Kepler＋J2永年項による近似計算（SGP4ではない）のため、数分〜数度ずれることがあります。${tleSuffix}`;
+
+  const showers = getActiveMeteorShowers(now.getMonth() + 1, now.getDate());
+  const mSec = $("astroMeteorSection");
+  if (!showers.length) {
+    mSec.classList.add("hidden");
+  } else {
+    mSec.classList.remove("hidden");
+    const mGrid = $("astroMeteorGrid");
+    mGrid.innerHTML = "";
+    for (const s of showers) {
+      const div = document.createElement("div");
+      div.textContent = `${s.name}${s.nearPeak ? "（極大期）" : ""}　${s.period}・極大${s.peak}頃・ZHR ${s.zhr}・約${s.jp}個/時`;
+      div.style.fontWeight = s.nearPeak ? "700" : "400";
+      div.style.color = s.nearPeak ? "var(--fg)" : "var(--sub)";
+      mGrid.appendChild(div);
+    }
+  }
+}
+
+function formatDayDetail(d, includePops) {
+  if (!d) return "データなし";
+  const text = (d.text && d.text.trim()) ? d.text.replace(/\s+/g, " ").trim() : Jma.codeLabel(d.code);
+  const tmin = d.tempMin !== null ? `${d.tempMin}℃` : "—";
+  const tmax = d.tempMax !== null ? `${d.tempMax}℃` : "—";
+  const wind = (d.wind && d.wind.trim()) ? d.wind.replace(/\s+/g, " ").trim() : "—";
+  if (includePops) {
+    const pops = d.pops.length ? d.pops.map(p => `${p.hour}時 ${p.pop}%`).join(" / ") : "—";
+    return `${text}\n気温 ${tmin} / ${tmax}　降水確率 ${pops}\n風 ${wind}`;
+  }
+  return `${text}\n気温 ${tmin} / ${tmax}\n風 ${wind}`;
+}
+
+function renderWeather() {
+  const place = getCurrentPlace();
+  const pal = getPalette();
+  $("wxHeader").textContent = `天気　${place.label}（${place.areaLabel}）`;
+  $("wxWeeklyHeader").textContent = `週間予報（${place.weeklyLabel}）`;
+
+  const staleEl = $("wxStaleBanner");
+  const isOld = state.wx.forecastAt > 0 && (Date.now() - state.wx.forecastAt) >= WX_OLD_THRESHOLD_MS;
+  const fetchedStr = state.wx.forecastAt ? fmtMonthDayTime(state.wx.forecastAt) : "不明";
+  if (state.wx.isStale || isOld) {
+    staleEl.textContent = state.wx.isStale
+      ? `取得失敗のため前回値を表示しています（取得 ${fetchedStr}）。${state.wx.error || ""}`
+      : `天気データが2時間以上古いです（取得 ${fetchedStr}）。`;
+    staleEl.classList.remove("hidden");
+  } else {
+    staleEl.classList.add("hidden");
+  }
+
+  renderWarningBanner($("wxWarnBanner"), $("wxWarnText"), $("wxWarnSub"), `${place.mun} 発表中：`, state.wx.warnings);
+
+  const fc = state.wx.forecast;
+  const srcEl = $("wxSource");
+  if (!fc) {
+    drawWeatherIcon($("wxTodayIcon"), null, pal);
+    drawWeatherIcon($("wxTomorrowIcon"), null, pal);
+    $("wxTodayDetail").textContent = state.wx.error || "天気データを取得中、または取得できていません。";
+    $("wxTomorrowDetail").textContent = "—";
+    $("wxTimelinePane").classList.add("hidden");
+    $("wxTodayPane").style.gridColumn = "1 / -1";
+    $("wxWeeklyGrid").innerHTML = "";
+    $("wxWeeklyEmpty").classList.remove("hidden");
+    srcEl.innerHTML = '出典：<a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>（未取得）';
+    return;
+  }
+
+  const reportStr = fc.reportDatetime ? fc.reportDatetime.slice(0, 16).replace("T", " ") : "不明";
+  srcEl.innerHTML = '出典：<a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>';
+  srcEl.appendChild(document.createTextNode(`（${reportStr}発表）　取得 ${fetchedStr}`));
+
+  const today = fc.days[0];
+  drawWeatherIcon($("wxTodayIcon"), today ? today.code : null, pal);
+  const tl = Jma.buildTimeline(today);
+  $("wxTodayDetail").textContent = formatDayDetail(today, tl.length === 0);
+
+  if (tl.length > 0) {
+    $("wxTimelinePane").classList.remove("hidden");
+    $("wxTodayPane").style.gridColumn = "";
+    const tg = $("wxTimelineGrid");
+    tg.style.gridTemplateColumns = `repeat(${tl.length}, minmax(0, 1fr))`;
+    tg.innerHTML = "";
+    for (const pt of tl) {
+      const col = document.createElement("div"); col.className = "wx-tl-col";
+      const tm = document.createElement("div"); tm.className = "wx-tl-time"; tm.textContent = `${pt.hour}時`;
+      const host = document.createElement("div"); host.className = "wx-tl-bar-host";
+      if (pt.pop !== null) {
+        const bar = document.createElement("div");
+        bar.className = "wx-tl-bar" + (pt.pop === 0 ? " zero" : "");
+        bar.style.height = `${Math.max(2, Math.round(30 * Astro.clamp(pt.pop, 0, 100) / 100))}px`;
+        host.appendChild(bar);
+      }
+      const pp = document.createElement("div"); pp.className = "wx-tl-pop"; pp.textContent = pt.pop !== null ? `${pt.pop}%` : "—";
+      const tp = document.createElement("div"); tp.className = "wx-tl-temp"; tp.textContent = pt.temp !== null ? `${pt.temp}℃` : "—";
+      col.append(tm, host, pp, tp);
+      tg.appendChild(col);
+    }
+  } else {
+    $("wxTimelinePane").classList.add("hidden");
+    $("wxTodayPane").style.gridColumn = "1 / -1";
+  }
+
+  const tom = fc.days[1];
+  drawWeatherIcon($("wxTomorrowIcon"), tom ? tom.code : null, pal);
+  $("wxTomorrowDetail").textContent = formatDayDetail(tom, true);
+
+  const wg = $("wxWeeklyGrid");
+  wg.innerHTML = "";
+  if (!fc.weekly || !fc.weekly.length) {
+    $("wxWeeklyEmpty").classList.remove("hidden");
+  } else {
+    $("wxWeeklyEmpty").classList.add("hidden");
+    fc.weekly.slice(0, 7).forEach(w => {
+      const col = document.createElement("div"); col.className = "wx-week-col";
+      const dt = w.date && w.date.length >= 10 ? new Date(Number(w.date.slice(0, 4)), Number(w.date.slice(5, 7)) - 1, Number(w.date.slice(8, 10))) : null;
+      const dEl = document.createElement("div"); dEl.className = "wx-week-date";
+      dEl.textContent = dt ? `${dt.getMonth() + 1}/${dt.getDate()}` : (w.date || "");
+      const dowEl = document.createElement("div"); dowEl.className = "wx-week-dow";
+      dowEl.textContent = dt ? WEEKDAYS_JA[dt.getDay()] : "";
+      const icon = document.createElement("canvas"); icon.className = "wx-week-icon"; icon.width = 56; icon.height = 48;
+      const lEl = document.createElement("div"); lEl.className = "wx-week-label"; lEl.textContent = Jma.codeLabel(w.code);
+      const pEl = document.createElement("div"); pEl.className = "wx-week-sub"; pEl.textContent = w.pop !== null ? `${w.pop}%` : "-";
+      const tEl = document.createElement("div"); tEl.className = "wx-week-sub";
+      tEl.textContent = `${w.tempMin !== null ? w.tempMin : "-"}/${w.tempMax !== null ? w.tempMax : "-"}℃`;
+      col.append(dEl, dowEl, icon, lEl, pEl, tEl);
+      wg.appendChild(col);
+      drawWeatherIcon(icon, w.code, pal);
+    });
+  }
+}
+
+function renderStarChartScreen() {
+  document.querySelectorAll(".star-mode-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.mode === state.starMode));
+  $("starCtlLabels").checked = !!state.settings.starLabels;
+  $("starCtlLines").checked = !!state.settings.starLines;
+  $("starCtlSats").checked = !!state.settings.starSatellites;
+
+  recomputeIssPass();
+  drawStarChart($("skyStarCanvas"), state.starMode, false);
+
+  const parts = ["星図データ: Astro Commons（CC BY 4.0）/ HYG Database v4.1（CC BY-SA 4.0）"];
+  if (state.settings.starSatellites || state.settings.starIss) {
+    const tStr = state.tle.fetchedAt ? `取得 ${fmtMonthDayTime(state.tle.fetchedAt)}` : (state.tle.error ? `取得失敗: ${state.tle.error}` : "未取得");
+    parts.push(`人工衛星・ISS: CelesTrak TLEによるKepler＋J2近似（SGP4ではないため数分〜数度ずれることがあります・${tStr}）`);
+  }
+  $("starFootNote").textContent = parts.join(" ／ ");
+}
+
+function renderSettings() {
+  const place = getCurrentPlace();
+  const sel = $("setPlace");
+  if (!sel.options.length) {
+    for (const p of PLACES) {
+      const o = document.createElement("option");
+      o.value = p.id;
+      o.textContent = p.label;
+      sel.appendChild(o);
+    }
+  }
+  sel.value = place.isGeo ? (state.settings.customGeo.nearestId || PLACES[0].id) : place.id;
+  $("setPlaceInfo").textContent = place.isGeo
+    ? `現在地を使用中（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}）。天気・警報は最寄りの「${place.baseLabel}（${place.areaLabel}／${place.mun}）」を表示しています。`
+    : `選択中: ${place.label}（緯度 ${place.lat.toFixed(3)} / 経度 ${place.lon.toFixed(3)}／気象庁 ${place.areaLabel}・警報 ${place.mun}）`;
+
+  $("setTheme").value = state.settings.theme === "light" ? "light" : "dark";
+  $("setRedMode").checked = !!state.settings.redMode;
+  $("setClockSeconds").checked = !!state.settings.clockSeconds;
+  $("setStarLabels").checked = !!state.settings.starLabels;
+  $("setStarLines").checked = !!state.settings.starLines;
+  $("setStarPlanets").checked = !!state.settings.starPlanets;
+  $("setStarSatellites").checked = !!state.settings.starSatellites;
+  $("setStarIss").checked = !!state.settings.starIss;
+  $("setStarEcliptic").checked = !!state.settings.starEcliptic;
+  $("setStarGrid").checked = !!state.settings.starGrid;
+
+  const tleAt = state.tle.fetchedAt ? fmtMonthDayTime(state.tle.fetchedAt) : "未取得";
+  const nextMin = state.tle.fetchedAt ? Math.max(0, Math.ceil((TLE_REFRESH_MS - (Date.now() - state.tle.fetchedAt)) / 60000)) : 0;
+  $("setTleStatus").textContent = state.tle.fetchedAt
+    ? `CelesTrak TLEキャッシュ: ${tleAt} 取得（${state.tle.sats.length}機＋ISS）。利用ポリシーにより次回取得まで約${nextMin}分待機します。`
+    : (state.tle.error ? `CelesTrak TLE取得失敗: ${state.tle.error}` : "CelesTrak TLE: 未取得（120分間隔でキャッシュ保存）");
+}
+
+function renderActiveScreen() {
+  if (state.screen === "home") renderHome();
+  else if (state.screen === "calendar") renderCalendar();
+  else if (state.screen === "clock") renderClock();
+  else if (state.screen === "astro") renderAstro();
+  else if (state.screen === "weather") renderWeather();
+  else if (state.screen === "starchart") renderStarChartScreen();
+  else if (state.screen === "settings") renderSettings();
+}
+
+function showScreen(id) {
+  if (!SCREEN_ORDER.includes(id)) id = "home";
+  state.screen = id;
+  document.querySelectorAll(".screen").forEach(el => el.classList.toggle("active", el.id === `screen-${id}`));
+  document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.screen === id));
+  requestAnimationFrame(renderActiveScreen);
+}
+
+/* ====== データ取得（気象庁 / CelesTrak 120分キャッシュ厳守） ====== */
+function loadWeatherCache(office) {
+  try {
+    const raw = localStorage.getItem(WX_CACHE_PREFIX + office);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveWeatherCache(office, data) {
+  try { localStorage.setItem(WX_CACHE_PREFIX + office, JSON.stringify(data)); } catch {}
+}
+
+async function fetchWeather(force = false) {
+  const place = getCurrentPlace();
+  const office = place.office;
+  const cached = loadWeatherCache(office) || {};
+  const now = Date.now();
+  let fJson = cached.forecastJson || null, wJson = cached.warningJson || null;
+  let fAt = cached.forecastAt || 0, wAt = cached.warningAt || 0;
+  let isStale = false, err = null;
+
+  const needF = force || !fJson || (now - fAt) >= WX_REFRESH_MS;
+  const needW = force || !wJson || (now - wAt) >= WX_REFRESH_MS;
+
+  if (needF) {
+    try {
+      const r = await fetch(`https://www.jma.go.jp/bosai/forecast/data/forecast/${office}.json`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      fJson = await r.text(); fAt = now;
+    } catch (e) {
+      isStale = true; err = `天気予報の取得に失敗しました（${e.message || e}）`;
+    }
+  }
+  if (needW) {
+    try {
+      const r = await fetch(`https://www.jma.go.jp/bosai/warning/data/r8/${office}.json`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      wJson = await r.text(); wAt = now;
+    } catch (e) {
+      if (!err) err = `警報情報の取得に失敗しました（${e.message || e}）`;
+      isStale = true;
+    }
+  }
+  if (fJson || wJson) saveWeatherCache(office, { forecastJson: fJson, warningJson: wJson, forecastAt: fAt, warningAt: wAt });
+
+  // 取得中に地点が変わっていたら破棄
+  if (getCurrentPlace().office !== office) return;
+  state.wx = {
+    forecast: fJson ? Jma.parseForecast(fJson, place.subarea, place.tempArea, office) : null,
+    warnings: wJson ? Jma.parseWarnings(wJson, place.munCode) : [],
+    forecastAt: fAt, warningAt: wAt, isStale, error: err,
+  };
+  if (state.screen === "home" || state.screen === "weather" || state.screen === "calendar") renderActiveScreen();
+}
+
+function loadTleCache() {
+  try {
+    const raw = localStorage.getItem(TLE_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function applyTleText(text, fetchedAt) {
+  const parsed = Tle.parseGroup(text);
+  state.tle = { iss: parsed.iss, sats: parsed.sats, fetchedAt, error: null };
+  state.issPassPlaceKey = "";
+  recomputeIssPass();
+}
+
+async function fetchTleIfNeeded() {
+  if (!state.settings.starSatellites && !state.settings.starIss) return;
+  const cached = loadTleCache();
+  const now = Date.now();
+  if (cached && cached.text && cached.fetchedAt) {
+    applyTleText(cached.text, cached.fetchedAt);
+    if (now - cached.fetchedAt < TLE_REFRESH_MS) return; // 120分未満は絶対再取得しない
+  }
+  try {
+    const r = await fetch(CELESTRAK_VISUAL_URL);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const text = await r.text();
+    const parsed = Tle.parseGroup(text);
+    if (!parsed.iss && !parsed.sats.length) throw new Error("TLE形式を解釈できませんでした");
+    try { localStorage.setItem(TLE_CACHE_KEY, JSON.stringify({ text, fetchedAt: now })); } catch {}
+    state.tle = { iss: parsed.iss, sats: parsed.sats, fetchedAt: now, error: null };
+    state.issPassPlaceKey = "";
+    recomputeIssPass();
+  } catch (e) {
+    state.tle.error = String(e.message || e);
+  }
+  if (state.screen === "home" || state.screen === "astro" || state.screen === "starchart" || state.screen === "settings") renderActiveScreen();
+}
+
+/* ====== イベント登録 ====== */
+function bindEvents() {
+  document.querySelectorAll(".nav-btn").forEach(btn => {
+    btn.addEventListener("click", () => showScreen(btn.dataset.screen));
+  });
+
+  $("navRefreshBtn").addEventListener("click", () => {
+    fetchWeather(true);
+    fetchTleIfNeeded(); // 120分未満は再取得しない
+    renderActiveScreen();
+  });
+
+  $("navFullScreenBtn").addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  // キーボード操作（1〜7・左右矢印）
+  document.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    if (tag === "input" || tag === "select" || tag === "textarea") return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key >= "1" && e.key <= "7") {
+      showScreen(SCREEN_ORDER[Number(e.key) - 1]);
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      const idx = SCREEN_ORDER.indexOf(state.screen);
+      const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + SCREEN_ORDER.length) % SCREEN_ORDER.length;
+      showScreen(SCREEN_ORDER[next]);
+    }
+  });
+
+  // 時計画面クリック切替（ボタンなし・アプリ版仕様）
+  $("screen-clock").addEventListener("click", () => {
+    const sel = window.getSelection();
+    if (sel && sel.toString().length > 0) return;
+    state.settings.clockAnalog = !state.settings.clockAnalog;
+    saveSettings();
+    renderClock();
+  });
+
+  // カレンダー
+  $("calPrevMonth").addEventListener("click", () => {
+    state.calMonth -= 1;
+    if (state.calMonth < 1) { state.calMonth = 12; state.calYear -= 1; }
+    renderCalendar();
+  });
+  $("calNextMonth").addEventListener("click", () => {
+    state.calMonth += 1;
+    if (state.calMonth > 12) { state.calMonth = 1; state.calYear += 1; }
+    renderCalendar();
+  });
+  $("calTodayBtn").addEventListener("click", () => {
+    const d = new Date();
+    state.calYear = d.getFullYear(); state.calMonth = d.getMonth() + 1;
+    state.calSelected = { y: state.calYear, m: state.calMonth, d: d.getDate() };
+    renderCalendar();
+  });
+  $("calBackBtn").addEventListener("click", () => { state.calShowingDetail = false; renderCalendar(); });
+  const shiftSelectedDay = delta => {
+    const d = new Date(state.calSelected.y, state.calSelected.m - 1, state.calSelected.d + delta);
+    state.calSelected = { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+    state.calYear = state.calSelected.y; state.calMonth = state.calSelected.m;
+    renderCalendarDetail();
+  };
+  $("calPrevDay").addEventListener("click", () => shiftSelectedDay(-1));
+  $("calNextDay").addEventListener("click", () => shiftSelectedDay(1));
+
+  // 天文
+  $("astroToCheatBtn").addEventListener("click", () => { state.astroPage = 2; renderAstro(); });
+  $("astroBackBtn").addEventListener("click", () => { state.astroPage = 1; renderAstro(); });
+  document.querySelectorAll(".season-btn").forEach(btn => {
+    btn.addEventListener("click", () => { state.seasonKey = btn.dataset.season; renderAstro(); });
+  });
+
+  // 星図
+  document.querySelectorAll(".star-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => { state.starMode = btn.dataset.mode; renderStarChartScreen(); });
+  });
+  $("starCtlLabels").addEventListener("change", e => { state.settings.starLabels = e.target.checked; saveSettings(); renderStarChartScreen(); });
+  $("starCtlLines").addEventListener("change", e => { state.settings.starLines = e.target.checked; saveSettings(); renderStarChartScreen(); });
+  $("starCtlSats").addEventListener("change", e => {
+    state.settings.starSatellites = e.target.checked; saveSettings();
+    if (e.target.checked) fetchTleIfNeeded();
+    renderStarChartScreen();
+  });
+  $("starRedrawBtn").addEventListener("click", renderStarChartScreen);
+
+  // 設定
+  $("setPlace").addEventListener("change", e => {
+    state.settings.placeId = e.target.value;
+    state.settings.customGeo = null;
+    saveSettings();
+    state.issPassPlaceKey = "";
+    fetchWeather(false);
+    renderSettings();
+  });
+  $("setGeoBtn").addEventListener("click", () => {
+    if (!navigator.geolocation) {
+      $("setPlaceInfo").textContent = "このブラウザでは現在地を取得できません。";
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(pos => {
+      const lat = pos.coords.latitude, lon = pos.coords.longitude;
+      const nearest = findNearestPlace(lat, lon);
+      state.settings.customGeo = { lat, lon, nearestId: nearest.id };
+      saveSettings();
+      state.issPassPlaceKey = "";
+      fetchWeather(false);
+      renderSettings();
+    }, () => {
+      $("setPlaceInfo").textContent = "現在地を取得できませんでした。地点一覧から選択してください。";
+    });
+  });
+  $("setTheme").addEventListener("change", e => { state.settings.theme = e.target.value; saveSettings(); applyTheme(); renderActiveScreen(); });
+  $("setRedMode").addEventListener("change", e => { state.settings.redMode = e.target.checked; saveSettings(); applyTheme(); renderActiveScreen(); });
+  $("setClockSeconds").addEventListener("change", e => { state.settings.clockSeconds = e.target.checked; saveSettings(); });
+
+  const bindStarSet = (id, key) => {
+    $(id).addEventListener("change", e => {
+      state.settings[key] = e.target.checked;
+      saveSettings();
+      if ((key === "starSatellites" || key === "starIss") && e.target.checked) fetchTleIfNeeded();
+    });
+  };
+  bindStarSet("setStarLabels", "starLabels");
+  bindStarSet("setStarLines", "starLines");
+  bindStarSet("setStarPlanets", "starPlanets");
+  bindStarSet("setStarSatellites", "starSatellites");
+  bindStarSet("setStarIss", "starIss");
+  bindStarSet("setStarEcliptic", "starEcliptic");
+  bindStarSet("setStarGrid", "starGrid");
+
+  window.addEventListener("resize", () => {
+    if (state.screen === "home" || state.screen === "clock" || state.screen === "starchart" || state.screen === "weather") {
+      renderActiveScreen();
+    }
+  });
+}
+
+/* ====== 起動 ====== */
+function init() {
+  applyTheme();
+  bindEvents();
+  const cachedTle = loadTleCache();
+  if (cachedTle && cachedTle.text && cachedTle.fetchedAt) applyTleText(cachedTle.text, cachedTle.fetchedAt);
+  const cachedWx = loadWeatherCache(getCurrentPlace().office);
+  if (cachedWx && (cachedWx.forecastJson || cachedWx.warningJson)) {
+    const place = getCurrentPlace();
+    state.wx = {
+      forecast: cachedWx.forecastJson ? Jma.parseForecast(cachedWx.forecastJson, place.subarea, place.tempArea, place.office) : null,
+      warnings: cachedWx.warningJson ? Jma.parseWarnings(cachedWx.warningJson, place.munCode) : [],
+      forecastAt: cachedWx.forecastAt || 0, warningAt: cachedWx.warningAt || 0, isStale: false, error: null,
+    };
+  }
+  renderSettings();
+  showScreen("home");
+  fetchWeather(false);
+  fetchTleIfNeeded();
+
+  setInterval(() => {
+    if (state.screen === "clock") renderClock();
+    else if (state.screen === "home") {
+      $("homeClock").textContent = fmtTimeMs(Date.now(), state.settings.clockSeconds);
+    }
+  }, 1000);
+  setInterval(() => {
+    if (state.screen === "home" || state.screen === "astro" || state.screen === "starchart") renderActiveScreen();
+  }, 60 * 1000);
+  setInterval(() => fetchWeather(false), WX_REFRESH_MS);
+  setInterval(fetchTleIfNeeded, TLE_REFRESH_MS);
+}
+
+init();
 </script>
 </body>
 </html>
