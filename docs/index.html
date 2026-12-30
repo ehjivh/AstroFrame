@@ -2319,8 +2319,7 @@ const WARNING_LEVEL_STYLES = {
 };
 
 const PLACES = [
-  { id: "misato", label: "みさと天文台（紀美野町）", lat: 34.165, lon: 135.505, office: "300000", subarea: "300010", tempArea: "和歌山", mun: "紀美野町", munCode: "3030400", areaLabel: "和歌山県北部", weeklyLabel: "和歌山県" },
-  { id: "kainan", label: "海南市", lat: 34.230, lon: 135.192, office: "300000", subarea: "300010", tempArea: "和歌山", mun: "海南市", munCode: "3020200", areaLabel: "和歌山県北部", weeklyLabel: "和歌山県" },
+  { id: "wakayama-north", label: "和歌山県北部", lat: 34.226, lon: 135.167, office: "300000", subarea: "300010", tempArea: "和歌山", mun: "和歌山市", munCode: "3020100", areaLabel: "和歌山県北部", weeklyLabel: "和歌山県" },
   { id: "osaka", label: "大阪市", lat: 34.693, lon: 135.502, office: "270000", subarea: "270000", tempArea: "大阪", mun: "大阪市", munCode: "2710000", areaLabel: "大阪府", weeklyLabel: "大阪府" },
   { id: "tokyo", label: "東京都", lat: 35.689, lon: 139.692, office: "130000", subarea: "130010", tempArea: "東京", mun: "千代田区", munCode: "1310100", areaLabel: "東京地方", weeklyLabel: "東京都" },
   { id: "sapporo", label: "札幌市", lat: 43.064, lon: 141.347, office: "016000", subarea: "016010", tempArea: "札幌", mun: "札幌市", munCode: "0110000", areaLabel: "石狩地方", weeklyLabel: "石狩・空知・後志地方" },
@@ -2452,7 +2451,7 @@ const STAR_SETTING_CONTROLS = [
 ];
 
 const DEFAULT_SETTINGS = {
-  placeId: "misato",
+  placeId: "wakayama-north",
   customGeo: null,
   customPlaces: [],
   homeLeftMode: "starchart",
@@ -3540,6 +3539,7 @@ function buildCustomPlaceEntry(id, label, lat, lon, jmaPresetId, jma) {
   return entry;
 }
 
+const LEGACY_PLACE_IDS = { misato: "wakayama-north", kainan: "wakayama-north" };
 function loadSettings() {
   const obj = readStorageJson(SETTINGS_KEY);
   const merged = { ...DEFAULT_SETTINGS, ...(isPlainObject(obj) ? obj : {}) };
@@ -3549,6 +3549,7 @@ function loadSettings() {
   if (!FONT_PRESETS[merged.fontFamily]) merged.fontFamily = "default";
   if (merged.homeLeftMode !== "photo" && merged.homeLeftMode !== "starchart") merged.homeLeftMode = "starchart";
   merged.photoIntervalSec = clampPhotoIntervalSec(merged.photoIntervalSec);
+  if (LEGACY_PLACE_IDS[merged.placeId]) merged.placeId = LEGACY_PLACE_IDS[merged.placeId];
   return merged;
 }
 
