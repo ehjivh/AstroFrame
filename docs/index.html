@@ -1672,6 +1672,8 @@ html[data-theme="red"] #homePhotoImg {
     filter: none;
   }
 }
+input[type="file"] { color: var(--fg); }
+input[type="file"]::file-selector-button { background: var(--surface); color: var(--fg); border: 1px solid var(--line); padding: 4px 10px; cursor: pointer; }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0D1117">
@@ -4304,6 +4306,12 @@ function recomputeIssPass() {
   state.issPassPlaceKey = key;
 }
 
+function pickForecastDay(fc, offsetDays) {
+  if (!fc || !fc.days || !fc.days.length) return null;
+  const now = new Date(Date.now() + 9 * 3600 * 1000 + offsetDays * 86400 * 1000);
+  const key = now.toISOString().slice(0, 10);
+  return fc.days.find(d => d.date === key) || fc.days[Math.min(offsetDays, fc.days.length - 1)];
+}
 function renderHome() {
   const now = new Date();
   const place = getCurrentPlace();
@@ -4329,7 +4337,7 @@ function renderHome() {
 
   const fc = state.wx.forecast;
   if (fc && fc.days && fc.days.length) {
-    const today = fc.days[0];
+    const today = pickForecastDay(fc, 0);
     const summary = Jma.codeLabel(today.code) || (today.text ? today.text.replace(/\s+/g, " ") : "—");
     const temps = `最低 ${fmtTempOrDash(today.tempMin)} ／ 最高 ${fmtTempOrDash(today.tempMax)}`;
     const pop = today.pops.length ? `降水確率 ${today.pops.map(p => `${p.hour}時:${p.pop}%`).join(" / ")}` : "降水確率 —";
@@ -4731,7 +4739,7 @@ function renderWeatherWeekly(weekly, pal) {
 function renderWeather() {
   const place = getCurrentPlace();
   const pal = getPalette();
-  $("wxHeader").textContent = `天気　${place.label}（${place.areaLabel}）`;
+  $("wxHeader").textContent = place.label === place.areaLabel ? `天気　${place.label}` : `天気　${place.label}（${place.areaLabel}）`;
   $("wxWeeklyHeader").textContent = `週間予報（${place.weeklyLabel}）`;
 
   const fetchedStr = fmtFetchedTime(state.wx.forecastAt);
@@ -4754,13 +4762,13 @@ function renderWeather() {
   const reportStr = fc.reportDatetime ? fc.reportDatetime.slice(0, 16).replace("T", " ") : "不明";
   renderJmaSourceLink(srcEl, `（${reportStr}発表）　取得 ${fetchedStr}`);
 
-  const today = fc.days[0];
+  const today = pickForecastDay(fc, 0);
   drawWeatherIcon($("wxTodayIcon"), today ? today.code : null, pal);
   const tl = Jma.buildTimeline(today);
   $("wxTodayDetail").textContent = formatDayDetail(today, tl.length === 0);
   renderWeatherTimeline(tl);
 
-  const tom = fc.days[1];
+  const tom = pickForecastDay(fc, 1);
   drawWeatherIcon($("wxTomorrowIcon"), tom ? tom.code : null, pal);
   $("wxTomorrowDetail").textContent = formatDayDetail(tom, true);
   renderWeatherWeekly(fc.weekly, pal);
@@ -4812,7 +4820,7 @@ function renderSettingsStaticSelects() {
   if (!jmaSel.options.length) {
     appendOptions(jmaSel, [
       { value: "auto", label: "緯度・経度から最寄りを自動選択" },
-      ...PLACES.map(p => ({ value: p.id, label: `${p.label}（${p.areaLabel} / ${p.office}）` })),
+      ...PLACES.map(p => ({ value: p.id, label: p.label === p.areaLabel ? p.label : `${p.label}（${p.areaLabel}）` })),
     ]);
   }
   const fontSel = $("setFont");
