@@ -1808,7 +1808,7 @@ input[type="file"]::file-selector-button { background: var(--surface); color: va
             </div>
             <div id="calDetailRightRows" style="display:flex;flex-direction:column;gap:8px;margin-top:4px"></div>
             <div style="text-align:center;margin-top:6px">
-              <div style="font-size:15px;font-weight:600;color:var(--sub)">20:00に見える惑星（近似）</div>
+              <div style="font-size:15px;font-weight:600;color:var(--sub)">20:00に見える惑星</div>
               <div id="calDetailPlanets" style="font-size:15px;margin-top:4px"></div>
             </div>
             <div id="calDetailShowers" class="hidden" style="font-size:15px;font-weight:600;text-align:center;margin-top:6px"></div>
@@ -1818,7 +1818,7 @@ input[type="file"]::file-selector-button { background: var(--surface); color: va
         <div class="cal-detail-footer">
           <div class="rule-1"></div>
           <div id="calDetailWeather" style="font-size:16px;font-weight:700;margin-top:4px"></div>
-          <div style="font-size:12px;color:var(--faint)">おすすめ観望時間に天気は考慮しておりません。月齢・出入り・惑星は簡易計算による近似値です。</div>
+          <div style="font-size:12px;color:var(--faint)">おすすめ観望時間に天気は考慮しておりません。</div>
         </div>
       </div>
     </div>
@@ -1859,18 +1859,18 @@ input[type="file"]::file-selector-button { background: var(--surface); color: va
         </div>
 
         <div>
-          <div style="font-size:20px;font-weight:700">惑星（現在・近似）</div>
+          <div style="font-size:20px;font-weight:700">惑星（現在）</div>
           <table class="astro-planet-table">
             <thead>
               <tr><th>惑星</th><th>明るさ</th><th>高度</th><th>方角</th></tr>
             </thead>
             <tbody id="astroPlanetRows"></tbody>
           </table>
-          <div class="astro-note">高度が負の惑星は地平線下。太陽・月・惑星の位置は簡易計算（Meeus低精度式・JPL近似ケプラー要素）による近似値です。</div>
+          <div class="astro-note">高度が負の惑星は地平線下です。</div>
 
           <div class="astro-iss-block">
             <div id="astroIssText">ISS 軌道要素（TLE）未取得</div>
-            <div id="astroIssNote" class="astro-note">Kepler＋J2永年項による近似計算（SGP4ではない）のため、数分〜数度ずれることがあります。</div>
+            <div id="astroIssNote" class="astro-note"></div>
           </div>
         </div>
       </div>
@@ -1902,7 +1902,6 @@ input[type="file"]::file-selector-button { background: var(--surface); color: va
           <tbody id="astroCheatRows"></tbody>
         </table>
       </div>
-      <div class="astro-note">出典：公開カタログの概算値（デネブ・ベテルギウス・ガーネットスターおよび銀河の距離には大きな不確かさがあります）。</div>
     </div>
   </section>
 
@@ -4487,7 +4486,7 @@ function renderCalendarDetail() {
     makeKvRow("月の入", fmtJdTime(moonEv.set)),
     makeKvRow("南中", `${fmtJdTime(moonEv.transit.jd)}（高度${moonEv.transit.alt.toFixed(0)}°）`)
   );
-  if (kyureki) left.appendChild(makeKvRow("旧暦（概算）", kyureki.text));
+  if (kyureki) left.appendChild(makeKvRow("旧暦", kyureki.text));
   if (exactTerm) left.appendChild(makeKvRow("二十四節気", exactTerm));
 
   const bw = Astro.bestWindow(place.lat, place.lon, y, m, d);
@@ -4585,7 +4584,7 @@ function renderAstroIssSection() {
     issEl.style.color = "var(--fg)";
   }
   const tleSuffix = state.tle.fetchedAt ? `（CelesTrak TLE取得 ${fmtMonthDayTime(state.tle.fetchedAt)}）` : "";
-  $("astroIssNote").textContent = `Kepler＋J2永年項による近似計算（SGP4ではない）のため、数分〜数度ずれることがあります。${tleSuffix}`;
+  $("astroIssNote").textContent = tleSuffix;
 }
 
 function renderAstroMeteorSection(now) {
@@ -4645,7 +4644,7 @@ function renderAstro() {
     makeKvRow("航海薄明", `${fmtJdTime(sEv.nauticalDawn)} - ${fmtJdTime(sEv.nauticalDusk)}`),
     makeKvRow("天文薄明", `${fmtJdTime(sEv.astroDawn)} - ${fmtJdTime(sEv.astroDusk)}`),
     makeKvRow("二十四節気", `${term.current}（次 ${term.nextName} ${nt}）`),
-    makeKvRow("旧暦（概算）", kyureki ? kyureki.text : "不明")
+    makeKvRow("旧暦", kyureki ? kyureki.text : "不明")
   );
 
   renderAstroPlanetTable(jdNow, place);
