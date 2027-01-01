@@ -1,9 +1,9 @@
 # AstroFrame
 
-Windows / Mac 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
+Windows / Mac / Web 用の横置きフォトフレーム兼天文・天気ダッシュボードである。
 写真、時刻、カレンダー、天文情報、天気、星図を1つの画面で切り替えて表示する。
 Windows 版は Windows 10 バージョン 1809 以降（x64 / ARM64、ARM64 版は実機未検証）向けにインストーラー exe（GitHub Releases）として配布し、Microsoft Store でも配布している（[AstroFrame for Windows](https://apps.microsoft.com/detail/9NL695MW2M41)）。
-Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。表示内容・設定項目は両版で同等を目標とし、
+Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。Web 版は [GitHub Pages](https://ehjivh.github.io/AstroFrame/) で公開している。表示内容・設定項目は各版で同等を目標とし、
 天文計算等の共通処理（`src/AstroFrame.Core/`）を共有する。
 
 ## 画面
@@ -45,11 +45,22 @@ Mac 版は Apple Silicon・macOS 13 以降向けに DMG として配布する。
 - Google カレンダー連携（複数登録可）と SwitchBot 連携（デバイス一覧の自動取得可）。いずれも設定で ON にした場合のみ通信する。
 - 外部データの取得頻度を情報ごとに設定できる（天気は既定15分、人工衛星・ISSはCelesTrakの利用ポリシーにより120分以上）。
 - 時間帯による画面の自動切替（既定 OFF）と、新規警報時のホーム表示。
+- 設定はインストール先の外に保存し、アップデートや配布形態の切替（MSIX 版／exe 版）でも引き継ぐ。保存時には直前の内容をバックアップとして残し、破損時は復旧する。
 
 天文計算はアプリ内で行う。外部から取得するのは、気象庁の天気・警報、CelesTrak の軌道要素、
 更新確認時の GitHub Releases 情報、および設定で ON にした SwitchBot、Google カレンダー、
 飛行機レイヤー（adsb.fi / adsbdb.com）のデータだけである。
 ISS の時刻は近似計算のため、数分程度ずれることがある。
+
+
+## Web 版
+
+[https://ehjivh.github.io/AstroFrame/](https://ehjivh.github.io/AstroFrame/) で公開している。インストール不要で、ブラウザだけでホーム／カレンダー／時計／天文／天気／星図／設定の7画面を使える。PWA 対応のためホーム画面へ追加でき、オフラインでも起動できる。
+
+- 認証情報を使う連携（SwitchBot、Google カレンダー）と飛行機レイヤーは Web 版にはない。それ以外の星図・人工衛星・ISS・天気・警報・カレンダー・時計・天文・写真スライドショー・PNG 保存・カスタム地点・設定エクスポート／インポート・スリープ抑止・フルスクリーン・フォント選択・時間帯自動切替・焼き付き防止を使える。
+- 既定地点は和歌山県北部である。カスタム地点の追加時は、気象庁予報区カタログ（58オフィス・142予報区・1,805市区町村）を検索時にダウンロードしてキャッシュし、予報区・市区町村を検索できる。
+- 設定はブラウザの localStorage に保存する。写真は端末内でのみ表示し、再訪時には保持されない。
+- 実体は `docs/index.html`（単一ファイル）と `docs/data/jma-area-catalog.json`、`docs/manifest.webmanifest`、`docs/sw.js` である。
 
 ## インストール
 
@@ -65,6 +76,7 @@ ISS の時刻は近似計算のため、数分程度ずれることがある。
 - `src/AstroFrame.Mac/`：Avalonia 12.2.1 ベースの Mac 版アプリ本体（`net11.0`）
 - `packaging/`：MSIX 生成、Store 提出用パッケージ生成、unpackaged publish、NSIS インストーラー exe 生成、アイコン生成、Windows / 両 OS 向け CI ワークフロー案、配布手順書
 - `packaging/macos/`：Mac 版のアイコン・`.app`・DMG 生成スクリプト、CI ワークフロー案、配布手順書
+- `docs/`：Web 版（GitHub Pages）、仕様書、プライバシーポリシー
 
 Windows 環境（.NET 11 SDK）での実行例：
 
